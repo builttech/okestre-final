@@ -15,7 +15,7 @@ def flow_context(read_file):
     except Exception:
         return 'Fluxo do projeto indisponível. Não presuma suas etapas; informe a limitação se a tarefa depender dele.'
     try:
-        if len(source) > 250000 or not source.lstrip().startswith('flowchart LR'):
+        if len(source) > 250000 or not re.match(r'^\s*flowchart (LR|RL|TB|BT)\b', source):
             raise ValueError('Formato inválido')
         raw = next((line[len(MARKER):] for line in source.splitlines() if line.startswith(MARKER)), None)
         if raw is not None:
@@ -75,7 +75,13 @@ def flow_context(read_file):
         if seen != ids:
             raise ValueError('Nós desconectados')
         # JSON carries the full node fields; do not silently truncate a guide.
-        context = json.dumps({'name': graph['name'], 'nodes': [{k: n[k] for k in ('id', 'type', 'title', 'fields')} for n in nodes], 'edges': edges}, ensure_ascii=False)
+        rules = graph.get('rules', [])
+        if not isinstance(rules, list) or len(rules) > 100:
+            raise ValueError('Regras inválidas')
+        for rule in rules:
+            if not isinstance(rule, dict) or not isinstance(rule.get('text'), str) or len(rule['text']) > 10000 or (rule.get('nodeId') and rule['nodeId'] not in ids):
+                raise ValueError('Regra inválida')
+        context = json.dumps({'name': graph['name'], 'nodes': [{k: n[k] for k in ('id', 'type', 'title', 'fields')} for n in nodes], 'edges': edges, 'rules': rules}, ensure_ascii=False)
         if len(context) > 40000:
             raise ValueError('Fluxo excede o limite de contexto')
         return ('FLUXO ATIVO DO PROJETO (.documents/flow/flow.mmd):\n'

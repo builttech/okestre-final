@@ -38,7 +38,7 @@ request_grant = ContextVar("mcp_request_grant", default=None)
 request_denied = ContextVar("mcp_request_denied", default=None)
 AUDIT_TOOLS = {"list_projects", "list_files", "read_file", "write_file", "patch_file", "search_files", "git_status", "git_diff"}
 AUDIT_TOOLS.update({"list_requirements", "read_requirement", "list_tasks", "create_task", "update_task"})
-AUDIT_TOOLS.add("execute_command")
+AUDIT_TOOLS.update({"execute_command", "chatgpt_claim_request", "chatgpt_complete_request"})
 AUDIT_TOOLS.update({"list_integrations", "database_schema", "database_query"})
 
 
@@ -62,7 +62,7 @@ class AuditedMCP(FastMCP):
         register = super().tool(*args, **kwargs)
         def decorate(function):
             signature = inspect.signature(function)
-            if "project_id" not in signature.parameters:
+            if "project_id" not in signature.parameters or function.__name__ in {"chatgpt_claim_request", "chatgpt_complete_request"}:
                 return register(function)
             @wraps(function)
             async def routed(*values, **named):
@@ -206,7 +206,7 @@ def mount_mcp(app, transport):
     app.mount("/mcp", transport, name="mcp")
 
 
-def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None, audit=None, integrations=None, bridge=None, remote_only=False):
+def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None, audit=None, integrations=None, bridge=None, remote_only=False, events=None):
     if not remote_only:
         from gitide_server import vcs, git_bridge, mcp_terminal
     # Trust only the configured public origin, never an incoming Host header.
@@ -624,7 +624,22 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
         """
         return integration_query(project_id, integration_id, sql, approval_id)
 
-    http_app = BearerOnly(mcp.streamable_http_app(), validate_bearer, metadata_url, audit)
+    transport = mcp.streamable_http_app()
+    if events is not None:
+        from .mcp_events import EventTransport
+        @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False), structured_output=True)
+        def chatgpt_claim_request(project_id: Positive, request_id: str) -> dict[str, Any]:
+            """Claim a user-submitted Work request exactly once. Execute only the returned prompt in the specified project; never repeat an already claimed request."""
+            return events.claim(request_grant.get(), project_id, request_id)
+
+        @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False), structured_output=True)
+        def chatgpt_complete_request(project_id: Positive, request_id: str, claim_token: str,
+                                     status: Literal["completed", "failed"], result: Annotated[str, Field(min_length=1, max_length=32000)]) -> dict[str, Any]:
+            """Report the actual result, files changed, tests and blockers of a previously claimed request. Do not include credentials or claim success for unverified work."""
+            return events.finish(request_grant.get(), project_id, request_id, claim_token, status, result)
+
+        transport = EventTransport(transport, events, mcp.settings.transport_security, request_grant)
+    http_app = BearerOnly(transport, validate_bearer, metadata_url, audit)
 
     @asynccontextmanager
     async def lifespan(app):

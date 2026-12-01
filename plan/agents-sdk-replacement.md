@@ -1,8 +1,24 @@
 # Substituição do motor de IA pelo OpenAI Agents SDK
 
 Data: 09/10/2026
-Status: planejamento; implementação não iniciada.
-Projeto: `C:\Users\augus\.workspace\act\git-ide`
+Status: em implementação; primeira etapa do agente nativo validada em 27/10/2026. Migração integral ainda não concluída.
+Projeto atual: `C:\Users\augus\.workspace\okestre-final`
+
+## Evidência da primeira etapa — 27/10/2026
+
+- `openai-agents==0.24.0` fixado; ambiente isolado `.venv-sdk` com MCP 1.30.0 e dependências sem conflitos (`pip check`).
+- `/api/projects/{project_id}/agent/run` usa `Runner.run_streamed`, via `gitide_server/ai/runtime.py`. O loop manual de ferramentas foi removido; não há fallback para ele.
+- 30 ferramentas com argumentos Pydantic e schemas estritos. O servidor mantém projeto/identidade fora dos argumentos. QA/Ops respeitam `enabled_tools` e aparecem na configuração da interface.
+- Eventos `start`, `status`, `tool_call`, `tool_result`, `final` e `error` preservados. Sem emissão de raciocínio privado. Exportação de traces desativada e credenciais conhecidas redigidas nos eventos.
+- Sessão SQLAlchemy criada por ferramenta no worker; dispatch serializado. Limites de duração/turnos reportam erro, não sucesso. Cancelar observação não garante interromper operações externas já iniciadas.
+- Chave OpenAI existente reutilizada do ambiente, sem cópia para configuração. Configurações salvas de provedor/modelo são preservadas; o padrão de instalações novas passa a OpenAI/gpt-4.1-mini.
+- Nove testes passaram em `tests/test_agents_sdk.py`, incluindo a rota FastAPI real com banco e projeto sintéticos, escrita com snapshot e rejeição de caminho externo. Modelos simulados exercitam o Runner real.
+- Chamada real OpenAI/gpt-4.1-mini passou com leitura nativa de `proof.txt` e conferência do marcador `OKE-SDK-READ-7391`. Comando reproduzível em `scripts/smoke_agents_sdk.py`.
+- Sintaxe Python/JavaScript e `git diff --check` verificados. Avisos de depreciação de `datetime.utcnow` são anteriores à migração.
+
+Pendências desta etapa: navegador, teste real dos adaptadores Gemini/Ollama, sessões SDK persistidas, aprovações duráveis e reconexão por cursor. Histórico permanece no contrato existente. Não foi feito deploy.
+
+Pendências para 100% SDK: sete consumidores auxiliares de `call_llm` em `main.py` (commit, plano Ops, texto QA, documentos e estimativas), parser `extract_json` desses consumidores e chamadas diretas OpenAI/MarkItDown no Discovery. Essas chamadas não são fallback do agente nativo, mas ainda precisam migrar. A base histórica abaixo descreve o estado anterior e deve ser lida junto deste progresso.
 
 ## Objetivo e decisão
 

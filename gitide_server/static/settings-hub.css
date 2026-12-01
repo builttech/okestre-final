@@ -1,0 +1,296 @@
+/* Settings is a full-width workspace activity, not a nested navigation sidebar. */
+html[data-ui="okestre"] .app-container:has(#tab-settings.active) .ok-workspace-surface > .sidebar {display:none!important}
+html[data-ui="okestre"] .app-container:has(#tab-settings.active) #btn-sidebar-collapse {visibility:hidden}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-settings"] {margin: auto 0 0!important;min-width:36px!important;max-width:36px!important;gap:0!important;box-shadow:none!important;transform:none!important}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-settings"]::before,
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-settings"]::after {content:none!important;display:none!important}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-settings"] > svg {display:block!important;width:18px!important;height:18px!important;min-width:18px!important;flex:0 0 18px!important;margin:0!important;color:inherit!important;stroke:currentColor!important}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-settings"]:focus-visible {outline:1px solid var(--shell-muted)!important;outline-offset:-1px}
+html[data-ui="okestre"] .app-container #tab-settings.active {overflow:auto!important;min-width:0;min-height:0}
+html[data-ui="okestre"] .app-container #tab-settings .settings-dashboard-layout.settings-hub {
+    box-sizing:border-box;display:block!important;grid-template-columns:none!important;
+    width:100%!important;max-width:none!important;min-width:0!important;
+    margin:0!important;padding:clamp(20px,3vw,40px)!important;gap:0!important;
+}
+#tab-settings .settings-hub :is(.settings-hub-home,.settings-hub-detail,.settings-tab-panel)[hidden] {display:none!important}
+#tab-settings .settings-hub-home {max-width:960px;margin:0 auto;display:grid;gap:20px;min-width:0}
+#tab-settings .settings-hub-header {display:grid;gap:6px;margin:0;min-width:0}
+#tab-settings .settings-hub-header h1 {margin:0;color:var(--shell-text);font:600 24px/1.3 var(--shell-font);letter-spacing:-.02em;text-transform:none}
+#tab-settings .settings-hub-header h1:focus {outline:none!important}
+#tab-settings .settings-hub-header p {margin:0;color:var(--shell-muted);font:400 13px/1.6 var(--shell-font)}
+#tab-settings .settings-hub-group {display:grid;gap:10px;min-width:0}
+#tab-settings .settings-hub-group h2 {margin:0;color:var(--shell-muted);font:500 12px/1.5 var(--shell-font);text-transform:none;letter-spacing:0}
+#tab-settings .settings-hub-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+html[data-ui="okestre"] .app-container #tab-settings button.settings-hub-card {
+    display:grid!important;grid-template-columns:38px minmax(0,1fr) 16px;align-items:center;gap:12px;
+    box-sizing:border-box;width:100%!important;min-width:0!important;min-height:64px!important;height:auto!important;
+    padding:12px 14px!important;margin:0!important;text-align:left!important;white-space:normal!important;
+    background:var(--shell-panel)!important;color:var(--shell-text)!important;
+    border:1px solid var(--shell-border)!important;border-radius:10px!important;
+    box-shadow:none!important;transform:none!important;cursor:pointer;
+    transition:background-color 120ms ease,border-color 120ms ease;
+}
+html[data-ui="okestre"] .app-container #tab-settings button.settings-hub-card:hover {background:var(--shell-hover)!important;border-color:var(--shell-muted)!important}
+html[data-ui="okestre"] .app-container #tab-settings :is(button.settings-hub-card,button.settings-hub-back):focus-visible {outline:1px solid var(--shell-muted)!important;outline-offset:2px}
+#tab-settings .settings-hub-icon {display:grid;place-items:center;width:38px;height:38px;border-radius:8px;border:1px solid var(--shell-border);background:var(--shell-bg);color:var(--shell-text)}
+#tab-settings .settings-hub-icon svg {width:18px;height:18px;stroke-width:1.6px}
+#tab-settings .settings-hub-copy {min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+#tab-settings .settings-hub-copy strong {font:600 13px/1.4 var(--shell-font);color:var(--shell-text)}
+#tab-settings .settings-hub-copy > span {font:400 12px/1.5 var(--shell-font);color:var(--shell-muted)}
+#tab-settings .settings-hub-card > svg {width:15px;height:15px;stroke-width:1.6px;color:var(--shell-muted)}
+#tab-settings .settings-hub-detail {width:100%;min-width:0;display:grid;gap:20px}
+#tab-settings .settings-hub-breadcrumb {display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--shell-muted);font:400 12px/1.5 var(--shell-font)}
+#tab-settings .settings-hub-breadcrumb > svg {width:14px;height:14px;stroke-width:1.5px}
+html[data-ui="okestre"] .app-container #tab-settings button.settings-hub-back {display:inline-flex;align-items:center;gap:6px;padding:6px 8px!important;min-height:30px!important;background:transparent!important;border:0!important;color:var(--shell-text)!important;box-shadow:none!important}
+html[data-ui="okestre"] .app-container #tab-settings button.settings-hub-back:hover {background:var(--shell-hover)!important}
+#tab-settings .settings-hub-back svg {width:15px;height:15px;stroke-width:1.6px}
+#tab-settings .settings-hub-current {color:var(--shell-text)}
+#tab-settings .settings-hub-detail .settings-tabs-content {width:100%;min-width:0;max-width:none}
+#tab-settings .settings-hub-detail .settings-tab-panel.is-active {display:block!important;width:100%;min-width:0;max-width:none}
+@media(max-width:700px){#tab-settings .settings-hub-home {gap:16px}}
+@media(prefers-reduced-motion:reduce){#tab-settings .settings-hub-card {transition:none!important}}
+
+/* Prompts: one workspace, no redundant hero or nested card headings. */
+#tab-settings .settings-hub-detail-description[hidden] {display:none!important}
+#tab-settings .settings-prompt-workspace {display:grid;gap:12px;min-width:0;max-width:1280px}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace .prompt-copy-template-grid {
+  display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;
+}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace button.prompt-copy-template {
+  display:inline-flex!important;align-items:center;justify-content:flex-start;gap:7px;
+  min-height:36px!important;width:auto!important;min-width:0!important;padding:7px 11px!important;
+  border:1px solid transparent!important;border-radius:6px!important;
+  background:transparent!important;color:var(--shell-muted)!important;box-shadow:none!important;transform:none!important;
+  font:500 12px/1.4 var(--shell-font);white-space:normal;
+}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace button.prompt-copy-template:is(:hover,.is-active) {background:var(--shell-hover)!important;color:var(--shell-text)!important}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace button.prompt-copy-template.is-active {border-color:var(--shell-border)!important}
+#tab-settings .settings-prompt-workspace .prompt-copy-template svg {width:15px;height:15px;flex:0 0 15px;stroke-width:1.6}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace .prompt-copy-preview-panel {
+  display:grid!important;grid-template-rows:minmax(280px,1fr) auto;min-width:0;
+  background:var(--shell-panel)!important;border:1px solid var(--shell-border)!important;border-radius:8px!important;overflow:hidden;
+}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace textarea.prompt-copy-preview {
+  box-sizing:border-box;display:block;width:100%!important;height:clamp(280px,calc(100vh - 275px),820px)!important;
+  min-height:280px!important;min-width:0!important;padding:16px!important;margin:0!important;resize:none!important;
+  background:var(--shell-bg)!important;color:var(--shell-text)!important;border:0!important;border-radius:0!important;
+  font:400 12px/1.7 var(--font-mono, monospace);outline:none!important;box-shadow:none!important;
+}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace textarea.prompt-copy-preview:focus {box-shadow:inset 0 0 0 1px var(--shell-border)!important}
+#tab-settings .settings-prompt-footer {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--shell-border);color:var(--shell-muted);font:400 11px/1.4 var(--shell-font)}
+#tab-settings .settings-prompt-footer small {font:inherit}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace :is(.prompt-copy-actions,.prompt-copy-main-actions,.settings-prompt-secondary) {display:flex!important;flex-direction:row!important;align-items:center!important;flex-wrap:wrap;gap:8px;padding:0}
+#tab-settings .settings-prompt-workspace .prompt-copy-actions {justify-content:space-between}
+html[data-ui="okestre"] .app-container #tab-settings .settings-prompt-workspace .prompt-copy-actions .btn {width:auto!important;min-height:32px!important;max-width:100%;margin:0!important}
+#tab-settings .settings-prompt-workspace .prompt-copy-status {flex:1 0 100%;color:var(--shell-muted);font:400 11px/1.5 var(--shell-font)}
+#tab-settings .settings-prompt-workspace .prompt-copy-status:empty {display:none}
+/* Native modal top layer blocks the entire workspace, including the activity rail. */
+.settings-delete-dialog {
+  box-sizing:border-box;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);
+  padding:0;margin:auto;overflow:auto;border:1px solid var(--shell-border);
+  border-radius:12px;background:var(--shell-panel);color:var(--shell-text);
+  font:400 13px/1.5 var(--shell-font,inherit);box-shadow:0 16px 48px rgb(0 0 0 / .25);
+}
+.settings-delete-dialog:not([open]),.settings-delete-dialog [hidden] {display:none!important}
+.settings-delete-dialog::backdrop {background:rgb(0 0 0 / .56)}
+.settings-delete-dialog form {display:grid;gap:16px;padding:22px;margin:0}
+.settings-delete-header {display:flex;align-items:center;gap:10px}
+.settings-delete-header h2 {margin:0;flex:1;font:600 17px/1.4 var(--shell-font,inherit);color:var(--shell-text)}
+.settings-delete-icon {display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--shell-border);border-radius:7px;color:var(--color-danger)}
+.settings-delete-icon svg,.settings-delete-close svg {width:17px;height:17px;stroke-width:1.7}
+.settings-delete-project {display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid var(--shell-border);border-radius:6px;background:var(--shell-bg)}
+.settings-delete-project span {font-size:12px;color:var(--shell-muted)}
+.settings-delete-warning {margin:0;color:var(--shell-muted);overflow-wrap:anywhere}
+.settings-delete-field {overflow-wrap:anywhere}
+.settings-delete-field .text-input {width:100%;box-sizing:border-box}
+.settings-delete-actions {justify-content:flex-end}
+#settings-delete-error {margin:0;color:var(--color-danger);overflow-wrap:anywhere}
+.settings-delete-loading {display:grid;justify-items:center;gap:10px;text-align:center;padding:44px 24px;outline:none}
+.settings-delete-loading strong {font-size:15px;font-weight:600}
+.settings-delete-loading p {margin:0;color:var(--shell-muted)}
+.settings-delete-spinner {box-sizing:border-box;width:28px;height:28px;border:2px solid var(--shell-border);border-top-color:var(--shell-text);border-radius:50%;animation:settings-delete-spin .8s linear infinite}
+@keyframes settings-delete-spin {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.settings-delete-spinner {animation:none}}
+#tab-settings .settings-hub-card[data-settings-tab-target="project-delete"]:disabled {opacity:.45;cursor:not-allowed}
+#tab-settings .settings-hub-card[data-settings-tab-target="project-delete"] .settings-hub-icon {color:var(--color-danger)}
+
+/* Skills — native settings workspace */
+#tab-settings .ok-skills {max-width:1180px;display:grid;gap:16px;color:var(--shell-text)}
+#tab-settings .ok-skills-head,.ok-skills-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#tab-settings .ok-skills-head p,#tab-settings [data-skill-status],#tab-settings [data-skill-list] p {font:400 13px/1.6 var(--shell-font);color:var(--shell-muted);margin:0}
+#tab-settings .ok-skills-grid {display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
+#tab-settings .ok-skills-grid > div {display:grid;gap:10px;min-width:0}
+#tab-settings [data-skill-list] {display:grid;gap:6px}
+#tab-settings button.ok-skill-row {display:grid!important;gap:4px;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:12px!important;background:var(--shell-panel)!important;border:1px solid var(--shell-border)!important;border-radius:7px!important;color:var(--shell-text)!important;box-shadow:none!important;transform:none!important}
+#tab-settings button.ok-skill-row:is(:hover,[aria-pressed="true"]) {background:var(--shell-active)!important}
+#tab-settings .ok-skill-row span,#tab-settings .ok-skill-row small {font-size:12px;color:var(--shell-muted)}
+:is(#tab-settings,.ok-skills-dock) [data-skill-form] {display:grid;gap:12px;padding:16px;border:1px solid var(--shell-border);border-radius:8px;background:var(--shell-panel);min-width:0}
+:is(#tab-settings,.ok-skills-dock) [data-skill-form][hidden],:is(#tab-settings,.ok-skills-dock) [data-skill-delete][hidden] {display:none!important}
+:is(#tab-settings,.ok-skills-dock) [data-skill-form] label {display:grid;gap:6px;font-size:13px}
+:is(#tab-settings,.ok-skills-dock) [data-skill-form] label.ok-skill-check {display:flex;align-items:center;gap:8px}
+:is(#tab-settings .ok-skills,.ok-skills-dock) .text-input {box-sizing:border-box;width:100%;min-width:0;background:var(--shell-bg);color:var(--shell-text);border:1px solid var(--shell-border)}
+:is(#tab-settings .ok-skills,.ok-skills-dock) textarea {resize:vertical;font-family:var(--font-mono,monospace);line-height:1.6}
+@media(max-width:760px){#tab-settings .ok-skills-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Skills scopes, category and status filters */
+#tab-settings .ok-skills-scopes {display:flex;gap:6px;border-bottom:1px solid var(--shell-border);padding-bottom:10px;flex-wrap:wrap}
+#tab-settings .ok-skills-scopes button[aria-pressed="true"] {background:var(--shell-active)!important;color:var(--shell-text)!important;border-color:var(--shell-muted)!important}
+#tab-settings [data-skill-scope-note] {font:400 13px/1.6 var(--shell-font);color:var(--shell-muted);margin:0}
+#tab-settings .ok-skills-filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+#tab-settings .ok-skills-filters select {min-width:0;padding:7px 8px}
+#tab-settings .ok-skill-meta {display:flex;gap:5px;flex-wrap:wrap}
+#tab-settings .ok-skill-meta small {padding:2px 6px;background:var(--shell-bg);border:1px solid var(--shell-border);border-radius:4px}
+
+/* Native Tiptap skill editor — Markdown remains the stored instruction. */
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor{min-width:0;display:grid;gap:0;border:1px solid var(--shell-border);border-radius:8px;overflow:hidden;background:var(--shell-bg)}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor [hidden]{display:none!important}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-head,:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--shell-panel);font-size:12px}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-head{border-bottom:1px solid var(--shell-border)}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-footer{border-top:1px solid var(--shell-border);color:var(--shell-muted)}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-footer small{margin-left:auto;white-space:nowrap}
+:is(#tab-settings,.ok-skills-dock) [data-skill-count][data-invalid="true"]{color:var(--color-error,#d44)}
+:is(#tab-settings,.ok-skills-dock) [data-skill-toolbar],:is(#tab-settings,.ok-skills-dock) .ok-skill-editor-modes{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+:is(#tab-settings,.ok-skills-dock) [data-skill-toolbar]{padding:6px 8px;border-bottom:1px solid var(--shell-border);background:var(--shell-panel)}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor :is([data-skill-toolbar],.ok-skill-editor-modes) button{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:30px;min-width:30px;padding:5px 8px!important;border:0!important;border-radius:5px!important;background:transparent!important;color:var(--shell-muted)!important;box-shadow:none!important;font:500 12px/1.4 var(--shell-font)!important;transform:none!important;cursor:pointer}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor :is([data-skill-toolbar],.ok-skill-editor-modes) button:is(:hover,[aria-pressed="true"]){background:var(--shell-hover)!important;color:var(--shell-text)!important}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor :is([data-skill-toolbar],.ok-skill-editor-modes) button:disabled{opacity:.35;cursor:default}
+:is(#tab-settings,.ok-skills-dock) [data-skill-toolbar] svg{width:16px;height:16px;stroke-width:1.5}
+:is(#tab-settings,.ok-skills-dock) [data-skill-rich]{min-width:0;max-height:62vh;overflow:auto;overscroll-behavior:contain}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose{min-height:330px;padding:22px;outline:none!important;font:400 14px/1.65 var(--shell-font);color:var(--shell-text);white-space:pre-wrap;overflow-wrap:anywhere}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose :is(p,li,h1,h2,h3,h4,h5,h6,blockquote,td,th,pre){color:inherit!important;text-transform:none!important;letter-spacing:normal!important}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose p{margin:5px 0;font-size:14px;line-height:1.65}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose h1{font-size:26px;line-height:1.25;margin:18px 0 10px;font-weight:700}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose h2{font-size:21px;line-height:1.3;margin:16px 0 8px;font-weight:650}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose h3{font-size:17px;line-height:1.4;margin:14px 0 6px;font-weight:650}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose :is(ul,ol){padding-left:24px;margin:7px 0;list-style-position:outside}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose ul{list-style:disc}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose ol{list-style:decimal}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose li{display:list-item;padding:0;margin:3px 0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose ul[data-type="taskList"]{list-style:none;padding-left:0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose li[data-type="taskItem"]{display:flex;gap:8px;align-items:flex-start}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose li[data-type="taskItem"]>label{display:block;flex:none;margin-top:4px}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose li[data-type="taskItem"]>div{flex:1;min-width:0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose blockquote{border-left:3px solid var(--shell-muted);padding:6px 14px;margin:12px 0;background:var(--shell-hover)}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose :is(pre,code){font-family:Consolas,monospace!important;font-size:13px;background:var(--shell-hover);border-radius:4px}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose code{padding:2px 4px}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose pre{padding:12px;overflow:auto;white-space:pre-wrap;border:1px solid var(--shell-border);margin:12px 0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose pre code{background:none;padding:0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose hr{border:0;border-top:1px solid var(--shell-border);margin:20px 0}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose .tableWrapper{overflow-x:auto}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose table{border-collapse:collapse;table-layout:fixed;width:100%}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose :is(td,th){position:relative;min-width:70px;vertical-align:top;border:1px solid var(--shell-border);padding:8px;box-sizing:border-box}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose th{background:var(--shell-hover);font-weight:650}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose .selectedCell:after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--shell-text) 12%,transparent);pointer-events:none}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-prose .is-empty:before{content:attr(data-placeholder);color:var(--shell-muted);opacity:.6;float:left;height:0;pointer-events:none}
+:is(#tab-settings,.ok-skills-dock) .ok-skill-editor textarea[name="content"]{border:0!important;border-radius:0!important;padding:18px!important;min-height:330px;max-height:62vh;resize:vertical;line-height:1.65;font-size:13px}
+@media(max-width:760px){:is(#tab-settings,.ok-skills-dock) .ok-skill-prose{padding:15px}}
+
+/* Skills parameter definitions and per-run dialog */
+.ok-skill-parameters{display:grid;gap:12px;min-width:0;border:1px solid var(--shell-border);border-radius:8px;padding:12px;background:var(--shell-bg)}
+.ok-param-head,.ok-param-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ok-skill-parameters p,.ok-skill-param-dialog p{font:400 13px/1.6 var(--shell-font);color:var(--shell-muted);margin:0}
+[data-param-list]{display:grid;gap:10px}
+.ok-param-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--shell-border);border-radius:6px;background:var(--shell-panel)}
+.ok-param-row .ok-param-actions{grid-column:1/-1;justify-content:flex-end}
+.ok-param-row [hidden]{display:none!important}
+.ok-param-row input[type="checkbox"]{justify-self:start;width:16px!important;height:16px;accent-color:var(--shell-text)}
+.ok-skill-parameters pre,.ok-skill-param-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;font:400 12px/1.6 Consolas,monospace;color:var(--shell-text);background:var(--shell-hover);border:1px solid var(--shell-border);border-radius:5px;max-height:240px;overflow:auto}
+.ok-skill-param-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;box-sizing:border-box;padding:20px;border:1px solid var(--shell-border);border-radius:10px;background:var(--shell-panel);color:var(--shell-text);font-family:var(--shell-font);box-shadow:0 12px 40px #0004}
+.ok-skill-param-dialog::backdrop{background:#0007}
+
+
+.ok-skill-param-dialog form{display:grid;gap:14px}
+.ok-skill-param-dialog h2{font-size:18px;color:inherit;margin:0}
+.ok-skill-param-dialog fieldset{display:grid;gap:12px;padding:12px;border:1px solid var(--shell-border);border-radius:6px;min-width:0}
+.ok-skill-param-dialog legend{font-size:14px;font-weight:600;padding:0 6px}
+.ok-skill-param-dialog label{display:grid;gap:6px;font-size:13px}
+.ok-skill-param-dialog .text-input{width:100%;min-width:0;box-sizing:border-box;background:var(--shell-bg);color:var(--shell-text);border:1px solid var(--shell-border)}
+.ok-skill-param-dialog .ok-param-actions{justify-content:flex-end}
+@media(max-width:760px){.ok-param-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Contextual skill activation */
+.ok-skill-activation{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid var(--shell-border);border-radius:8px;background:var(--shell-bg)}
+.ok-skill-activation p{margin:0;color:var(--shell-muted);font:400 13px/1.6 var(--shell-font)}
+.ok-skill-activation [data-activation-rules]{display:grid;gap:10px}
+.ok-skill-activation [data-activation-rules][hidden]{display:none!important}
+.ok-skill-activation details{border-top:1px solid var(--shell-border);padding-top:10px}
+.ok-skill-activation details[open]{display:grid;gap:10px}
+.ok-skill-activation summary{cursor:pointer;font-size:13px;font-weight:600}
+.ok-skill-activation [data-activation-result]{overflow-wrap:anywhere}
+
+/* References use the same native settings tokens and readable source previews. */
+.ok-skill-references{display:grid;gap:12px;min-width:0;border:1px solid var(--shell-border);border-radius:8px;padding:12px;background:var(--shell-bg)}
+.ok-skill-references p{font:400 13px/1.6 var(--shell-font);color:var(--shell-muted);margin:0;overflow-wrap:anywhere}
+.ok-skill-references [data-reference-list]{display:grid;gap:10px}
+.ok-reference-row{display:grid;gap:10px;padding:12px;border:1px solid var(--shell-border);border-radius:6px;background:var(--shell-panel);min-width:0}
+.ok-reference-row input[type="checkbox"]{justify-self:start;width:16px!important;height:16px;accent-color:var(--shell-text)}
+.ok-reference-row [hidden]{display:none!important}
+.ok-reference-row small{color:var(--shell-muted);font-size:12px}
+.ok-reference-row pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;font:400 12px/1.6 Consolas,monospace;color:var(--shell-text);background:var(--shell-bg);border:1px solid var(--shell-border);border-radius:5px;max-height:300px;overflow:auto}
+.native-skill-trace .native-skill-reference{padding-left:8px;border-left:1px solid var(--shell-border)}
+.native-skill-trace .native-skill-reference[data-reference-status="omitted"]{font-style:italic}
+
+
+/* Skills library — centered, responsive cards and the common right drawer. */
+#tab-settings .settings-hub-detail:has([data-settings-tab-panel="skills"].is-active){max-width:1200px;margin-inline:auto}
+#tab-settings .ok-skills{width:100%;max-width:1200px;margin-inline:auto;gap:18px}
+#tab-settings .ok-skills-head{gap:16px}
+#tab-settings .ok-skills-head p{max-width:650px}
+#tab-settings .ok-skills-grid{display:block;min-width:0}
+#tab-settings .ok-skills-grid>div{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(180px,340px)}
+#tab-settings .ok-skills-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#tab-settings .ok-skills-filters:has([data-skill-enabled-filter][hidden]){grid-template-columns:1fr}
+#tab-settings .ok-skills-filters [hidden],#tab-settings [data-skill-status]:empty{display:none!important}
+#tab-settings .ok-skills-list-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+#tab-settings .ok-skills-list-heading h2{font:600 16px/1.4 var(--shell-font);margin:0;color:var(--shell-text)}
+#tab-settings .ok-skills-list-heading small{color:var(--shell-muted);font-size:12px}
+#tab-settings [data-skill-list]{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px}
+html[data-ui="okestre"] .app-container #tab-settings .ok-skills [data-skill-list] > button.ok-skill-card{display:flex!important;flex-direction:column;align-items:flex-start!important;justify-content:flex-start!important;gap:8px;width:100%!important;min-width:0!important;min-height:170px!important;height:auto!important;padding:16px!important;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere;background:var(--shell-panel)!important;color:var(--shell-text)!important;border:1px solid var(--shell-border)!important;border-radius:10px!important;box-shadow:none!important;transform:none!important;font:400 13px/1.5 var(--shell-font)!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer}
+html[data-ui="okestre"] #tab-settings button.ok-skill-card:is(:hover,[aria-pressed="true"]){background:var(--shell-hover)!important;border-color:var(--shell-muted)!important}
+#tab-settings .ok-skill-card:focus-visible{outline:2px solid var(--shell-muted)!important;outline-offset:2px}
+#tab-settings .ok-skill-card strong{font:600 14px/1.4 var(--shell-font);color:var(--shell-text)}
+#tab-settings .ok-skill-card>span:not(.ok-skill-card-icon){font:400 12px/1.5 var(--shell-font);color:var(--shell-muted);max-width:100%}
+#tab-settings .ok-skill-card .ok-skill-card-command{font:400 11px/1.4 var(--font-mono,monospace)!important}
+#tab-settings .ok-skill-card-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border:1px solid var(--shell-border);background:var(--shell-bg);border-radius:8px;font-size:22px;line-height:1}
+#tab-settings .ok-skill-card .ok-skill-meta{margin-top:auto;padding-top:4px;max-width:100%}
+#tab-settings .ok-skill-card small{font:400 10px/1.4 var(--shell-font);color:var(--shell-muted)}
+#tab-settings [data-skill-list]>p{grid-column:1/-1;padding:28px;border:1px dashed var(--shell-border);border-radius:9px;text-align:center}
+.ok-skills-dock [data-skill-form]{display:flex;flex-direction:column;flex:1;min-height:0;gap:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+.ok-skills-dock .ok-skill-form-body,.ok-skills-dock .ok-native-skill-panels{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;min-width:0}
+.ok-skills-dock .ok-skills-actions{display:flex;flex:none;justify-content:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--shell-border);background:var(--shell-panel)}
+.ok-skills-dock [data-skill-delete]{margin-right:auto}
+.ok-skills-dock .ok-skill-drawer-status{flex:none;margin:0;padding:8px 12px;border-top:1px solid var(--shell-border);font:400 12px/1.5 var(--shell-font);color:var(--shell-muted);overflow-wrap:anywhere}
+.ok-skills-dock .ok-native-skill-detail{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.ok-skills-dock .ok-native-skill-detail>p{padding:12px;margin:0;color:var(--shell-muted)}
+.ok-skills-dock .ok-native-skill-meta{display:grid;grid-template-columns:minmax(78px,90px) minmax(0,1fr);gap:0 10px;margin:0;padding:0;background:transparent;border:0;border-radius:0}
+.ok-skills-dock .ok-native-skill-meta dt,.ok-skills-dock .ok-skill-muted{font-size:12px;color:var(--shell-muted);overflow-wrap:anywhere}
+.ok-skills-dock .ok-native-skill-meta dd{margin:0;overflow-wrap:anywhere}
+.ok-skills-dock .ok-skill-source{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 12px/1.7 var(--font-mono,monospace);background:var(--shell-panel);border:1px solid var(--shell-border);border-radius:7px;padding:12px;color:var(--shell-text)}
+.ok-skills-dock .ok-skill-check,.ok-skills-dock label.ok-checkbox-field{display:flex;align-items:center;gap:9px;min-height:28px}
+.ok-skills-dock .ok-skill-prose{min-height:260px}
+.ok-skills-dock [data-skill-rich]{max-height:none}
+@media(max-width:700px){#tab-settings .ok-skills-grid>div{grid-template-columns:1fr}.ok-skills-dock .ok-skill-form-body,.ok-skills-dock .ok-native-skill-panels{padding:14px}}
+
+/* Use the same segmented navigation and compact contextual surface as Ops and IA. */
+html[data-ui="okestre"] #tab-settings .ok-skills-scopes.ok-tabs{padding:6px!important;border:1px solid var(--shell-border)!important;border-radius:9px!important}
+html[data-ui="okestre"] #tab-settings .ok-skills-scopes .ok-tab{flex:1 1 100px;border-color:transparent!important}
+html[data-ui="okestre"] #tab-settings .ok-skills-scopes .ok-tab[aria-pressed="true"]{border-color:transparent!important}
+#tab-settings .ok-skill-card > :is(strong,span:not(.ok-skill-card-icon),.ok-skill-meta){align-self:stretch!important;text-align:left!important}
+#tab-settings .ok-skill-card .ok-skill-card-icon{align-self:flex-start!important}
+#tab-settings .ok-skill-card .ok-skill-meta{justify-content:flex-start!important;align-items:flex-start!important}
+html[data-ui="okestre"] .ok-skills-dock [data-skill-form]{display:flex!important;flex-direction:column;flex:1;min-height:0;gap:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
+html[data-ui="okestre"] .ok-skills-dock [data-skill-form][hidden]{display:none!important}
+.ok-skills-dock :is(.ok-native-skill-meta dt,.ok-native-skill-meta dd){padding:9px 0;border-bottom:1px solid var(--shell-border);font:400 12px/1.5 var(--shell-font)}
+.ok-skills-dock .ok-native-skill-meta dd{color:var(--shell-text);font-weight:500}
+.ok-skills-dock .ok-skill-instructions-source{font-family:var(--shell-font)!important;font-size:13px;line-height:1.65}
+.ok-skills-dock :is(.ok-skill-parameters,.ok-skill-references,.ok-skill-activation){padding:0;border:0;border-radius:0;background:transparent}
+.ok-skills-dock :is(.ok-param-row,.ok-reference-row,[data-workflow-steps]>.ok-skill-references){padding:12px;border:1px solid var(--shell-border);border-radius:7px;background:var(--shell-panel)}
+.ok-skills-dock [data-workflow-steps]{display:grid;gap:10px}
+.ok-skills-dock .ok-param-row{grid-template-columns:minmax(0,1fr)}
+.ok-skills-dock .ok-param-head{align-items:flex-start}
+.ok-skills-dock .ok-param-actions{justify-content:flex-start}
+.ok-skills-dock :is(input:not([type=checkbox]),textarea,select){max-width:100%}
+.ok-skills-dock .ok-skill-prose{padding:12px;min-height:260px}
+.ok-skills-dock [data-skill-form] label{font:400 12px/1.5 var(--shell-font);color:var(--shell-text)}
+.ok-skills-dock [data-skill-form] label.ok-checkbox-field{display:flex;align-items:center;gap:8px}

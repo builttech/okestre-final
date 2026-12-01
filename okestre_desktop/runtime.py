@@ -15,11 +15,11 @@ from okestre_local.terminal import Terminal
 
 
 class Runtime:
-    def __init__(self, home, agent_home=None):
+    def __init__(self, home, agent_home=None, *, port=0):
         self.home=Path(home).resolve()
         self.home.mkdir(parents=True,exist_ok=True)
         self.sock=socket.socket()
-        self.sock.bind(('127.0.0.1',0))
+        self.sock.bind(('127.0.0.1',port))
         self.port=self.sock.getsockname()[1]
         self.origin=f'http://127.0.0.1:{self.port}'
         self.secret=secrets.token_urlsafe(32)
@@ -28,12 +28,19 @@ class Runtime:
         self.lock=threading.RLock()
         os.environ['GITIDE_DATA_DIR']=str(self.home/'server')
         os.environ['GITIDE_PUBLIC_URL']=self.origin
+        # Keep Codex login separate from the user's other CLI installations.
+        os.environ['OKESTRE_CODEX_HOME']=str(self.home/'codex')
+        (self.home/'codex').mkdir(parents=True,exist_ok=True)
         # Import only after the isolated data directory has been configured.
         from gitide_server import main as existing
         self.existing=existing
         self.app=existing.app
         from .api import DesktopAPI
         self.native=DesktopAPI(self.home,agent_home)
+        from gitide_server.ai.codex_account import CodexAccount
+        self.codex_account=CodexAccount()
+        from .builder import BuilderManager
+        self.builder=BuilderManager(self.home,self.origin)
         self._import_projects()
         from .qa_bridge import QABridge
         self.qa_bridge=QABridge(self)
@@ -59,12 +66,14 @@ class Runtime:
                 response.set_cookie('gitide_session',cookie,httponly=True,samesite='strict')
                 return response
             if not existing.get_current_user_from_request(request):
+                if path=='/desktop/action':
+                    return JSONResponse({'detail':'desktop_session_required'},401)
                 return await call_next(request)
             if path in ('/','/design-canvas') and request.method=='GET':
                 name='index.html' if path=='/' else 'konva-designer.html'
                 html=(Path(existing.STATIC_DIR)/name).read_text(encoding='utf-8')
                 for url,local in self.assets.items(): html=html.replace(url,local)
-                html=html.replace('</body>',f'<script>window.OKESTRE_DESKTOP_KEY={json.dumps(self.secret)};</script><script src="/desktop/assets/full.js"></script></body>')
+                html=html.replace('</body>',f'<script>window.OKESTRE_DESKTOP_KEY={json.dumps(self.secret)};</script><script src="/desktop/assets/full.js"></script><link rel="stylesheet" href="/desktop/assets/ai-account.css"><script defer src="/desktop/assets/ai-account.js"></script></body>')
                 return HTMLResponse(html,headers={'Cache-Control':'no-store'})
             if path=='/local-devices':
                 html=(root/'ui'/'connection.html').read_text(encoding='utf-8').replace('__DESKTOP_KEY__',self.secret)
@@ -77,6 +86,14 @@ class Runtime:
                 try:
                     data=json.loads(body)
                     name=data['action']
+                    if name=='builder_start':
+                        with existing.SessionLocal() as db:
+                            project=db.get(existing.Project,int(data['project_id']))
+                            if project is None or project.storage_kind=='device':raise ValueError('Projeto indisponível.')
+                        return JSONResponse(await run_in_threadpool(self.builder.start,project.id,project.name))
+                    account_actions={'codex_status':'status','codex_connect':'connect','codex_cancel':'cancel','codex_reopen':'reopen','codex_disconnect':'disconnect'}
+                    if name in account_actions:
+                        return JSONResponse({'ok':True,'data':await run_in_threadpool(getattr(self.codex_account,account_actions[name]))})
                     if name=='qa_pair':return JSONResponse(self.qa_bridge.issue())
                     if name=='qa_revoke':return JSONResponse(self.qa_bridge.revoke())
                     if name in ('state','connection','choose_agent','open_agent','open_vm'):
@@ -125,6 +142,8 @@ class Runtime:
         raise RuntimeError('O servidor local não iniciou. Consulte startup-error.txt.')
 
     def close(self):
+        self.codex_account.close()
+        self.builder.close()
         with self.lock:self.terminal.close()
         self.native._close()
         self.server.should_exit=True

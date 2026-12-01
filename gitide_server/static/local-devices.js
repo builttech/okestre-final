@@ -20,7 +20,7 @@
     return data;
   }
   function controls() {
-    document.querySelectorAll('button,input,select').forEach((n) => { n.disabled = busy; });
+    document.querySelectorAll('button,input,select').forEach((n) => { if(!n.closest('#chatgpt-requests'))n.disabled = busy; });
     const available = (current()?.roots || []).filter((r) => !isBound(r));
     const count = available.filter((r) => drafts.get(key(r))?.checked).length;
     document.querySelector('[data-step="2"]').disabled = busy || !current();
@@ -151,10 +151,85 @@
     try { await navigator.clipboard.writeText(el('mcp-url').value); notice('URL copiada.'); }
     catch (_) { el('mcp-url').focus(); el('mcp-url').select(); notice('Selecione e copie a URL acima.'); }
   });
+  const chatgptPanel=el('chatgpt-requests'), chatgptProject=el('chatgpt-project');
+  let requestCsrf='', chatgptBusy=false, chatgptSeq=0, retryTimer, pendingSubmit=null;
+  const labels={queued:'Na fila',delivering:'Enviando',delivered:'Recebido pelo ChatGPT',running:'Em execução',completed:'Concluída',failed:'Falha',delivery_failed:'Entrega não confirmada',cancelled:'Cancelada'};
+  function showRequests(){
+    const previous=chatgptProject.value;
+    chatgptPanel.hidden=false;
+    chatgptProject.replaceChildren(new Option('Selecione um projeto',''));
+    for(const project of projects) {
+      const device=devices.find(d=>d.id===project.device_id&&usable(d));
+      if(device?.roots.some(r=>r.id===project.root_id))chatgptProject.add(new Option(project.name+' (#'+project.id+')',project.id));
+    }
+    if([...chatgptProject.options].some(o=>o.value===previous))chatgptProject.value=previous;
+    chatgptPanel.scrollIntoView({block:'start'});
+    loadRequests();
+  }
+  async function requestJob(project,body){
+    const response=await fetch('/api/chatgpt/requests?project_id='+encodeURIComponent(project),{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':requestCsrf},body:JSON.stringify(body)}:{})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Não foi possível consultar o ChatGPT Work.');
+    return data;
+  }
+  function jobButton(label,fn){const b=node('button',label,'secondary');b.type='button';b.onclick=fn;return b;}
+  async function loadRequests(){
+    clearTimeout(retryTimer);
+    const seq=++chatgptSeq, project=chatgptProject.value;
+    el('chatgpt-send').disabled=true;
+    if(!project){el('chatgpt-subscription').textContent='Selecione o projeto que será utilizado pelo ChatGPT.';el('chatgpt-history').replaceChildren();return;}
+    try{
+      const data=await requestJob(project);
+      if(seq!==chatgptSeq)return;
+      requestCsrf=data.csrf_token;
+      el('chatgpt-subscription').textContent=data.subscribed?'Assinatura Work ativa.':'Sem assinatura ativa. Configure a conexão inicial.';
+      const history=el('chatgpt-history');history.replaceChildren();
+      let active=false;
+      for(const job of data.requests){
+        const item=node('article',null,'chatgpt-job');
+        const heading=node('div',null,'section-heading');
+        heading.append(node('strong',labels[job.status]||job.status),node('small',new Date(job.created_at).toLocaleString('pt-BR')));
+        item.append(heading,node('p',job.prompt));
+        if(job.delivery_error)item.append(node('p',job.delivery_error));
+        if(job.result)item.append(node('pre',job.result));
+        const actions=node('div',null,'footer-actions');
+        if(['queued','delivery_failed','delivering'].includes(job.status)&&job.attempts<5)actions.append(jobButton('Tentar entrega novamente',()=>mutate({action:'retry',id:job.id})));
+        if(['queued','delivery_failed','delivered'].includes(job.status))actions.append(jobButton('Cancelar solicitação',()=>{if(confirm('Cancelar esta solicitação antes de ser assumida pelo ChatGPT?'))mutate({action:'cancel',id:job.id});}));
+        item.append(actions,node('small','ID '+job.id));history.append(item);
+        if(!['completed','failed','cancelled'].includes(job.status))active=true;
+      }
+      if(!data.requests.length)history.append(node('p','Nenhuma solicitação para este projeto.','empty'));
+      el('chatgpt-send').disabled=chatgptBusy||!data.subscribed||active;
+      if(active&&!chatgptPanel.hidden)retryTimer=setTimeout(loadRequests,4000);
+    }catch(error){if(seq===chatgptSeq)el('chatgpt-subscription').textContent=error.message;}
+  }
+  async function mutate(body){
+    if(chatgptBusy||!chatgptProject.value)return;
+    chatgptBusy=true;el('chatgpt-send').disabled=true;chatgptProject.disabled=true;
+    el('chatgpt-feedback').textContent='Processando solicitação…';
+    try{
+      const result=await requestJob(chatgptProject.value,body);
+      if(body.action==='submit'){el('chatgpt-prompt').value='';pendingSubmit=null;}
+      el('chatgpt-feedback').textContent=labels[result.status]||'Solicitação registrada.';
+    }catch(error){el('chatgpt-feedback').textContent=error.message;}
+    finally{chatgptBusy=false;chatgptProject.disabled=false;await loadRequests();}
+  }
+  el('chatgpt-open').onclick=showRequests;
+  el('chatgpt-refresh').onclick=loadRequests;
+  chatgptProject.onchange=()=>{pendingSubmit=null;loadRequests();};
+  el('chatgpt-request-form').onsubmit=event=>{
+    event.preventDefault();
+    const prompt=el('chatgpt-prompt').value.trim();
+    if(!prompt)return;
+    if(!pendingSubmit||pendingSubmit.prompt!==prompt||pendingSubmit.project!==chatgptProject.value)
+      pendingSubmit={id:crypto.randomUUID().replaceAll('-',''),prompt,project:chatgptProject.value};
+    mutate({action:'submit',id:pendingSubmit.id,prompt});
+  };
   action(async () => {
     await refresh();
     const requested = new URLSearchParams(location.search).get('project');
     const project = projects.find((p) => String(p.id) === requested);
     if (project && devices.some((d) => d.id === project.device_id && usable(d))) { selected = project.device_id; step = 3; render(); }
+    if(new URLSearchParams(location.search).get('view')==='requests')showRequests();
   });
 })();

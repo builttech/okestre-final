@@ -1,0 +1,15 @@
+/* Workspace dock only. AgentChat owns the entire conversation UI. */
+#btn-page-assistant{display:inline-flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;margin:0;border:0!important;border-radius:7px!important;background:transparent!important;color:var(--shell-muted)!important}
+#btn-page-assistant:hover,#btn-page-assistant[aria-expanded="true"]{color:var(--shell-text)!important;background:var(--shell-active,var(--shell-hover))!important}
+#page-assistant[hidden],#page-assistant [hidden]{display:none!important}
+#page-assistant .pa-controls{display:flex;align-items:center;gap:6px;padding:8px 10px 0}
+#page-assistant .pa-controls select{flex:1;min-width:0;width:0;max-width:100%;height:29px!important;min-height:29px!important;border:1px solid var(--shell-border)!important;border-radius:6px!important;background:var(--shell-panel)!important;color:var(--shell-text)!important;font:400 12px/1.4 var(--shell-font,system-ui,sans-serif)!important;text-transform:none!important;letter-spacing:0!important;padding:3px 7px!important}
+#page-assistant .pa-icon{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 29px;width:29px!important;height:29px!important;min-width:29px!important;min-height:29px!important;padding:0!important;border:1px solid var(--shell-border)!important;border-radius:6px!important;background:var(--shell-panel)!important;color:var(--shell-muted)!important;box-shadow:none!important}
+#page-assistant .pa-icon:hover:not(:disabled){color:var(--shell-text)!important;background:var(--shell-hover)!important}
+#page-assistant .pa-icon:disabled,#page-assistant select:disabled{opacity:.5}
+#page-assistant .pa-notice{margin:8px 10px 0;font:12px/1.5 var(--shell-font,system-ui,sans-serif);color:var(--shell-muted);overflow-wrap:anywhere}
+#page-assistant .pa-native-host{flex:1;min-height:0;min-width:0;display:flex;overflow:hidden}
+#page-assistant .pa-native-host iframe{display:block;flex:1;width:100%;height:100%;min-width:0;min-height:0;border:0;background:var(--shell-bg)}
+#btn-page-assistant:focus-visible,#page-assistant :is(button,select):focus-visible{outline:2px solid var(--shell-muted);outline-offset:2px}
+
+#btn-page-assistant[hidden]{display:none!important}

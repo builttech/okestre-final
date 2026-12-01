@@ -1,6 +1,7 @@
 (function () {
   function activateTab(tabId, sourceButton) {
     if (!tabId) return;
+    if (tabId === 'tab-settings' && sourceButton) window.okestreSettings?.openHome();
 
     document.querySelectorAll('.nav-item[data-tab]').forEach((button) => {
       button.classList.toggle('active', button === sourceButton || button.dataset.tab === tabId);
@@ -18,7 +19,7 @@
       state.activeTab = tabId;
       localStorage.setItem('gitide_active_tab', tabId);
       
-      if (state.activeProjectId && typeof window.switchTab === 'function') {
+      if ((state.activeProjectId || tabId === 'tab-settings') && typeof window.switchTab === 'function') {
         window.switchTab(tabId);
       }
     } else if (typeof window.switchTab === 'function') {

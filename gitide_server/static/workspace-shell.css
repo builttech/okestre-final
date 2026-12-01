@@ -132,7 +132,7 @@ html[data-ui="okestre"] :is(.file-tree-panel,.editor-panel,.db-explorer-sidebar,
 .github-profile-bar,.token-container,.collapsible-content)::before {
     content: none !important;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.btn,button) {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(.btn,button) {
     border-radius: 7px !important;
     font-family: var(--shell-font) !important;
     font-size: 12px !important;
@@ -140,22 +140,22 @@ html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.btn,button) {
     text-transform: none !important;
     line-height: 1.35 !important;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.btn-secondary,.btn-tertiary,.btn-icon,.btn-icon-sm) {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(.btn-secondary,.btn-tertiary,.btn-icon,.btn-icon-sm) {
     background: var(--shell-panel) !important;
     border-color: var(--shell-border) !important;
     color: var(--shell-text) !important;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.btn-secondary,.btn-tertiary,.btn-icon,.btn-icon-sm):hover:not(:disabled) {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(.btn-secondary,.btn-tertiary,.btn-icon,.btn-icon-sm):hover:not(:disabled) {
     background: var(--shell-hover) !important;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(button,a,input,select,textarea):focus-visible {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(button,a,input,select,textarea):focus-visible {
     outline: 2px solid var(--shell-muted) !important;
     outline-offset: 2px;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(button:disabled,.btn[aria-disabled="true"]) {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(button:disabled,.btn[aria-disabled="true"]) {
     opacity: .45 !important; cursor: not-allowed !important;
 }
-html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.text-input,.select-input,input[type="text"],input[type="password"],input[type="number"],input[type="url"],select) {
+html[data-ui="okestre"] :is(.content-area,.modal-card,.ok-native-controls) :is(.text-input,.select-input,input[type="text"],input[type="password"],input[type="number"],input[type="url"],select) {
     border: 1px solid var(--shell-border) !important;
     border-radius: 7px !important;
     background: var(--shell-bg) !important;
@@ -163,7 +163,55 @@ html[data-ui="okestre"] :is(.content-area,.modal-card) :is(.text-input,.select-i
     font: 400 13px/1.5 var(--shell-font) !important;
     min-height: 36px;
 }
+/* Shared controls for native dialogs rendered outside the workspace surface.
+ * Preserve the original checkbox checkmark and button variants. */
+html[data-ui="okestre"] .ok-native-controls :is(.btn,button) {
+    min-height: var(--control-height, 36px) !important;
+    box-shadow: none !important;
+}
+html[data-ui="okestre"] .ok-native-controls .btn-icon-sm {
+    min-height: 28px !important;
+    height: 28px !important;
+}
+html[data-ui="okestre"] .ok-native-controls :is(button,input,select,textarea):focus-visible {
+    outline: 1px solid var(--shell-muted) !important;
+    outline-offset: 1px !important;
+    box-shadow: none !important;
+}
+html[data-ui="okestre"] .ok-native-controls .text-input:focus {
+    border-color: var(--shell-muted) !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"] {
+    box-sizing: border-box !important;
+    width: 18px !important; height: 18px !important;
+    min-width: 18px !important; min-height: 18px !important;
+    max-height: 18px !important; padding: 0 !important;
+    border-radius: 5px !important;
+    border-color: var(--theme-border-strong, var(--shell-border)) !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    display: inline-grid !important; place-content:center !important; flex:0 0 18px !important;
+    margin:0 !important; max-width:18px !important;
+}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:checked {
+    background: var(--shell-text) !important;
+    border-color: var(--shell-text) !important;
+}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]::before { color: var(--shell-bg); font-size:12px; line-height:1; }
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:disabled {opacity:.45;cursor:not-allowed!important;}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:indeterminate {background:var(--shell-text)!important;border-color:var(--shell-text)!important;}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:indeterminate::before {content:'−';opacity:1;transform:none;}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:focus-visible {outline:2px solid var(--shell-muted)!important;outline-offset:2px!important;}
+html[data-ui="okestre"] .ok-native-controls input[type="checkbox"]:hover:not(:disabled) { border-color: var(--shell-muted) !important; }
+html[data-ui="okestre"] .ok-native-controls .ok-checkbox-field {
+    display: flex; align-items: flex-start; gap: 9px; cursor: pointer;
+    font: 400 13px/1.5 var(--shell-font); color: var(--shell-text);
+}
+
 html[data-ui="okestre"] :is(.panel-header,.panel-header-simple,.card-header,.section-header) {
+
     border-color: var(--shell-border) !important;
     background: transparent !important;
 }
@@ -302,21 +350,21 @@ html[data-ui="okestre"] #tab-project-flow .pf-port {
     border-radius: 50% !important;
 }
 html[data-ui="okestre"] #tab-ops-infra :is(.ops-muted,label,small) { color: var(--shell-muted) !important; }
-html[data-ui="okestre"] #tab-ops-infra .ops-flow-tabs {
+html[data-ui="okestre"] :is(#tab-ops-infra .ops-flow-tabs,.ok-tabs) {
     display: flex !important; flex-wrap: wrap; gap: 6px !important;
     padding: 6px !important;
     background: var(--shell-bg) !important;
     border: 1px solid var(--shell-border) !important;
     border-radius: 9px;
 }
-html[data-ui="okestre"] #tab-ops-infra .ops-flow-tab {
+html[data-ui="okestre"] :is(#tab-ops-infra .ops-flow-tab,.ok-tabs .ok-tab) {
     flex: 1 0 130px;
     background: transparent !important;
     border-color: transparent !important;
     color: var(--shell-muted) !important;
     min-height: 36px !important;
 }
-html[data-ui="okestre"] #tab-ops-infra .ops-flow-tab.active {
+html[data-ui="okestre"] :is(#tab-ops-infra .ops-flow-tab.active,.ok-tabs .ok-tab.active,.ok-tabs .ok-tab[aria-selected="true"],.ok-tabs .ok-tab[aria-pressed="true"]) {
     background: var(--shell-active) !important;
     color: var(--shell-text) !important;
 }

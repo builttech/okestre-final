@@ -13,6 +13,7 @@ def main():
     parser.add_argument('--home')
     parser.add_argument('--agent-home')
     parser.add_argument('--smoke-test')
+    parser.add_argument('--smoke-script', help='Local JavaScript scenario, only used with --smoke-test')
     args=parser.parse_args()
     home=(Path(args.home) if args.home else Path(os.environ.get('LOCALAPPDATA',Path.home()))/'OkestreDesktop').resolve()
     home.mkdir(parents=True,exist_ok=True)
@@ -44,8 +45,18 @@ def main():
                         ready=window.evaluate_js("typeof state!=='undefined' && Boolean(state.apiKey)")
                         if ready:break
                         time.sleep(.2)
-                    tabs=window.evaluate_js("Array.from(document.querySelectorAll('.sidebar-nav [data-tab]')).map(e=>e.dataset.tab)")
-                    data={'ready':bool(ready),'tabs':tabs,'complete_ui':all(t in tabs for t in ['tab-sdd','tab-discovery','tab-git','tab-documents','tab-ui-canvas','tab-agent','tab-qa'])}
+                    tabs=window.evaluate_js("Array.from(document.querySelectorAll('.nav-item[data-tab]')).map(e=>e.dataset.tab)")
+                    data={'ready':bool(ready),'tabs':tabs,'complete_ui':all(t in tabs for t in ['tab-sdd','tab-discovery','tab-git','tab-documents','tab-builder-visual','tab-agent','tab-qa']) and not any(t in tabs for t in ['tab-frontend-preview','tab-ui-canvas'])}
+                    if args.smoke_script:
+                        window.evaluate_js(Path(args.smoke_script).read_text(encoding='utf-8-sig'))
+                        for _ in range(900):
+                            scenario = window.evaluate_js('window.__okestreSmokeResult || null')
+                            if scenario is not None:
+                                data['scenario'] = scenario
+                                break
+                            time.sleep(.2)
+                        else:
+                            data['scenario'] = {'ok': False, 'error': 'Native scenario timed out'}
                     Path(args.smoke_test).write_text(json.dumps(data),encoding='utf-8')
                 finally:window.destroy()
             if args.smoke_test:

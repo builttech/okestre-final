@@ -1,0 +1,26 @@
+#db-subtab-connections { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 28px; }
+.dbc-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.dbc-header h2 { font-size: 23px; margin: 8px 0; letter-spacing: -.5px; }
+.dbc-header p,.dbc-note,.dbc-item p,.dbc-empty p,.dbc-muted { color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+.dbc-eyebrow { color: var(--color-primary); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.dbc-project { padding: 12px 0 20px; font-size: 12px; color: var(--text-muted); }
+.dbc-providers { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.dbc-provider { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 22px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-panel,transparent); color: var(--text-light); cursor: pointer; text-align: left; transition: border-color .15s,transform .15s; }
+.dbc-provider:hover:not(:disabled) { border-color: var(--color-primary); transform: translateY(-2px); }
+.dbc-provider:disabled { opacity: .5; cursor: not-allowed; }
+.dbc-provider strong { font-size: 17px; }.dbc-provider>span:not(.dbc-logo) { font-size: 12px; color: var(--text-muted); }
+.dbc-provider .dbc-provider-action { color: var(--color-primary)!important; margin-top: 12px; }
+.dbc-logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; font-size: 24px; font-weight: 800; background: color-mix(in srgb,var(--color-primary) 12%,transparent); }
+.dbc-supabase { color: #32b983; }.dbc-neon { color: #13a887; }.dbc-postgresql { color: #5299cf; }.dbc-mysql { color: #cf8d42; }
+.dbc-section-heading { display:flex; justify-content:space-between; align-items:center; margin-top:28px; }.dbc-section-heading h3,.dbc-query h3 { font-size:16px; }.dbc-section-heading>span { font-size:12px; color:var(--text-muted); }
+.dbc-item { display:flex; align-items:center; gap:16px; border:1px solid var(--border-color); border-radius:10px; padding:16px; margin-top:10px; }.dbc-item>div:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }.dbc-item p { margin:6px 0 0; }
+.dbc-badge { font-size:11px; padding:6px 9px; border-radius:20px; background:var(--bg-hover); white-space:nowrap; }.dbc-on { color:#2dad7e; background:rgba(45,173,126,.1); }
+.dbc-empty { padding:34px; text-align:center; border:1px dashed var(--border-color); border-radius:12px; }.dbc-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.dbc-query,.dbc-oauth { margin-top:24px; padding:20px; border:1px solid var(--border-color); border-radius:12px; }.dbc-query label,.dbc-dialog label,.dbc-oauth label { display:flex; flex-direction:column; gap:8px; font-size:12px; margin-bottom:16px; }
+#db-connections-hub input:not([type=checkbox]),#db-connections-hub select,#db-connections-hub textarea { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-dark,var(--bg-panel)); color:var(--text-light); font:inherit; }
+#db-connections-hub textarea { font-family:monospace; resize:vertical; }.dbc-results { margin-top:16px; max-height:400px; overflow:auto; }.dbc-results table { border-collapse:collapse; width:100%; font-size:12px; }.dbc-results th,.dbc-results td { text-align:left; padding:10px; border-bottom:1px solid var(--border-color); max-width:380px; overflow-wrap:anywhere; }.dbc-results pre { white-space:pre-wrap; }
+.dbc-dialog { background:var(--bg-panel,#202124); color:var(--text-light); border:1px solid var(--border-color); border-radius:14px; width:min(560px,90vw); max-height:85vh; overflow:auto; padding:26px; }.dbc-dialog::backdrop { background:rgba(0,0,0,.6); }.dbc-dialog h2 { margin-top:0; font-size:20px; }.dbc-dialog>form>p { color:var(--text-muted); font-size:13px; }.dbc-fields { display:grid; grid-template-columns:2fr 1fr; gap:0 14px; }.dbc-dialog .dbc-check { flex-direction:row; align-items:center; }.dbc-dialog footer { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+#db-connections-hub [hidden] { display:none!important; }#db-connections-hub [role=alert] { color:var(--color-danger,#e67878); }#db-connections-hub [role=status] { font-size:13px; line-height:1.5; }
+.db-tab-btn[data-db-subtab="db-subtab-connections"] { background:none; border:0; padding:10px 16px; border-bottom:2px solid var(--color-primary); color:var(--text-light); font-weight:600; cursor:pointer; font-size:13px; }
+@media(max-width:1100px) { .dbc-providers { grid-template-columns:repeat(2,minmax(0,1fr)); }.dbc-item { flex-wrap:wrap; }.dbc-item>.dbc-actions { width:100%; } }
+@media(max-width:600px) { .dbc-header { align-items:flex-start; flex-direction:column; }.dbc-providers { grid-template-columns:1fr; }.dbc-fields { grid-template-columns:1fr; }#db-subtab-connections { padding:0 14px 20px; }.dbc-provider { padding:18px; } }

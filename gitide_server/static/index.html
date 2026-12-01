@@ -12,17 +12,28 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="/static/rebrand.css?v=80">
+    <link rel="stylesheet" href="/static/rebrand.css?v=81">
     <script src="/static/lucide-bootstrap.js"></script>
-    <script defer src="/static/ui/workspace-switcher.js?v=4"></script>
+    <script defer src="/static/ui/workspace-switcher.js?v=5"></script>
+    <link rel="stylesheet" href="/static/page-assistant.css?v=4">
+    <script defer src="/static/page-assistant.js?v=4"></script>
     <link rel="stylesheet" href="/static/mcp-connections.css?v=2">
     <script defer src="/static/mcp-connections.js?v=2"></script>
     <script defer src="/static/mcp-audit.js?v=2"></script>
     <link rel="stylesheet" href="/static/integrations.css?v=3">
     <script defer src="/static/integrations.js?v=3"></script>
-    <script defer src="/static/settings-tabs.js?v=12"></script>
+    <link rel="stylesheet" href="/static/database-connections.css?v=1">
+    <script defer src="/static/database-connections.js?v=1"></script>
+    <link rel="stylesheet" href="/static/builder-visual.css?v=4">
+    <script defer src="/static/builder-visual.js?v=4"></script>
+    <script defer src="/static/skill-parameters.js?v=2"></script>
+    <script defer src="/static/skill-references.js?v=3"></script>
+    <link rel="stylesheet" href="/static/ui/right-drawer.css?v=2">
+    <script defer src="/static/ui/right-drawer.js?v=2"></script>
+    <script defer src="/static/settings-tabs.js?v=28"></script>
+    <link rel="stylesheet" href="/static/settings-hub.css?v=13">
     <script defer src="/static/sidebar-workspace-footer.js?v=2"></script>
-    <script defer src="/static/navigation-unlock.js?v=2"></script>
+    <script defer src="/static/navigation-unlock.js?v=3"></script>
 
     <!-- CodeMirror (Editor de código) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
@@ -48,7 +59,7 @@
             z-index: 10;
         }
     </style>
-<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow.css?v=1"><link rel="stylesheet" href="/static/flowcharts.css?v=4"><link rel="stylesheet" href="/static/workspace-shell.css?v=5"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=4"><script defer src="/static/workspace-navigation.js?v=2"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=2"></head>
+<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow-canvas.css?v=2"><link rel="stylesheet" href="/static/flowcharts.css?v=7"><link rel="stylesheet" href="/static/workspace-shell.css?v=8"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=7"><script defer src="/static/workspace-navigation.js?v=7"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=5"><link rel="stylesheet" href="/static/agent-workspace.css?v=1"></head>
 <body>
     <div class="app-container">
         <!-- TOPBAR -->
@@ -64,7 +75,7 @@
                 </div>
             </div>
             <div class="status-panel">
-                <a class="btn-icon" href="/connect-device" title="Computadores locais" aria-label="Computadores locais"><i data-lucide="monitor"></i></a>
+                <button class="btn-icon" id="btn-page-assistant" type="button" title="IA contextual" aria-label="Abrir IA contextual" aria-expanded="false" aria-controls="page-assistant"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3 11.4 8.6 17 10.5 11.4 12.4 9.5 18 7.6 12.4 2 10.5 7.6 8.6 9.5 3ZM19 3v6M16 6h6M19 15v6M16 18h6"/></svg></button>
                 <div class="status-item">
                     <span class="status-dot online"></span>
                     <span class="status-label">Servidor Ativo</span>
@@ -74,7 +85,7 @@
                     <span id="api-token-preview">Carregando Token...</span>
                     <i class="fa-solid fa-copy copy-icon"></i>
                 </div>
-                <button class="btn-icon" id="btn-auth-logout" title="Sair" aria-label="Sair"><i data-lucide="log-out"></i></button>
+
             </div>
         </header>
 
@@ -90,7 +101,7 @@
                         <h3><i data-lucide="folder-open"></i> Projetos</h3>
                         <div style="display: flex; gap: 4px;">
                             <button class="btn-icon" id="btn-new-project" title="Novo Projeto"><i data-lucide="plus"></i></button>
-                            <button class="btn-icon" id="btn-delete-project" title="Remover Projeto Ativo" style="color: var(--color-danger); display: none;"><i data-lucide="trash-2"></i></button>
+
                         </div>
                     </div>
                     <div class="project-selector-wrapper" style="display: flex; gap: 8px; align-items: center;">
@@ -108,15 +119,13 @@
                         <button class="nav-item active" data-tab="tab-files" title="Arquivos do Workspace">
                             <i data-lucide="files"></i> <span class="nav-label">Arquivos</span>
                         </button>
-                        <button class="nav-item" data-tab="tab-documents" title="Documentos (Word)">
+                        <button class="nav-item" data-tab="tab-documents" title="Documentos">
                             <i data-lucide="file-text"></i> <span class="nav-label">Documentos</span>
                         </button>
                         <button class="nav-item" data-tab="tab-project-flow" title="Fluxo de execução do projeto"><i data-lucide="workflow"></i><span class="nav-label">Fluxo do projeto</span></button>
                         <button class="nav-item" data-tab="tab-flowcharts" title="Fluxogramas Mermaid"><i data-lucide="git-branch"></i><span class="nav-label">Fluxogramas</span></button>
                         <button class="nav-item" data-tab="tab-diagrams" title="Diagramas de entidades e relacionamentos"><i data-lucide="network"></i> <span class="nav-label">Diagramas ER</span></button>
-                        <button class="nav-item" data-tab="tab-ui-canvas" title="UI Canvas">
-                            <i data-lucide="layout-dashboard"></i> <span class="nav-label">UI</span>
-                        </button>
+                        <button class="nav-item" data-tab="tab-builder-visual" title="Builder Visual"><i data-lucide="panels-top-left"></i><span class="nav-label">Builder Visual</span></button>
                     </div>
 
                     <div class="sidebar-category">
@@ -160,23 +169,47 @@
                     </div>
 
                     <div class="sidebar-category">
-                        <div class="sidebar-category-title">05. Automação</div>
+                        <div class="sidebar-category-title">05. IA</div>
                         <button class="nav-item" data-tab="tab-agent" title="Agente IA Nativo">
                             <i data-lucide="bot"></i> <span class="nav-label">Agente</span>
                         </button>
+                    </div>
+
+                    <div class="sidebar-category">
+                        <div class="sidebar-category-title">06. Harness</div>
                         <button class="nav-item" data-tab="tab-sdd" title="Harness Engineering">
                             <i data-lucide="file-check"></i> <span class="nav-label">Harness</span>
                         </button>
                     </div>
 
                     <div class="sidebar-category">
-                        <div class="sidebar-category-title">06. Discovery</div>
+                        <div class="sidebar-category-title">07. Discovery</div>
                         <button class="nav-item" data-tab="tab-discovery" title="Discovery (MarkItDown)">
                             <i data-lucide="search-code"></i> <span class="nav-label">Discovery</span>
                         </button>
                     </div>
+                    <button type="button" class="nav-item" data-tab="tab-settings" title="Configurações" aria-label="Configurações"><i data-lucide="settings"></i><span class="nav-label">Configurações</span></button>
                 </nav>
 
+                <div id="flowcharts-context" aria-label="Formas do fluxograma"></div>
+                        <section id="harness-context" class="harness-requirements" aria-label="Requisitos do projeto" hidden>
+                            <div class="harness-list-header">
+                                <h4><i data-lucide="file-text"></i> Requisitos</h4>
+                                <div style="display: flex; gap: 6px;">
+                                    <button class="btn btn-sm btn-secondary btn-icon-only" id="btn-refresh-sdd-specs" title="Recarregar requisitos" aria-label="Recarregar requisitos"><i data-lucide="refresh-cw"></i></button>
+                                    <button class="btn btn-sm btn-primary btn-icon-only" id="btn-new-sdd-spec-manual" title="Novo requisito" aria-label="Novo requisito"><i data-lucide="plus"></i></button>
+                                </div>
+                            </div>
+                            <div class="harness-list-body">
+                                <div class="specs-list" id="sdd-specs-list">
+                                    <!-- Preenchido via JS -->
+                                    <div class="specs-empty-state">
+                                        <i data-lucide="file-question"></i>
+                                        <span>Nenhuma especificação encontrada. Use o assistente ao lado para gerar ou crie uma manual.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
                 <!-- Footer Info -->
                 <div class="sidebar-footer" style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: auto;">
                     
@@ -203,7 +236,7 @@
                         <!-- File Tree -->
                         <div class="file-tree-panel">
                             <div class="panel-header">
-                                <h4>Explorador de Arquivos</h4>
+                                <h4>EXPLORADOR</h4>
                                 <div class="file-tree-actions">
                                     <button class="btn-icon" id="btn-new-workspace-file" title="Adicionar novo arquivo" aria-label="Adicionar novo arquivo"><i data-lucide="file-plus-2"></i></button>
                                     <button class="btn-icon" id="btn-export-workspace-zip" title="Exportar projeto .zip" aria-label="Exportar projeto .zip"><i data-lucide="archive"></i></button>
@@ -221,6 +254,7 @@
                             <div class="panel-header" id="editor-header">
                                 <span class="active-file-title" id="active-file-name"><i class="fa-solid fa-code"></i> Selecione um arquivo para visualizar</span>
                                 <div class="editor-actions">
+                                    <button type="button" class="btn btn-sm btn-secondary" id="workspace-editor-toggle" aria-pressed="false" disabled>Habilitar edição</button>
                                     <button class="btn btn-sm btn-secondary" id="btn-save-file" disabled><i class="fa-solid fa-save"></i> Salvar</button>
                                 </div>
                             </div>
@@ -229,9 +263,9 @@
                                     <span>Tamanho: <strong id="meta-size">0 KB</strong></span>
                                     <span>Última modificação: <strong id="meta-mtime">-</strong></span>
                                 </div>
-                                <div class="editor-container">
-                                    <div class="editor-gutter" id="editor-gutter"></div>
-                                    <textarea id="file-editor-textarea" placeholder="O conteúdo do arquivo será exibido aqui..." disabled></textarea>
+                                <div class="workspace-code-container">
+                                    <div id="workspace-monaco"></div>
+                                    <div id="workspace-editor-status" role="status" aria-live="polite">Selecione um arquivo</div>
                                 </div>
                             </div>
                             <!-- File Snapshots Timeline -->
@@ -278,11 +312,16 @@
                     </div>
                 </div>
 
+                <div id="tab-builder-visual" class="tab-pane ok-page">
+                    <div id="builder-notice" hidden><p id="builder-status" role="status" aria-live="polite"></p><button class="btn btn-secondary" id="builder-retry" hidden>Tentar novamente</button></div>
+                    <div id="builder-frame-container"></div>
+                </div>
                 <!-- TAB: DATABASE -->
                 <div id="tab-database" class="tab-pane ok-page">
                     <!-- Database Sub-tabs Navigation -->
                     <div class="db-tabs-nav" style="display: flex; gap: 8px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; padding: 20px 20px 2px 20px; flex-shrink: 0;">
-                        <button class="db-tab-btn active" data-db-subtab="db-subtab-explorer" style="background: none; border: none; padding: 10px 16px; border-bottom: 2px solid var(--color-primary); color: var(--text-light); font-weight: 600; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: all var(--transition-speed);">
+                        <button class="db-tab-btn active" data-db-subtab="db-subtab-connections">Conexões e IA</button>
+                        <button class="db-tab-btn" data-db-subtab="db-subtab-explorer" style="background: none; border: none; padding: 10px 16px; border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 500; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: all var(--transition-speed);">
                             <i class="fa-solid fa-database"></i> Consultar Base (Query/Explorer)
                         </button>
                         <button class="db-tab-btn" data-db-subtab="db-subtab-connection" style="background: none; border: none; padding: 10px 16px; border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 500; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; transition: all var(--transition-speed);">
@@ -291,7 +330,8 @@
                     </div>
 
                     <!-- Sub-tab 1: Explorer & Query -->
-                    <div id="db-subtab-explorer" class="db-subtab-pane" style="display: block; flex: 1; min-height: 0;">
+                    <div id="db-subtab-connections" class="db-subtab-pane"><div id="db-connections-hub"></div></div>
+                    <div id="db-subtab-explorer" class="db-subtab-pane" style="display: none; flex: 1; min-height: 0;">
                         <div class="database-layout" style="height: 100%; padding: 0 20px 20px 20px;">
                             <!-- Sidebar Explorer -->
                             <div class="db-explorer-sidebar card">
@@ -714,9 +754,9 @@
                                 <div class="form-group">
                                     <label for="agent-provider" style="font-weight: 500; font-size: 13px; margin-bottom: 6px; display: block;">Provedor de LLM:</label>
                                     <select id="agent-provider" class="select-input" style="width: 100%;">
-                                        <option value="gemini">Google Gemini</option>
-                                        <option value="openai">OpenAI</option>
-                                        <option value="ollama">Ollama (Modelo local)</option>
+                                        <option value="codex-cli">Codex CLI — login do Codex</option>
+                                        <option value="openai">OpenAI API</option>
+                                        
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -724,43 +764,6 @@
                                     <select id="agent-model" class="select-input" style="width: 100%;">
                                         <!-- Preenchido via JS baseado no provedor -->
                                     </select>
-                                </div>
-                                <div class="form-group" id="agent-ollama-model-group" style="display: none;">
-                                    <label for="agent-ollama-model" style="font-weight: 500; font-size: 13px; margin-bottom: 6px; display: block;">Modelo local:</label>
-                                    <div style="display: flex; gap: 8px; align-items: center;">
-                                        <select id="agent-ollama-model" class="select-input" style="width: 100%;">
-                                            <option value="llama3.1">llama3.1</option>
-                                        </select>
-                                        <button class="btn btn-secondary btn-sm" id="btn-refresh-ollama-models" type="button" title="Atualizar modelos instalados" style="height: 38px; width: 42px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                            <i class="fa-solid fa-rotate"></i>
-                                        </button>
-                                    </div>
-                                    <input type="text" id="agent-ollama-model-custom" class="text-input" placeholder="Digite o nome do modelo" style="width: 100%; margin-top: 8px; display: none;" autocomplete="off">
-                                    <small id="agent-ollama-model-hint" style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 12px;">Modelos instalados localmente via Ollama.</small>
-                                </div>
-                                <div class="form-group" id="agent-ollama-url-group" style="display: none;">
-                                    <label for="agent-ollama-url" style="font-weight: 500; font-size: 13px; margin-bottom: 6px; display: block;">Endpoint Ollama:</label>
-                                    <input type="text" id="agent-ollama-url" class="text-input" placeholder="http://127.0.0.1:11434" style="width: 100%;" autocomplete="off">
-                                    <small style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 12px;">O Ollama precisa estar rodando no mesmo servidor do Act IA.</small>
-                                </div>
-                                <div class="form-group" id="agent-ollama-performance-group" style="display: none;">
-                                    <label for="agent-ollama-performance" style="font-weight: 500; font-size: 13px; margin-bottom: 6px; display: block;">Performance local:</label>
-                                    <select id="agent-ollama-performance" class="select-input" style="width: 100%;">
-                                        <option value="fast">Rápido - respostas curtas</option>
-                                        <option value="balanced" selected>Balanceado - recomendado</option>
-                                        <option value="deep">Profundo - mais contexto</option>
-                                    </select>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
-                                        <div>
-                                            <label for="agent-ollama-num-ctx" style="font-weight: 500; font-size: 12px; margin-bottom: 4px; display: block; color: var(--text-muted);">Contexto</label>
-                                            <input type="number" id="agent-ollama-num-ctx" class="text-input" min="1024" step="1024" value="4096" style="width: 100%;">
-                                        </div>
-                                        <div>
-                                            <label for="agent-ollama-num-predict" style="font-weight: 500; font-size: 12px; margin-bottom: 4px; display: block; color: var(--text-muted);">Resposta</label>
-                                            <input type="number" id="agent-ollama-num-predict" class="text-input" min="128" step="128" value="768" style="width: 100%;">
-                                        </div>
-                                    </div>
-                                    <small style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 12px;">Para mais velocidade, use modelos menores e modo Rápido.</small>
                                 </div>
                                 <div class="form-group" id="agent-apikey-group">
                                     <label for="agent-apikey" style="font-weight: 500; font-size: 13px; margin-bottom: 6px; display: block;">API Key:</label>
@@ -939,117 +942,6 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                 <!-- Preenchido via JS com as 17 categorias -->
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                <!-- TAB: UI CANVAS -->
-                <div id="tab-ui-canvas" class="tab-pane ok-page">
-                    <div class="ui-canvas-shell">
-                        <aside class="ui-canvas-panel ui-canvas-files">
-                            <div class="ui-canvas-panel-header">
-                                <div>
-                                    <span>Canvas Livre</span>
-                                    <h4>UI Canvas</h4>
-                                </div>
-                                <button class="btn-icon" id="btn-ui-canvas-refresh" title="Recarregar canvas"><i data-lucide="refresh-cw"></i></button>
-                            </div>
-                            <button class="btn btn-primary btn-sm ui-canvas-new-btn" id="btn-ui-canvas-new"><i data-lucide="plus"></i> Novo Canvas</button>
-                            <div class="ui-canvas-list" id="ui-canvas-file-list">
-                                <div class="ui-canvas-empty">Nenhum canvas encontrado.</div>
-                            </div>
-                            <div class="ui-canvas-library">
-                                <div class="ui-canvas-section-title">Inserir</div>
-                                <div class="ui-canvas-library-grid">
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="frame" title="Frame"><i data-lucide="scan"></i><span>Frame</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="rect" title="Retângulo"><i data-lucide="square"></i><span>Rect</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="ellipse" title="Elipse"><i data-lucide="circle"></i><span>Elipse</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="heading" title="Heading"><i data-lucide="heading-1"></i><span>Heading</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="paragraph" title="Texto"><i data-lucide="type"></i><span>Texto</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="button" title="Button"><i data-lucide="rectangle-ellipsis"></i><span>Button</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="input" title="Input"><i data-lucide="text-cursor-input"></i><span>Input</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="icon" title="Ícone"><i data-lucide="sparkles"></i><span>Icon</span></button>
-                                    <button class="ui-canvas-library-item ui-canvas-tool" data-ui-canvas-tool="line" title="Linha"><i data-lucide="minus"></i><span>Linha</span></button>
-                                </div>
-                            </div>
-                            <div class="ui-canvas-layers">
-                                <div class="ui-canvas-section-title">Layers</div>
-                                <div id="ui-canvas-layer-list" class="ui-canvas-layer-list"></div>
-                            </div>
-                        </aside>
-
-                        <section class="ui-canvas-workbench">
-                            <div class="ui-canvas-toolbar">
-                                <div class="ui-canvas-doc-meta">
-                                    <strong id="ui-canvas-title">Sem canvas selecionado</strong>
-                                    <span id="ui-canvas-filepath">.documents/canvas</span>
-                                </div>
-                                <div class="ui-canvas-toolset" role="toolbar" aria-label="Ferramentas do canvas">
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool active" data-ui-canvas-tool="select" title="Selecionar"><i data-lucide="mouse-pointer-2"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="frame" title="Frame"><i data-lucide="scan"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="rect" title="Retângulo"><i data-lucide="square"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="ellipse" title="Elipse"><i data-lucide="circle"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="heading" title="Título"><i data-lucide="heading-1"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="paragraph" title="Texto"><i data-lucide="type"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="icon" title="Ícone"><i data-lucide="sparkles"></i></button>
-                                    <button class="btn btn-secondary btn-sm ui-canvas-tool" data-ui-canvas-tool="line" title="Linha"><i data-lucide="minus"></i></button>
-                                    <select id="ui-canvas-frame-preset" class="select-input ui-canvas-preset-select" title="Frames">
-                                        <option value="">Frame livre</option>
-                                        <option value="section">Section</option>
-                                        <option value="iphone17">iPhone 17 - 402x874</option>
-                                        <option value="iphone16">iPhone 16 - 393x852</option>
-                                        <option value="android-compact">Android Compact - 412x917</option>
-                                        <option value="ipad-mini">iPad mini 8.3 - 744x1133</option>
-                                        <option value="ipad-pro">iPad Pro 12.9 - 1024x1366</option>
-                                        <option value="desktop">Desktop - 1440x1024</option>
-                                        <option value="macbook-air">MacBook Air - 1280x832</option>
-                                        <option value="slide-16-9">Slide 16:9 - 1920x1080</option>
-                                    </select>
-                                    <select id="ui-canvas-element-preset" class="select-input ui-canvas-preset-select" title="Elementos">
-                                        <option value="">Elementos</option>
-                                        <option value="rect">Rectangle</option>
-                                        <option value="ellipse">Ellipse</option>
-                                        <option value="heading">Heading</option>
-                                        <option value="paragraph">Text Basic</option>
-                                        <option value="button">Button</option>
-                                        <option value="input">Input</option>
-                                        <option value="card">Card</option>
-                                        <option value="table">Table</option>
-                                        <option value="list">List</option>
-                                        <option value="divider">Divider</option>
-                                        <option value="icon">Icon</option>
-                                        <option value="image">Image</option>
-                                        <option value="video">Video</option>
-                                        <option value="group">Group</option>
-                                    </select>
-                                </div>
-                                <div class="ui-canvas-actions">
-                                    <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-duplicate" title="Duplicar layer"><i data-lucide="copy"></i></button>
-                                    <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-zoom-out"><i data-lucide="zoom-out"></i></button>
-                                    <span id="ui-canvas-zoom-label">100%</span>
-                                    <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-zoom-in"><i data-lucide="zoom-in"></i></button>
-                                    <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-export-json"><i data-lucide="braces"></i> JSON</button>
-                                    <button class="btn btn-primary btn-sm" id="btn-ui-canvas-save"><i data-lucide="save"></i> Salvar</button>
-                                </div>
-                            </div>
-
-                            <div class="ui-canvas-stage" id="ui-canvas-stage">
-                                <div class="ui-canvas-surface" id="ui-canvas-surface">
-                                    <div class="ui-canvas-viewport" id="ui-canvas-viewport"></div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <aside class="ui-canvas-panel ui-canvas-properties">
-                            <div class="ui-canvas-panel-header">
-                                <div>
-                                    <span>Propriedades</span>
-                                    <h4 id="ui-canvas-selected-label">Nenhum layer</h4>
-                                </div>
-                            </div>
-                            <div class="ui-canvas-property-form" id="ui-canvas-property-form">
-                                <div class="ui-canvas-empty">Selecione um elemento no canvas.</div>
-                            </div>
-                        </aside>
                     </div>
                 </div>
 
@@ -1391,189 +1283,51 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                 </div>
 
                 <!-- TAB: AGENT -->
-                <div id="tab-agent" class="tab-pane ok-page">
-                    <div class="agent-layout" style="display: flex; gap: 20px; height: 100%; min-height: 0;">
-                        <!-- Coluna Única: Chat & Monitor de Raciocínio (Largura Total) -->
-                        <div class="agent-main-panel" style="flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; border: none; background: transparent;">
-                            
-                            <!-- Cabeçalho do Chat -->
-                            <div class="agent-chat-header">
-                                <div class="agent-title-row">
-                                    <div class="agent-avatar">
-                                        <i data-lucide="bot"></i>
-                                    </div>
-                                    <div>
-                                        <h3>Agente IA Nativo</h3>
-                                        <div class="agent-status-pill">
-                                            <span></span>
-                                            Online
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="agent-header-actions">
-                                    <button class="btn btn-secondary btn-sm" id="btn-agent-history">
-                                        <i data-lucide="history"></i> Histórico
-                                    </button>
-                                    <button class="btn btn-secondary btn-sm" id="btn-clear-agent-chat">
-                                        <i data-lucide="trash-2"></i> Limpar
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Monitor de Raciocínio (Pensamentos em tempo real) -->
-                            <details class="agent-reasoning-monitor" id="agent-monitor">
-                                <summary class="agent-monitor-header" style="cursor: pointer; user-select: none; display: flex; align-items: center; justify-content: space-between; list-style: none;">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <i data-lucide="workflow"></i> <span>Workflow do agente</span>
-                                    </div>
-                                    <button id="btn-clear-agent-monitor" type="button" title="Limpar workflow" style="background: none; border: none; color: inherit; cursor: pointer; padding: 0;"><i data-lucide="x"></i></button>
-                                </summary>
-                                <div id="agent-monitor-logs" style="padding-top: 10px;">
-                                    <!-- Injetado dinamicamente -->
-                                </div>
-                            </details>
-                            
-                            <!-- Área de Chat Histórico -->
-                            <div class="agent-chat-container" id="agent-chat-history">
-                                <div class="agent-chat-welcome">
-                                    <i data-lucide="bot"></i>
-                                    <h3>Olá! Eu sou o Agente IA Local do Act IA</h3>
-                                    <p>Dê-me um objetivo e eu usarei as ferramentas locais, Git, Terminal, SQL e Ops Infra seguindo o fluxo Harness. Configure o modelo nas <a href="#" id="link-welcome-settings">Configurações</a> para começar.</p>
-                                </div>
-                            </div>
-                            
-                            <!-- Ações Rápidas (Explain, Bugs, Tests, Refactor) -->
-                            <div class="agent-quick-actions">
-                                <button class="quick-action-btn" data-action="explain">
-                                    <i data-lucide="file-text"></i> Explicar arquivo
-                                </button>
-                                <button class="quick-action-btn" data-action="bugs">
-                                    <i data-lucide="bug"></i> Encontrar bugs
-                                </button>
-                                <button class="quick-action-btn" data-action="test">
-                                    <i data-lucide="flask-conical"></i> Gerar teste
-                                </button>
-                                <button class="quick-action-btn" data-action="refactor">
-                                    <i data-lucide="wand-sparkles"></i> Refatorar
-                                </button>
-                            </div>
-
-                            <!-- Input do prompt -->
-                            <form class="agent-input-wrapper" id="agent-chat-form" style="display: flex; align-items: center; gap: 12px; padding: 12px 20px 20px 20px; background: rgba(0,0,0,0.1); flex-shrink: 0; flex-direction: column;">
-                                <div style="display: flex; align-items: center; gap: 12px; width: 100%; max-width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 30px; padding: 6px 16px;">
-                                    <button type="button" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px;"><i class="fa-solid fa-paperclip"></i></button>
-                                    <input type="text" id="agent-user-prompt" class="text-input" placeholder="O que deseja que o agente faça? (ex: 'Crie um teste unitário para vcs.py')" style="flex: 1; background: transparent; border: none; outline: none; padding: 8px 0; color: var(--text-light); font-size: 13px;" autocomplete="off" disabled>
-                                    <button type="button" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 16px;"><i class="fa-solid fa-microphone"></i></button>
-                                    <button type="submit" id="btn-send-agent-prompt" disabled style="background: var(--color-primary); border: none; color: white; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0;"><i class="fa-solid fa-paper-plane"></i></button>
-                                </div>
-                                <div style="font-size: 11px; color: var(--text-dark); margin-top: 4px; text-align: center;">
-                                    Act IA uses advanced LLMs and can occasionally hallucinate. Verify critical code.
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+                <div id="tab-agent" class="tab-pane ok-page"></div>
 
                 <!-- TAB: DOCUMENTS -->
-                <div id="tab-project-flow" class="tab-pane ok-page">
-<section class="pf-shell">
-<header class="pf-header"><div><small>AUTOMAÇÃO / FLUXO DO PROJETO</small><h2>Fluxo de execução</h2><span>.documents/flow/flow.mmd · um fluxo por projeto</span></div><div class="pf-actions ok-toolbar"><span id="pf-badge">Não criado</span><button id="pf-load" class="btn btn-secondary">Recarregar</button><button id="pf-check" class="btn btn-secondary">Validar</button><button id="pf-save" class="btn btn-secondary">Salvar rascunho</button><button id="pf-activate" class="btn btn-primary">Ativar fluxo</button></div></header>
-<p id="pf-status" role="status"></p>
-<div class="pf-workspace"><aside class="pf-palette"><label for="pf-name">Nome do fluxo</label><input id="pf-name" maxlength="100" placeholder="Fluxo do projeto"><h3>Adicionar nó</h3><div id="pf-types"></div><p>Arraste os cartões no canvas. Use a saída de um nó e depois a entrada do próximo para conectar.</p><button id="pf-example" class="btn btn-secondary">Criar fluxo inicial</button><p>O fluxo orienta a IA. Ativá-lo não executa comandos nem inicia deploy.</p></aside>
-<div class="pf-view"><div id="pf-viewport"><div id="pf-canvas"><svg id="pf-edges" aria-label="Conexões do fluxo"></svg><div id="pf-nodes"></div></div></div><div class="pf-tools"><button id="pf-arrange" class="btn btn-secondary">Organizar</button><button id="pf-fit" class="btn btn-secondary">Ajustar</button><button id="pf-minus" class="btn btn-secondary" aria-label="Diminuir zoom">−</button><span id="pf-zoom">100%</span><button id="pf-plus" class="btn btn-secondary" aria-label="Aumentar zoom">+</button></div></div>
-<aside id="pf-inspector" class="pf-inspector" aria-label="Detalhes do nó"><p>Selecione um nó ou clique em Editar para configurar suas propriedades.</p></aside></div>
-</section></div>
+                <div id="tab-project-flow" class="tab-pane ok-page"><div id="project-flow-app"></div></div>
                 <div id="tab-flowcharts" class="tab-pane ok-page"><div id="flowcharts-app"></div></div>
                 <div id="tab-diagrams" class="tab-pane ok-page">
                     <div class="diagrams-heading"><div><span class="diagrams-eyebrow">Workspace / Modelagem de dados</span><h2>Diagramas ER</h2><p>Organize os diagramas de entidades e relacionamentos deste projeto.</p></div><button id="diagram-create" class="btn btn-primary">+ Novo diagrama</button></div>
                     <section class="card diagrams-card ok-panel"><div class="diagrams-toolbar"><div><h3>Diagramas do projeto</h3><span class="diagrams-location">.documents/diagramas</span></div><button id="diagram-refresh" class="btn btn-secondary">Atualizar lista</button></div><p id="diagram-status" role="status"></p><div class="diagrams-table-wrap ok-table-scroll"><table aria-label="Diagramas do projeto"><thead><tr><th>Nome do diagrama</th><th>Última atualização</th><th>Ações</th></tr></thead><tbody id="diagram-rows"></tbody></table></div></section>
                 </div>
                 <div id="tab-documents" class="tab-pane ok-page">
-                    <div class="documents-layout ok-layout">
-                        
-                        <!-- Painel Esquerdo: Lista de Documentos -->
-                        <section class="documents-card documents-list-card card">
-                            
-                            <!-- Header da área de documentos -->
-                            <div class="documents-header">
-                                <div class="documents-heading">
-                                    <div class="documents-icon-box">
-                                        <i class="fa-solid fa-file-word"></i>
-                                    </div>
-                                    <div class="documents-title-copy">
-                                        <h3>Documentação Word</h3>
-                                        <p>Exportação executiva dos documentos vivos do Harness Engineering (.docx).</p>
-                                    </div>
+                    <div class="ok-doc-studio" id="ok-doc-studio">
+                        <div class="ok-doc-scroll" id="ok-doc-scroll">
+                            <article class="ok-doc-page" aria-label="Documento">
+                                <div class="ok-doc-meta">
+                                    <span class="ok-doc-kicker">DOCUMENTAÇÃO DO PROJETO</span>
+                                    <span id="ok-doc-source"></span>
                                 </div>
-                                <div class="documents-actions ok-toolbar">
-                                    <button class="btn btn-secondary btn-sm documents-icon-button" id="btn-refresh-documents" title="Recarregar lista" aria-label="Recarregar lista de documentos"><i class="fa-solid fa-rotate"></i></button>
-                                    <button class="btn btn-secondary btn-sm" id="btn-upload-document"><i class="fa-solid fa-cloud-arrow-up"></i> Upload</button>
-                                    <input type="file" id="input-upload-document" accept=".docx" class="documents-file-input">
-                                    <button class="btn btn-primary btn-sm" id="btn-generate-business-docs"><i class="fa-solid fa-file-export"></i> Gerar/Atualizar Docs</button>
+                                <div id="ok-doc-editor"></div>
+                                <div id="ok-doc-empty" role="status">Selecione um projeto para abrir a documentação.</div>
+                            </article>
+                        </div>
+                        <div class="ok-doc-dock" role="toolbar" aria-label="Ações do documento">
+                            <details class="ok-doc-dropdown" id="ok-doc-selector">
+                                <summary title="Trocar documento"><span class="ok-doc-symbol" aria-hidden="true">▤</span><span id="ok-doc-selected">Documentos</span><span aria-hidden="true">⌄</span></summary>
+                                <div class="ok-doc-popover" id="ok-doc-list" role="group" aria-label="Documentos do projeto"></div>
+                            </details>
+                            <span class="ok-doc-dock-divider"></span>
+                            <button type="button" id="ok-doc-refresh" title="Recarregar documento" aria-label="Recarregar documento">↻</button>
+                            <button type="button" id="ok-doc-save" title="Salvar (Ctrl+S)" disabled>Salvar</button>
+                            <details class="ok-doc-dropdown" id="ok-doc-generate-menu">
+                                <summary title="Gerar ou atualizar a partir das fontes">Gerar / atualizar <span aria-hidden="true">⌄</span></summary>
+                                <div class="ok-doc-popover">
+                                    <button type="button" id="ok-doc-generate">Atualizar este documento<span>Reconstruir a partir do Harness</span></button>
+                                    <button type="button" id="ok-doc-generate-all">Atualizar os seis documentos<span>Reconstruir o pacote documental</span></button>
                                 </div>
-                            </div>
-                            
-                            <!-- Info banner / Prompt copy helper -->
-                            <div class="documents-prompt-card">
-                                <div class="documents-prompt-copy">
-                                    <i class="fa-solid fa-circle-info"></i>
-                                    <div>
-                                        <p>Pacote documental para a área de negócio</p>
-                                        <span>Os documentos Word são derivados dos arquivos já criados: TAP, REQs, Design, DRI, Task List, task.details e Estimativa.</span>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn btn-secondary btn-sm documents-copy-button" id="btn-copy-doc-prompt-instructions">
-                                    <i class="fa-regular fa-copy"></i> Copiar Orientação
-                                </button>
-                            </div>
-
-                            <!-- Listagem de Documentos -->
-                            <div class="documents-table-shell">
-                                <table class="documents-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Nome do Arquivo</th>
-                                            <th>Status</th>
-                                            <th>Ações</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="documents-table-body">
-                                        <!-- Preenchido via JS -->
-                                        <tr class="documents-state-row">
-                                            <td colspan="3">
-                                                <div class="documents-empty-state">
-                                                    <i class="fa-solid fa-folder-open"></i>
-                                                    <span>Nenhum documento Word gerado ainda neste projeto.</span>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-
-                        <!-- Painel Direito: Visualizador A4 -->
-                        <section class="documents-card documents-preview-card card">
-                            <div class="documents-preview-header">
-                                <h4>
-                                    <i class="fa-solid fa-eye"></i> Prévia do Documento
-                                </h4>
-                                <span id="preview-filename-badge" class="documents-preview-badge badge"></span>
-                            </div>
-                            
-                            <div class="documents-preview-shell">
-                                <!-- Folha A4 Realista -->
-                                <div id="document-preview-sheet" class="documents-preview-sheet">
-                                    <!-- Preenchido dinamicamente -->
-                                </div>
-                                
-                                <div id="document-preview-empty" class="documents-preview-empty">
-                                    <i class="fa-solid fa-file-invoice"></i>
-                                    <span>Selecione um documento na tabela para visualizar a prévia em tempo real.</span>
-                                </div>
-                            </div>
-                        </section>
-
+                            </details>
+                            <button type="button" id="ok-doc-export" title="Exportar documento editado em Word">Exportar .docx</button>
+                            <span class="ok-doc-dock-divider"></span>
+                            <details class="ok-doc-dropdown" id="ok-doc-format-menu">
+                                <summary title="Inserir e formatar blocos">＋ <span>Bloco</span></summary>
+                                <div class="ok-doc-popover" id="ok-doc-blocks"></div>
+                            </details>
+                        </div>
+                        <div id="ok-doc-status" class="ok-doc-status" role="status" aria-live="polite"></div>
+                        <div id="ok-doc-bubble" class="ok-doc-bubble" role="toolbar" aria-label="Formatar seleção"></div>
                     </div>
                 </div>
 
@@ -1586,11 +1340,9 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                 <h3>Projeto, requisitos e execução guiada</h3>
                             </div>
                             <div class="harness-top-nav">
-                                <button class="harness-top-tab active" data-harness-panel="harness-charter-panel">
-                                    <i data-lucide="scroll-text"></i> Project Charter / TAP
-                                </button>
-                                <button class="harness-top-tab" data-harness-panel="harness-specs-panel">
-                                    <i data-lucide="file-check"></i> Functional Specs
+
+                                <button class="harness-top-tab active" data-harness-panel="harness-specs-panel">
+                                    <i data-lucide="file-check"></i> Requisitos
                                 </button>
                                 <button class="harness-top-tab" data-harness-panel="harness-tasks-panel">
                                     <i data-lucide="list-checks"></i> Task List
@@ -1598,59 +1350,10 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                             </div>
                         </div>
 
-                        <div id="harness-charter-panel" class="harness-panel active">
-                            <section class="sdd-workspace card harness-charter-card">
-                                <div class="sdd-workspace-header">
-                                    <div class="sdd-active-spec-info">
-                                        <h4>Termo de Abertura do Projeto</h4>
-                                        <span class="badge">project-charter.md</span>
-                                    </div>
-                                    <button class="btn btn-primary btn-sm" id="btn-sdd-save-charter"><i data-lucide="save"></i> Salvar TAP</button>
-                                </div>
-                                <div class="sdd-workspace-body">
-                                    <div class="sdd-stage-grid harness-charter-grid">
-                                        <section class="sdd-stage-main">
-                                            <div class="sdd-stage-title">
-                                                <div>
-                                                    <span>Project Charter / TAP</span>
-                                                    <h5>Documento de abertura e alinhamento do projeto</h5>
-                                                </div>
-                                            </div>
-                                            <textarea id="sdd-charter-editor" class="sdd-doc-editor text-input" placeholder="# Termo de Abertura do Projeto..."></textarea>
-                                        </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="sparkles"></i> Assistente IA</h5>
-                                            <p>Gere o TAP com contexto executivo, escopo, riscos e critérios de sucesso. Depois disso, crie as specs funcionais a partir dele.</p>
-                                            <input type="text" id="sdd-charter-title" class="text-input" placeholder="Nome do projeto">
-                                            <textarea id="sdd-charter-prompt" class="text-input" placeholder="Descreva o produto, objetivo, público, restrições, riscos e resultado esperado..."></textarea>
-                                            <button class="btn btn-primary" id="btn-sdd-generate-charter-ia"><i data-lucide="wand-2"></i> Gerar TAP com IA</button>
-                                        </aside>
-                                    </div>
-                                </div>
-                            </section>
-                        </div>
-
-                        <div id="harness-specs-panel" class="harness-panel">
+                        <div id="harness-specs-panel" class="harness-panel active">
                             <div class="sdd-layout">
                         <!-- Painel Esquerdo: Lista de Especificações -->
-                        <section class="sdd-sidebar card">
-                            <div class="sdd-sidebar-header">
-                                <h4><i data-lucide="file-text"></i> Especificações</h4>
-                                <div style="display: flex; gap: 6px;">
-                                    <button class="btn btn-sm btn-secondary btn-icon-only" id="btn-refresh-sdd-specs" title="Recarregar"><i data-lucide="refresh-cw"></i></button>
-                                    <button class="btn btn-sm btn-primary btn-icon-only" id="btn-new-sdd-spec-manual" title="Nova Manual"><i data-lucide="plus"></i></button>
-                                </div>
-                            </div>
-                            <div class="sdd-sidebar-body">
-                                <div class="specs-list" id="sdd-specs-list">
-                                    <!-- Preenchido via JS -->
-                                    <div class="specs-empty-state">
-                                        <i data-lucide="file-question"></i>
-                                        <span>Nenhuma especificação encontrada. Use o assistente ao lado para gerar ou crie uma manual.</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
+
 
                         <!-- Painel Direito: Espaço de Trabalho SDD -->
                         <section class="sdd-workspace card">
@@ -1667,7 +1370,7 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                     <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-dri"><span>4</span> DRI</button>
                                     <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-checklist"><span>5</span> Task List</button>
                                     <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-task-details"><span>6</span> Task Detalhes</button>
-                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-tests"><span>7</span> Execução</button>
+                                    
                                 </div>
                             </div>
 
@@ -1683,29 +1386,19 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                                 </div>
                                                 <div class="sdd-stage-actions">
                                                     <button class="btn btn-secondary btn-sm sdd-danger-action" id="btn-sdd-delete-specify" title="Excluir requisito"><i data-lucide="trash-2"></i></button>
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-aside-toggle title="Recolher assistente IA"><i data-lucide="panel-right-close"></i></button>
+                                                    
                                                     <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
                                                     <button class="btn btn-primary btn-sm" id="btn-sdd-save-specify"><i data-lucide="save"></i> Salvar</button>
                                                 </div>
                                             </div>
                                             <textarea id="sdd-specify-editor" class="sdd-doc-editor text-input" placeholder="# Macro Requisito..."></textarea>
                                         </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="sparkles"></i> Assistente IA</h5>
-                                            <p>Gere ou refine a documentação do Macro Requisito.</p>
-                                            
-                                            <input type="hidden" id="sdd-wizard-kind" value="req">
-                                            <input type="hidden" id="sdd-wizard-parent-id" value="">
-
-                                            <input type="text" id="sdd-wizard-title" class="text-input" placeholder="Título do REQ Pai">
-                                            <textarea id="sdd-wizard-prompt" class="text-input" placeholder="Descreva os objetivos, integrações, regras macro..."></textarea>
-                                            <button class="btn btn-primary" id="btn-sdd-generate-spec-ia"><i data-lucide="sparkles"></i> Gerar REQ Pai com IA</button>
-                                        </aside>
+                                        
                                         <div class="sdd-empty-workspace" id="sdd-empty-workspace">
                                             <i data-lucide="sparkles" style="width: 48px; height: 48px; color: var(--color-primary); opacity: 0.6; margin-bottom: 12px;"></i>
                                             <h3>Fluxo de Requisitos (REQ Pai)</h3>
                                             <p>Crie ou selecione um REQ na barra lateral.</p>
-                                            <button class="btn btn-primary" id="btn-switch-to-ia-generator"><i data-lucide="plus-circle"></i> Criar REQ com IA</button>
+                                            <button class="btn btn-primary" id="btn-sdd-empty-create"><i data-lucide="plus-circle"></i> Criar requisito</button>
                                         </div>
                                     </div>
                                 </div>
@@ -1721,21 +1414,14 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                                 </div>
                                                 <div class="sdd-stage-actions">
                                                     <button class="btn btn-secondary btn-sm sdd-danger-action" id="btn-sdd-delete-rf" title="Excluir RF"><i data-lucide="trash-2"></i></button>
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-aside-toggle title="Recolher assistente IA"><i data-lucide="panel-right-close"></i></button>
+                                                    
                                                     <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
                                                     <button class="btn btn-primary btn-sm" id="btn-sdd-save-rf"><i data-lucide="save"></i> Salvar</button>
                                                 </div>
                                             </div>
                                             <textarea id="sdd-rf-editor" class="sdd-doc-editor text-input" placeholder="# Requisito Funcional..."></textarea>
                                         </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="sparkles"></i> Assistente IA (RF)</h5>
-                                            <p>Gere ou refine a documentação do Requisito Funcional.</p>
-
-                                            <input type="text" id="sdd-wizard-rf-title" class="text-input" placeholder="Título do RF">
-                                            <textarea id="sdd-wizard-rf-prompt" class="text-input" placeholder="Descreva as regras do RF, fluxos, dados, etc..."></textarea>
-                                            <button class="btn btn-primary" id="btn-sdd-generate-rf-ia"><i data-lucide="sparkles"></i> Gerar RF com IA</button>
-                                        </aside>
+                                        
                                         <div class="sdd-empty-workspace" id="sdd-empty-workspace-rf">
                                             <i data-lucide="sparkles" style="width: 48px; height: 48px; color: var(--color-primary); opacity: 0.6; margin-bottom: 12px;"></i>
                                             <h3>Fluxo de Requisitos Funcionais (RF)</h3>
@@ -1754,19 +1440,14 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                                     <h5>Documento vivo em .documents/design/design.md</h5>
                                                 </div>
                                                 <div class="sdd-stage-actions">
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-aside-toggle title="Recolher assistente IA"><i data-lucide="panel-right-close"></i></button>
+                                                    
                                                     <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
                                                     <button class="btn btn-primary btn-sm" id="btn-sdd-save-design"><i data-lucide="save"></i> Salvar</button>
                                                 </div>
                                             </div>
                                             <textarea id="sdd-design-editor" class="sdd-doc-editor text-input" placeholder="## Arquitetura proposta..."></textarea>
                                         </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="sparkles"></i> Assistente IA</h5>
-                                            <p>A IA deve usar os REQs de Specify como referência e atualizar o documento vivo de design do projeto.</p>
-                                            <textarea id="sdd-design-ai-prompt" class="text-input" placeholder="Ex: proponha a arquitetura para os requisitos REQ-001 a REQ-004..."></textarea>
-                                            <button class="btn btn-primary" id="btn-sdd-design-ai"><i data-lucide="wand-2"></i> Preparar Prompt de Design</button>
-                                        </aside>
+                                        
                                     </div>
                                 </div>
 
@@ -1780,19 +1461,14 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                                     <h5>Documento vivo em .documents/dri/dri.md</h5>
                                                 </div>
                                                 <div class="sdd-stage-actions">
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-aside-toggle title="Recolher assistente IA"><i data-lucide="panel-right-close"></i></button>
+                                                    
                                                     <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
                                                     <button class="btn btn-primary btn-sm" id="btn-sdd-save-dri"><i data-lucide="save"></i> Salvar</button>
                                                 </div>
                                             </div>
                                             <textarea id="sdd-dri-editor" class="sdd-doc-editor text-input" placeholder="## 3. DRI - Documento de Requisito de Interface..."></textarea>
                                         </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="sparkles"></i> Assistente IA</h5>
-                                            <p>A IA deve ler os REQs e o Design vivo para atualizar interface, componentes, estados, microcopy, responsividade e acessibilidade no DRI do projeto.</p>
-                                            <textarea id="sdd-dri-ai-prompt" class="text-input" placeholder="Ex: gere o DRI para a tela principal deste requisito..."></textarea>
-                                            <button class="btn btn-primary" id="btn-sdd-dri-ai"><i data-lucide="wand-2"></i> Preparar Prompt de DRI</button>
-                                        </aside>
+                                        
                                     </div>
                                 </div>
 
@@ -1842,40 +1518,7 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                 </div>
 
                                 <!-- STEP 7: EXECUTE -->
-                                <div id="sdd-tab-tests" class="sdd-tab-content">
-                                    <div class="sdd-execute-grid">
-                                        <section class="sdd-stage-main">
-                                            <div class="sdd-stage-title">
-                                                <div>
-                                                    <span>Execute - Implementação</span>
-                                                    <h5>Tarefa pronta para agente/programador</h5>
-                                                </div>
-                                            </div>
-                                            <textarea id="sdd-execute-instructions" class="sdd-doc-editor text-input" placeholder="Selecione uma tarefa como Executar na aba Task List."></textarea>
-                                        </section>
-                                        <aside class="sdd-stage-aside">
-                                            <h5><i data-lucide="badge-check"></i> Validação</h5>
-                                            <p>Gere testes contra a especificação e a tarefa selecionada.</p>
-                                            <div class="form-group">
-                                                <label for="sdd-test-framework">Framework de Teste:</label>
-                                                <select id="sdd-test-framework" class="select-input">
-                                                    <option value="pytest">Pytest (Python)</option>
-                                                    <option value="jest">Jest (JavaScript / TypeScript)</option>
-                                                    <option value="phpunit">PHPUnit (PHP)</option>
-                                                    <option value="mocha">Mocha / Chai (Node.js)</option>
-                                                </select>
-                                            </div>
-                                            <button class="btn btn-primary" id="btn-sdd-generate-tests"><i data-lucide="play-circle"></i> Gerar Testes com IA</button>
-                                        </aside>
-                                        <div id="sdd-test-result-panel" class="sdd-test-result" style="display: none;">
-                                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom:1px solid var(--flat-border-soft);">
-                                                <span style="font-size: 12px; font-family: var(--font-mono); color: #10b981;" id="sdd-test-result-filepath"></span>
-                                                <button class="btn-icon-copy" id="btn-copy-sdd-test-code" title="Copiar Código"><i data-lucide="copy"></i></button>
-                                            </div>
-                                            <pre style="flex: 1; overflow: auto; padding: 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: #f8fafc; margin: 0; white-space: pre-wrap;" id="sdd-test-result-code"></pre>
-                                        </div>
-                                    </div>
-                                </div>
+                                
 
                             </div>
                         </section>
@@ -2714,7 +2357,7 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
     <div id="e2e-backdrop" class="qa-drawer-backdrop"></div><aside id="e2e-drawer" class="qa-detail-drawer" role="dialog" aria-modal="true" aria-label="Detalhe do teste" aria-hidden="true"><div class="qa-detail-header"><div><span id="e2e-id">TESTE</span><h4>Detalhe do teste</h4></div><button id="e2e-close" class="btn-icon" aria-label="Fechar detalhe do teste">×</button></div><form id="e2e-form" class="qa-detail-body"><label>Título<input id="e2e-title" class="text-input" required maxlength="180"></label><div class="e2e-fields"><label>Status<select id="e2e-status" class="text-input"><option>Não executado</option><option>Em execução</option><option>Aprovado</option><option>Reprovado</option><option>Bloqueado</option></select></label><label>Task relacionada<input id="e2e-task" class="text-input" maxlength="160"></label><label>RF / Requisito<input id="e2e-rf" class="text-input" maxlength="160"></label></div><p>Registre passos, resultado observado e evidências. A aprovação exige execução real.</p><label>Plano e registro de execução<textarea id="e2e-details" class="text-input" rows="22" required></textarea></label><p id="e2e-save-message" role="status"></p><button id="e2e-save" class="btn btn-primary" type="submit">Salvar teste</button></form></aside>
     <!-- Custom JavaScript -->
-    <script src="/static/app.js?v=94"></script><script src="/static/diagram-library.js?v=1"></script><script src="/static/project-flow.js?v=1"></script><script src="/static/flowcharts.js?v=5"></script>
+    <link rel="stylesheet" href="/static/workspace-code-editor.css?v=1"><script src="/static/workspace-code-editor.js?v=1"></script><script src="/static/app.js?v=104"></script><link rel="stylesheet" href="/static/documents-studio.css?v=2"><script src="/static/documents-editor.bundle.js?v=4"></script><link rel="stylesheet" href="/static/native-ai.css?v=3"><script defer src="/static/native-ai.js?v=15"></script><script src="/static/diagram-library.js?v=1"></script><script src="/static/project-flow-canvas.js?v=2"></script><script src="/static/flowcharts.js?v=8"></script>
     <script src="/static/system-tests.js?v=1"></script><script src="/static/ops-git-access.js?v=1"></script><script src="/static/theme-toggle.js?v=2"></script>
 </body>
 </html>

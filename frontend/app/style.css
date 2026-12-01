@@ -1,0 +1,89 @@
+/* Static styles extracted by Revyme. Generated on export; edit the layout in the editor. */
+
+  
+    [data-id="frame-mx58xoa7-6"]::after {
+
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #2e2e2e;
+    
+    }
+  
+
+.rv-style-i1w7qe {
+  display: contents;
+}
+
+.rv-style-1rkt74t {
+  position: relative;
+  width: 100%;
+  height: 900px;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+}
+
+.rv-style-1aroofx {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  border-radius: 0px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  order: 0;
+}
+
+.rv-style-ibua60 {
+  position: relative;
+  width: 100%;
+  border-radius: 0px;
+  overflow: hidden;
+  flex: 1 0 0px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  order: 1;
+}
+
+.rv-style-1f2oh86 {
+  position: relative;
+  width: 56px;
+  height: auto;
+  border-radius: 0px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  align-self: stretch;
+}
+
+.rv-style-tv94lp {
+  position: relative;
+  border-radius: 0px;
+  overflow: hidden;
+  flex: 1 0 0px;
+  height: auto;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  padding-bottom: 24px;
+  padding-right: 24px;
+}
+
+.rv-style-1av9bzb {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  flex: 1 0 0px;
+  width: 100%;
+}

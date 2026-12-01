@@ -57,46 +57,6 @@ const state = {
 
 window.gitideAppState = state;
 
-const uiCanvasState = {
-    files: [],
-    filepath: '',
-    doc: null,
-    selectedLayerId: null,
-    tool: 'select',
-    zoom: 1,
-    drag: null,
-    resize: null,
-    pan: null,
-    lastPointer: { x: 360, y: 240 }
-};
-
-const UI_CANVAS_FRAME_PRESETS = {
-    section: { name: 'Section', width: 960, height: 540 },
-    wireframe: { name: 'Wireframe', width: 1440, height: 1024 },
-    iphone17: { name: 'iPhone 17', width: 402, height: 874 },
-    iphone16: { name: 'iPhone 16', width: 393, height: 852 },
-    'iphone-plus': { name: 'iPhone Plus', width: 430, height: 932 },
-    'android-compact': { name: 'Android Compact', width: 412, height: 917 },
-    'android-medium': { name: 'Android Medium', width: 700, height: 840 },
-    'ipad-mini': { name: 'iPad mini 8.3', width: 744, height: 1133 },
-    'surface-pro': { name: 'Surface Pro 8', width: 1440, height: 960 },
-    'ipad-pro': { name: 'iPad Pro 12.9', width: 1024, height: 1366 },
-    desktop: { name: 'Desktop', width: 1440, height: 1024 },
-    'macbook-air': { name: 'MacBook Air', width: 1280, height: 832 },
-    'macbook-pro': { name: 'MacBook Pro 14', width: 1512, height: 982 },
-    'slide-16-9': { name: 'Slide 16:9', width: 1920, height: 1080 },
-    tv: { name: 'TV', width: 1280, height: 720 }
-};
-
-const UI_CANVAS_ICON_OPTIONS = [
-    'sparkles', 'plus', 'x', 'check', 'arrow-right', 'arrow-left', 'chevron-down',
-    'search', 'settings', 'user', 'users', 'home', 'menu', 'bell', 'heart',
-    'star', 'trash-2', 'edit-3', 'copy', 'download', 'upload', 'save',
-    'folder', 'file', 'image', 'video', 'calendar', 'clock', 'mail',
-    'phone', 'link', 'lock', 'unlock', 'shield', 'bug', 'git-branch',
-    'database', 'terminal', 'layout-dashboard', 'panel-right'
-];
-
 const workspaceDeleteState = {
     filepath: '',
     name: '',
@@ -336,6 +296,9 @@ function notifyActiveProjectChanged() {
 }
 
 function resetProjectScopedState() {
+    window.okestreDocuments?.reset();
+    window.okestreAgentUI?.beforeProjectChange();
+    state.files = [];
     state.activeFilepath = null;
     state.gridActiveTable = null;
     state.gridCurrentPage = 1;
@@ -350,16 +313,6 @@ function resetProjectScopedState() {
     state.qaAnnotations = [];
     state.engineeringMetrics = null;
     state.estimationReport = null;
-
-    if (typeof uiCanvasState !== 'undefined') {
-        uiCanvasState.files = [];
-        uiCanvasState.filepath = '';
-        uiCanvasState.doc = null;
-        uiCanvasState.selectedLayerId = null;
-        uiCanvasState.tool = 'select';
-        uiCanvasState.drag = null;
-        uiCanvasState.resize = null;
-    }
 
     if (typeof sddState !== 'undefined') {
         sddState.activeFilename = null;
@@ -387,16 +340,7 @@ function resetProjectScopedState() {
         activeFileName.innerHTML = '<i class="fa-solid fa-code"></i> Selecione um arquivo para visualizar';
     }
 
-    const textarea = document.getElementById('file-editor-textarea');
-    if (textarea) {
-        textarea.value = '';
-        textarea.disabled = true;
-    }
-
-    if (window.cmEditor) {
-        window.cmEditor.setValue('');
-        window.cmEditor.setOption('readOnly', true);
-    }
+    window.okestreCodeEditor?.reset();
 
     const saveFileButton = document.getElementById('btn-save-file');
     if (saveFileButton) saveFileButton.disabled = true;
@@ -443,12 +387,23 @@ function selectProject(projectId) {
         ? state.projects.find(p => String(p.id) === normalizedProjectId)
         : null;
 
+    if (previousProjectId !== normalizedProjectId && window.okestreDocuments && !window.okestreDocuments.canLeaveProject()) {
+        const selector = document.getElementById('project-selector');
+        if (selector) selector.value = previousProjectId;
+        return;
+    }
+    if (previousProjectId !== normalizedProjectId && window.okestreCodeEditor?.dirty() &&
+        !window.confirm('Descartar as alterações não salvas do editor?')) {
+        const selector = document.getElementById('project-selector');
+        if (selector) selector.value = previousProjectId;
+        return;
+    }
     if (!normalizedProjectId) {
         resetProjectScopedState();
         state.activeProjectId = null;
         state.activeProject = null;
         localStorage.removeItem('gitide_active_project_id');
-        document.getElementById('btn-delete-project')?.style.setProperty('display', 'none');
+
         document.getElementById('btn-copy-project-gpt-info')?.style.setProperty('display', 'none');
         document.getElementById('no-project-state')?.classList.add('active');
         // Oculta todas as abas
@@ -482,8 +437,7 @@ function selectProject(projectId) {
     state.activeProject = nextProject;
     localStorage.setItem('gitide_active_project_id', String(nextProject.id));
     
-    // Exibe botão de exclusão de projeto
-    document.getElementById('btn-delete-project')?.style.setProperty('display', 'inline-flex');
+
     document.getElementById('btn-copy-project-gpt-info')?.style.setProperty('display', 'inline-flex');
     
     // Oculta painel de "nenhum selecionado"
@@ -545,6 +499,9 @@ window.gitideSelectProject = selectProject;
 
 // --- ABAS ---
 function switchTab(tabId) {
+    // A retired or invalid saved tab must never leave the workspace blank.
+    if (typeof tabId !== 'string' || !document.getElementById(tabId)?.classList.contains('tab-pane')) tabId = 'tab-files';
+    if (tabId === 'tab-builder-visual') window.okestreBuilderUI?.open();
     // Cancela polling de comandos pendentes ao mudar de aba
     if (window.pendingCommandsInterval) {
         clearInterval(window.pendingCommandsInterval);
@@ -556,13 +513,8 @@ function switchTab(tabId) {
     
     // Se não há projeto selecionado, só mostra a aba de Configuração/Instalação
     if (!state.activeProjectId && tabId !== 'tab-settings') {
-        document.getElementById('no-project-state').classList.add('active');
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-        document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
-        document.querySelector(`[data-tab="tab-settings"]`).classList.add('active');
-        document.getElementById('tab-settings').classList.add('active');
-        state.activeTab = 'tab-settings';
-        return;
+        window.okestreSettings?.openHome();
+        return switchTab('tab-settings');
     }
     
     // Atualiza navegação
@@ -585,6 +537,7 @@ function switchTab(tabId) {
     
     // Carrega dados específicos da aba (independente de ter projeto ativo ou não)
     if (tabId === 'tab-settings') {
+        document.getElementById('no-project-state')?.classList.remove('active');
         loadAgentConfig();
         loadProdReadinessValidator();
         loadSecurityRulesPrompt();
@@ -601,8 +554,6 @@ function switchTab(tabId) {
             loadAllSnapshots();
         } else if (tabId === 'tab-tokens') {
             loadDesignTokens();
-        } else if (tabId === 'tab-ui-canvas') {
-            loadUiCanvasFiles();
         } else if (tabId === 'tab-qa') {
             loadQaAnnotations();
         } else if (tabId === 'tab-engineering-metrics') {
@@ -617,13 +568,14 @@ function switchTab(tabId) {
             loadProjectDbCredentials();
         } else if (tabId === 'tab-system-tests') {
             window.loadSystemTests?.();
+        } else if (tabId === 'tab-flowcharts') {
+            window.okestreFlowcharts?.activate();
         } else if (tabId === 'tab-documents') {
-            loadDocuments();
+            window.okestreDocuments?.load();
         } else if (tabId === 'tab-terminal') {
             loadPendingCommands();
             startPendingCommandsPolling();
         } else if (tabId === 'tab-sdd') {
-            sddLoadCharter();
             sddLoadSpecs(true);
         } else if (tabId === 'tab-ops-infra') {
             opsInfraDetect();
@@ -837,13 +789,10 @@ async function deleteWorkspaceItemFromModal() {
         if (state.activeFilepath === deletedPath || state.activeFilepath?.startsWith(`${deletedPath}/`)) {
             state.activeFilepath = null;
             document.getElementById('active-file-name').innerHTML = '<i class="fa-solid fa-code"></i> Selecione um arquivo para visualizar';
-            const textarea = document.getElementById('file-editor-textarea');
-            textarea.value = '';
-            textarea.disabled = true;
+            window.okestreCodeEditor?.reset();
             document.getElementById('btn-save-file').disabled = true;
             document.getElementById('editor-meta').style.display = 'none';
             document.getElementById('file-snapshots-drawer').style.display = 'none';
-            updateLineNumbers();
         }
 
         await loadFiles();
@@ -923,115 +872,70 @@ async function exportWorkspaceZip() {
     }
 }
 
-async function openFile(filepath, size, mtime) {
-    state.activeFilepath = filepath;
-    
-    // Atualiza seleção na árvore usando o atributo data-filepath
-    document.querySelectorAll('.file-node').forEach(node => {
-        if (node.getAttribute('data-filepath') === filepath) {
-            node.classList.add('active');
-        } else {
-            node.classList.remove('active');
-        }
-    });
-    
-    const textarea = document.getElementById('file-editor-textarea');
-    textarea.disabled = true;
-    textarea.value = 'Carregando arquivo...';
-    updateLineNumbers();
-    
-    document.getElementById('active-file-name').innerHTML = `<i class="fa-solid fa-file-code"></i> ${filepath}`;
-    
-    // Troca o modo de syntax highlighting dependendo da extensão
-    if (window.cmEditor) {
-        const ext = filepath.split('.').pop().toLowerCase();
-        const modeMap = {
-            'md': 'markdown',
-            'js': 'javascript',
-            'json': 'javascript',
-            'py': 'python',
-            'html': 'xml',
-            'sql': 'sql',
-            'xml': 'xml',
-            'css': 'css'
-        };
-        window.cmEditor.setOption('mode', modeMap[ext] || 'markdown');
-        // Corrige bug visual do codemirror ao carregar em div oculta
-        setTimeout(() => window.cmEditor.refresh(), 50);
+let workspaceOpenSequence = 0;
+let workspaceSaving = false;
+async function openFile(filepath, size, mtime, force = false) {
+    const codeEditor = window.okestreCodeEditor;
+    const projectId = state.activeProjectId;
+    if (!projectId || workspaceSaving) return;
+    if (codeEditor.dirty() && !force) {
+        if (codeEditor.matches(filepath, projectId)) return;
+        if (!window.confirm('Descartar as alterações não salvas do arquivo atual?')) return;
     }
-    
-    // Metadados
-    const metaSize = (size / 1024).toFixed(2) + ' KB';
-    const metaDate = new Date(mtime).toLocaleString();
-    document.getElementById('meta-size').textContent = metaSize;
-    document.getElementById('meta-mtime').textContent = metaDate;
+    const seq = ++workspaceOpenSequence;
+    const current = () => seq === workspaceOpenSequence && state.activeProjectId === projectId && state.activeFilepath === filepath;
+    state.activeFilepath = filepath;
+    document.querySelectorAll('#file-tree .file-node').forEach(node => node.classList.toggle('active', node.dataset.filepath === filepath));
+    codeEditor.reset();
+    codeEditor.busy(true);
+    document.getElementById('active-file-name').textContent = filepath;
+    document.getElementById('active-file-name').title = filepath;
+    document.getElementById('meta-size').textContent = (Number(size || 0) / 1024).toFixed(2) + ' KB';
+    document.getElementById('meta-mtime').textContent = new Date(mtime).toLocaleString();
     document.getElementById('editor-meta').style.display = 'flex';
-    
+    document.getElementById('file-snapshots-drawer').style.display = 'none';
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/files/read?filepath=${encodeURIComponent(filepath)}`);
+        await codeEditor.mount();
+        const res = await fetch(`/api/projects/${projectId}/files/read?filepath=${encodeURIComponent(filepath)}`, {headers:getHeaders()});
         const data = await res.json();
-        
-        if (res.status === 404) {
-            textarea.value = 'Arquivo não encontrado (ou foi removido).';
-            updateLineNumbers();
-            return;
-        }
-        
-        textarea.value = data.content;
-        textarea.disabled = false;
-        document.getElementById('btn-save-file').disabled = false;
-        updateLineNumbers();
-        
-        // Carrega timeline de snapshots deste arquivo
+        if (!current()) return;
+        if (!res.ok || typeof data.content !== 'string') throw new Error(data.detail || 'Não foi possível ler o arquivo.');
+        if (data.warning || (data.total_lines && data.end_line < data.total_lines)) throw new Error('Arquivo excede o limite de leitura integral; edição bloqueada para evitar truncamento.');
+        await codeEditor.open(filepath, projectId, data.content);
+        if (!current()) return;
         loadHistoryTimeline(filepath);
-        
     } catch (err) {
-        textarea.value = `Erro ao ler arquivo: ${err.message}`;
-        updateLineNumbers();
+        if (!current()) return;
+        codeEditor.reset();
+        document.getElementById('workspace-editor-status').textContent = 'Erro ao ler arquivo: ' + err.message;
     }
 }
 
 async function saveFile() {
-    if (!state.activeProjectId || !state.activeFilepath) return;
-    
-    const textarea = document.getElementById('file-editor-textarea');
-    const btn = document.getElementById('btn-save-file');
-    
-    btn.disabled = true;
-    textarea.disabled = true;
-    
+    const codeEditor = window.okestreCodeEditor;
+    const projectId = state.activeProjectId, filepath = state.activeFilepath;
+    if (!projectId || !filepath || !codeEditor.matches(filepath, projectId) || !codeEditor.canSave()) return;
+    const content = codeEditor.value();
+    const seq = workspaceOpenSequence;
+    const current = () => seq === workspaceOpenSequence && state.activeProjectId === projectId && state.activeFilepath === filepath && codeEditor.matches(filepath, projectId);
+    workspaceSaving = true;
+    codeEditor.busy(true);
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/files/write`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({
-                filepath: state.activeFilepath,
-                content: textarea.value
-            })
+        const res = await fetch(`/api/projects/${projectId}/files/write`, {
+            method: 'POST', headers: getHeaders(), body: JSON.stringify({filepath, content})
         });
-        
         const data = await res.json();
-        if (res.status !== 200) throw new Error(data.detail);
-        
-        // Re-habilita e atualiza informações do arquivo
-        textarea.disabled = false;
-        btn.disabled = false;
-        
-        // Atualiza a árvore e os metadados do arquivo
+        if (!res.ok || data.status !== 'success') throw new Error(data.detail || 'Não foi possível salvar.');
+        if (!current()) return;
+        codeEditor.saved(content);
         loadFiles();
-        loadHistoryTimeline(state.activeFilepath);
-        
-        // Alerta rápido no topo da tela ou botão
-        const originalText = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check"></i> Salvo!';
-        setTimeout(() => {
-            btn.innerHTML = originalText;
-        }, 1500);
-        
+        loadHistoryTimeline(filepath);
+        gitideNotify({title:'Arquivo salvo', message:filepath, variant:'success'});
     } catch (err) {
-        alert(`Erro ao salvar arquivo: ${err.message}`);
-        textarea.disabled = false;
-        btn.disabled = false;
+        gitideNotify({title:'Erro ao salvar arquivo',message:err.message,variant:'danger'});
+    } finally {
+        workspaceSaving = false;
+        if (current()) codeEditor.busy(false);
     }
 }
 
@@ -1137,13 +1041,17 @@ async function createWorkspaceFileFromModal() {
 async function loadHistoryTimeline(filepath) {
     const list = document.getElementById('file-snapshots-list');
     const drawer = document.getElementById('file-snapshots-drawer');
+    const projectId = state.activeProjectId;
+    const sequence = workspaceOpenSequence;
+    const current = () => state.activeProjectId === projectId && state.activeFilepath === filepath && workspaceOpenSequence === sequence;
     list.innerHTML = '';
     
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/snapshots?filepath=${encodeURIComponent(filepath)}`);
+        const res = await fetch(`/api/projects/${projectId}/snapshots?filepath=${encodeURIComponent(filepath)}`);
         const data = await res.json();
         
-        if (data.length === 0) {
+        if (!current()) return;
+        if (!res.ok || !Array.isArray(data) || data.length === 0) {
             drawer.style.display = 'none';
             return;
         }
@@ -1172,15 +1080,18 @@ async function loadHistoryTimeline(filepath) {
 }
 
 async function rollbackToSnapshot(snapshotId) {
+    const projectId = state.activeProjectId, filepath = state.activeFilepath;
+    const seq = workspaceOpenSequence;
+    if (!projectId) return;
     const confirmed = await showCustomConfirm(
         'Restaurar Snapshot',
-        `Tem certeza que deseja restaurar o arquivo para o snapshot #${snapshotId}?`,
+        `Tem certeza que deseja restaurar o arquivo para o snapshot #${snapshotId}?${window.okestreCodeEditor?.dirty() ? ' As alterações não salvas do editor serão descartadas se o arquivo for recarregado.' : ''}`,
         'Restaurar'
     );
-    if (!confirmed) return;
+    if (!confirmed || state.activeProjectId !== projectId || workspaceOpenSequence !== seq) return;
     
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/snapshots/${snapshotId}/rollback`, {
+        const res = await fetch(`/api/projects/${projectId}/snapshots/${snapshotId}/rollback`, {
             method: 'POST',
             headers: getHeaders()
         });
@@ -1191,8 +1102,8 @@ async function rollbackToSnapshot(snapshotId) {
         alert('Arquivo restaurado com sucesso para a versão do snapshot!');
         
         // Recarrega arquivo aberto
-        if (state.activeFilepath) {
-            openFile(state.activeFilepath, 0, new Date().toISOString());
+        if (filepath && state.activeProjectId === projectId && state.activeFilepath === filepath && workspaceOpenSequence === seq) {
+            openFile(filepath, 0, new Date().toISOString(), true);
         }
         
     } catch (err) {
@@ -4656,862 +4567,6 @@ async function opsInfraRunCommand(action) {
     }
 }
 
-// =============================================================================
-// --- UI CANVAS MODULE ---
-// =============================================================================
-
-function uiCanvasSlug(value) {
-    return (value || 'novo-canvas')
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'novo-canvas';
-}
-
-function uiCanvasCreateDocument(name = 'Novo Canvas') {
-    return {
-        version: 1,
-        name,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        viewport: { width: 2600, height: 1800 },
-        pages: [{ id: 'page-1', name: 'Page 1' }],
-        activePageId: 'page-1',
-        frames: [],
-        layers: []
-    };
-}
-
-function uiCanvasNormalizeDoc(doc) {
-    const normalized = doc && typeof doc === 'object' ? doc : uiCanvasCreateDocument();
-    normalized.version = normalized.version || 1;
-    normalized.name = normalized.name || 'Novo Canvas';
-    normalized.createdAt = normalized.createdAt || new Date().toISOString();
-    normalized.updatedAt = normalized.updatedAt || new Date().toISOString();
-    normalized.viewport = normalized.viewport || { width: 2600, height: 1800 };
-    normalized.pages = Array.isArray(normalized.pages) && normalized.pages.length
-        ? normalized.pages
-        : [{ id: 'page-1', name: 'Page 1' }];
-    normalized.activePageId = normalized.activePageId || normalized.pages[0].id;
-    normalized.layers = Array.isArray(normalized.layers) ? normalized.layers : [];
-    normalized.layers.forEach((layer, index) => {
-        layer.id = layer.id || `${layer.type || 'layer'}-${Date.now().toString(36)}-${index}`;
-        layer.type = layer.type || 'rect';
-        layer.name = layer.name || uiCanvasLayerLabel(layer.type);
-        layer.x = Number.isFinite(Number(layer.x)) ? Number(layer.x) : 0;
-        layer.y = Number.isFinite(Number(layer.y)) ? Number(layer.y) : 0;
-        layer.width = Number.isFinite(Number(layer.width)) ? Number(layer.width) : 120;
-        layer.height = Number.isFinite(Number(layer.height)) ? Number(layer.height) : 80;
-        layer.widthMode = layer.widthMode || 'fixed';
-        layer.heightMode = layer.heightMode || 'fixed';
-        layer.opacity = layer.opacity ?? 1;
-        layer.parentId = layer.parentId || null;
-        layer.pageId = layer.pageId || normalized.activePageId;
-        if (['frame', 'group'].includes(layer.type)) {
-            layer.autoLayout = {
-                enabled: Boolean(layer.autoLayout?.enabled),
-                direction: layer.autoLayout?.direction || 'vertical',
-                align: layer.autoLayout?.align || 'start',
-                distribute: layer.autoLayout?.distribute || 'packed',
-                gap: Number(layer.autoLayout?.gap ?? 12),
-                padding: Number(layer.autoLayout?.padding ?? 16)
-            };
-        }
-    });
-    return normalized;
-}
-
-function uiCanvasEnsureDraft() {
-    if (uiCanvasState.doc) return uiCanvasState.doc;
-    const stamp = new Date();
-    const name = `Canvas ${stamp.toLocaleDateString('pt-BR')} ${stamp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-    uiCanvasState.doc = uiCanvasCreateDocument(name);
-    uiCanvasState.filepath = `.documents/canvas/${uiCanvasSlug(name)}.canvas.json`;
-    uiCanvasState.selectedLayerId = null;
-    return uiCanvasState.doc;
-}
-
-function uiCanvasLayerLabel(type) {
-    const labels = {
-        frame: 'Frame',
-        group: 'Group',
-        section: 'Section',
-        rect: 'Retângulo',
-        ellipse: 'Elipse',
-        text: 'Texto',
-        heading: 'Heading',
-        paragraph: 'Text Basic',
-        line: 'Linha',
-        divider: 'Divider',
-        button: 'Button',
-        input: 'Input',
-        card: 'Card',
-        table: 'Table',
-        list: 'List',
-        icon: 'Icon',
-        image: 'Image',
-        video: 'Video'
-    };
-    return labels[type] || type;
-}
-
-function uiCanvasDefaultLayer(type, x, y) {
-    const id = `${type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const framePresetKey = type === 'frame' ? document.getElementById('ui-canvas-frame-preset')?.value : '';
-    const framePreset = framePresetKey ? UI_CANVAS_FRAME_PRESETS[framePresetKey] : null;
-    const normalizedType = type === 'section' ? 'frame' : type;
-    const isText = ['text', 'heading', 'paragraph', 'button', 'input', 'list'].includes(normalizedType);
-    const isMedia = ['image', 'video', 'table'].includes(normalizedType);
-    const base = {
-        id,
-        type: normalizedType,
-        name: framePreset?.name || uiCanvasLayerLabel(normalizedType),
-        x: Math.round(x),
-        y: Math.round(y),
-        width: framePreset?.width || (normalizedType === 'text' ? 220 : normalizedType === 'heading' ? 300 : normalizedType === 'line' || normalizedType === 'divider' ? 220 : normalizedType === 'frame' ? 375 : normalizedType === 'group' ? 360 : normalizedType === 'table' ? 420 : normalizedType === 'image' || normalizedType === 'video' ? 260 : normalizedType === 'card' ? 280 : normalizedType === 'ellipse' ? 160 : 180),
-        height: framePreset?.height || (normalizedType === 'text' ? 44 : normalizedType === 'heading' ? 48 : normalizedType === 'paragraph' ? 76 : normalizedType === 'line' || normalizedType === 'divider' ? 2 : normalizedType === 'frame' ? 667 : normalizedType === 'group' ? 220 : normalizedType === 'table' ? 180 : normalizedType === 'image' || normalizedType === 'video' ? 160 : normalizedType === 'card' ? 150 : normalizedType === 'ellipse' ? 160 : 96),
-        widthMode: 'fixed',
-        heightMode: 'fixed',
-        fill: normalizedType === 'frame' ? '#ffffff' : normalizedType === 'group' ? 'transparent' : normalizedType === 'line' || normalizedType === 'divider' ? '#111827' : isText ? 'transparent' : isMedia ? '#f3f4f6' : '#f8fafc',
-        stroke: isText ? 'transparent' : normalizedType === 'group' ? '#9ca3af' : normalizedType === 'frame' ? '#d6dbe5' : '#cfd6e2',
-        radius: normalizedType === 'ellipse' ? 999 : normalizedType === 'frame' ? 0 : normalizedType === 'button' || normalizedType === 'input' ? 10 : normalizedType === 'card' ? 12 : 6,
-        opacity: 1,
-        token: '',
-        pageId: uiCanvasState.doc?.activePageId || 'page-1',
-        parentId: null
-    };
-    if (normalizedType === 'frame' || normalizedType === 'group') {
-        return { ...base, autoLayout: { enabled: false, direction: 'vertical', align: 'start', distribute: 'packed', gap: 12, padding: 16 } };
-    }
-    if (normalizedType === 'heading') {
-        return { ...base, text: 'Heading', color: '#111827', fontSize: 28, fontWeight: 800 };
-    }
-    if (normalizedType === 'paragraph') {
-        return { ...base, text: 'Texto básico', color: '#374151', fontSize: 16, fontWeight: 500 };
-    }
-    if (normalizedType === 'button') {
-        return { ...base, text: 'Button', color: '#ffffff', fill: '#111827', stroke: 'transparent', fontSize: 15, fontWeight: 700, width: 128, height: 44 };
-    }
-    if (normalizedType === 'input') {
-        return { ...base, text: 'Placeholder', color: '#6b7280', fill: '#ffffff', stroke: '#d1d5db', fontSize: 14, fontWeight: 500, width: 260, height: 44 };
-    }
-    if (normalizedType === 'list') {
-        return { ...base, text: 'Item 1\nItem 2\nItem 3', color: '#111827', fontSize: 15, fontWeight: 500, width: 220, height: 100 };
-    }
-    if (normalizedType === 'icon') {
-        return { ...base, icon: 'sparkles', text: '', color: '#111827', fontSize: 24, fontWeight: 700, width: 48, height: 48 };
-    }
-    if (normalizedType === 'image' || normalizedType === 'video') {
-        return { ...base, text: normalizedType === 'image' ? 'Image' : 'Video', color: '#6b7280', fill: '#f3f4f6', stroke: '#d1d5db', fontSize: 14, fontWeight: 700 };
-    }
-    if (normalizedType === 'table') {
-        return { ...base, text: 'Table', fill: '#f9fafb', stroke: '#d1d5db' };
-    }
-    if (normalizedType === 'card') {
-        return { ...base, name: 'Card', fill: '#ffffff', stroke: '#d1d5db', widthMode: 'fixed', heightMode: 'fixed' };
-    }
-    if (normalizedType === 'text') {
-        return { ...base, text: 'Texto', color: '#111827', fontSize: 18, fontWeight: 700 };
-    }
-    return base;
-}
-
-function uiCanvasFindLayer(id) {
-    return uiCanvasGetLayers().find(layer => layer.id === id) || null;
-}
-
-function uiCanvasGetLayerDescendantIds(layerId) {
-    const ids = new Set();
-    let changed = true;
-    while (changed) {
-        changed = false;
-        uiCanvasGetLayers().forEach(layer => {
-            if (layer.parentId && (layer.parentId === layerId || ids.has(layer.parentId)) && !ids.has(layer.id)) {
-                ids.add(layer.id);
-                changed = true;
-            }
-        });
-    }
-    return ids;
-}
-
-function uiCanvasPrepareInsertedLayer(layer) {
-    const selected = uiCanvasGetSelectedLayer();
-    if (selected && ['frame', 'group'].includes(selected.type) && layer.id !== selected.id) {
-        const layout = selected.autoLayout || {};
-        const padding = Number(layout.padding ?? 16);
-        layer.parentId = selected.id;
-        if (Number(layer.x || 0) <= 0 && Number(layer.y || 0) <= 0) {
-            layer.x = Math.round(selected.x + padding);
-            layer.y = Math.round(selected.y + padding);
-        }
-    }
-    return layer;
-}
-
-function uiCanvasInsertLayer(layer) {
-    uiCanvasEnsureDraft();
-    const prepared = uiCanvasPrepareInsertedLayer(layer);
-    uiCanvasState.doc.layers.push(prepared);
-    uiCanvasState.selectedLayerId = prepared.id;
-    uiCanvasState.doc.updatedAt = new Date().toISOString();
-    uiCanvasRender();
-}
-
-function uiCanvasCloneLayer(layer, parentIdMap = new Map(), offset = 28) {
-    const clone = JSON.parse(JSON.stringify(layer));
-    clone.id = `${layer.type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-    clone.name = `${layer.name || uiCanvasLayerLabel(layer.type)} copy`;
-    clone.x = Math.round((layer.x || 0) + offset);
-    clone.y = Math.round((layer.y || 0) + offset);
-    clone.parentId = parentIdMap.get(layer.parentId) || layer.parentId || null;
-    parentIdMap.set(layer.id, clone.id);
-    return clone;
-}
-
-function uiCanvasDuplicateSelectedLayer() {
-    const selected = uiCanvasGetSelectedLayer();
-    if (!selected || !uiCanvasState.doc) return;
-    const descendants = uiCanvasGetLayerDescendantIds(selected.id);
-    const sourceLayers = uiCanvasGetLayers().filter(layer => layer.id === selected.id || descendants.has(layer.id));
-    const parentIdMap = new Map();
-    const clones = sourceLayers.map(layer => uiCanvasCloneLayer(layer, parentIdMap));
-    uiCanvasState.doc.layers.push(...clones);
-    uiCanvasState.selectedLayerId = parentIdMap.get(selected.id);
-    uiCanvasState.doc.updatedAt = new Date().toISOString();
-    uiCanvasRender();
-}
-
-function uiCanvasGetLayers() {
-    const layers = uiCanvasState.doc?.layers || [];
-    const activePageId = uiCanvasState.doc?.activePageId;
-    return activePageId ? layers.filter(layer => (layer.pageId || activePageId) === activePageId) : layers;
-}
-
-function uiCanvasGetSelectedLayer() {
-    return uiCanvasGetLayers().find(layer => layer.id === uiCanvasState.selectedLayerId) || null;
-}
-
-function uiCanvasSetTool(tool) {
-    if (tool && tool !== 'select') {
-        uiCanvasEnsureDraft();
-        uiCanvasRender();
-    }
-    uiCanvasState.tool = tool || 'select';
-    document.querySelectorAll('.ui-canvas-tool').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.uiCanvasTool === uiCanvasState.tool);
-    });
-}
-
-function uiCanvasSetZoom(nextZoom) {
-    uiCanvasState.zoom = Math.max(0.35, Math.min(2, Number(nextZoom) || 1));
-    const viewport = document.getElementById('ui-canvas-viewport');
-    if (viewport) viewport.style.transform = `scale(${uiCanvasState.zoom})`;
-    const label = document.getElementById('ui-canvas-zoom-label');
-    if (label) label.textContent = `${Math.round(uiCanvasState.zoom * 100)}%`;
-}
-
-function uiCanvasUpdateHeader() {
-    document.getElementById('ui-canvas-title').textContent = uiCanvasState.doc?.name || 'Sem canvas selecionado';
-    document.getElementById('ui-canvas-filepath').textContent = uiCanvasState.filepath || '.documents/canvas';
-}
-
-function uiCanvasRender() {
-    const viewport = document.getElementById('ui-canvas-viewport');
-    if (!viewport) return;
-    uiCanvasUpdateHeader();
-    if (!uiCanvasState.doc) {
-        viewport.innerHTML = '<div class="ui-canvas-start-state">Crie ou selecione um canvas para começar.</div>';
-        renderUiCanvasLayers();
-        renderUiCanvasProperties();
-        return;
-    }
-
-    uiCanvasState.doc = uiCanvasNormalizeDoc(uiCanvasState.doc);
-    uiCanvasAssignParents();
-    uiCanvasApplyAutoLayouts();
-    viewport.style.width = `${uiCanvasState.doc.viewport?.width || 2600}px`;
-    viewport.style.height = `${uiCanvasState.doc.viewport?.height || 1800}px`;
-    viewport.innerHTML = uiCanvasGetLayers().map(layer => uiCanvasLayerHtml(layer)).join('');
-    viewport.querySelectorAll('.ui-canvas-layer').forEach(el => {
-        el.addEventListener('pointerdown', uiCanvasLayerPointerDown);
-    });
-    viewport.querySelectorAll('.ui-canvas-resize-handle').forEach(el => {
-        el.addEventListener('pointerdown', uiCanvasResizePointerDown);
-    });
-    renderUiCanvasLayers();
-    renderUiCanvasProperties();
-    if (window.lucide) lucide.createIcons();
-}
-
-function uiCanvasResizeHandles(id) {
-    return ['nw', 'ne', 'sw', 'se']
-        .map(handle => `<span class="ui-canvas-resize-handle ui-canvas-resize-${handle}" data-layer-id="${id}" data-resize-handle="${handle}"></span>`)
-        .join('');
-}
-
-function uiCanvasLayerHtml(layer) {
-    const selected = layer.id === uiCanvasState.selectedLayerId ? ' is-selected' : '';
-    const dimensions = uiCanvasGetRenderedDimensions(layer);
-    const layerIndex = uiCanvasGetLayers().findIndex(item => item.id === layer.id) + 1;
-    const commonStyle = [
-        `left:${layer.x}px`,
-        `top:${layer.y}px`,
-        `width:${dimensions.width}px`,
-        `height:${dimensions.height}px`,
-        `opacity:${layer.opacity ?? 1}`,
-        `border-radius:${layer.radius || 0}px`,
-        `border-color:${layer.stroke || 'transparent'}`,
-        `z-index:${layerIndex}`
-    ].join(';');
-
-    if (['text', 'heading', 'paragraph', 'button', 'input', 'list', 'icon', 'image', 'video'].includes(layer.type)) {
-        if (layer.type === 'icon') {
-            return `<div class="ui-canvas-layer ui-canvas-layer-text ui-canvas-layer-icon${selected}" data-layer-id="${layer.id}" style="${commonStyle};background:${layer.fill || 'transparent'};color:${layer.color || '#f8fafc'};border-color:${layer.stroke || 'transparent'};"><i data-lucide="${escapeHtml(layer.icon || 'sparkles')}" style="width:${layer.fontSize || 24}px;height:${layer.fontSize || 24}px;"></i>${uiCanvasResizeHandles(layer.id)}</div>`;
-        }
-        const text = layer.type === 'list' ? escapeHtml(layer.text || '').replace(/\n/g, '<br>') : escapeHtml(layer.text || uiCanvasLayerLabel(layer.type));
-        return `<div class="ui-canvas-layer ui-canvas-layer-text ui-canvas-layer-${layer.type}${selected}" data-layer-id="${layer.id}" style="${commonStyle};background:${layer.fill || 'transparent'};color:${layer.color || '#f8fafc'};font-size:${layer.fontSize || 16}px;font-weight:${layer.fontWeight || 600};border-color:${layer.stroke || 'transparent'};">${text}${uiCanvasResizeHandles(layer.id)}</div>`;
-    }
-    if (layer.type === 'line' || layer.type === 'divider') {
-        return `<div class="ui-canvas-layer ui-canvas-layer-line${selected}" data-layer-id="${layer.id}" style="left:${layer.x}px;top:${layer.y}px;width:${dimensions.width}px;height:${Math.max(2, dimensions.height || 2)}px;background:${layer.fill || '#f8fafc'};opacity:${layer.opacity ?? 1};z-index:${layerIndex};">${uiCanvasResizeHandles(layer.id)}</div>`;
-    }
-    if (layer.type === 'table') {
-        return `<div class="ui-canvas-layer ui-canvas-layer-table${selected}" data-layer-id="${layer.id}" style="${commonStyle};background:${layer.fill || '#151518'};"><span class="ui-canvas-table-grid"></span><span class="ui-canvas-layer-name">${escapeHtml(layer.name || 'Table')}</span>${uiCanvasResizeHandles(layer.id)}</div>`;
-    }
-    const cls = layer.type === 'frame' ? 'ui-canvas-layer-frame' : layer.type === 'group' ? 'ui-canvas-layer-group' : layer.type === 'ellipse' ? 'ui-canvas-layer-ellipse' : 'ui-canvas-layer-rect';
-    return `<div class="ui-canvas-layer ${cls}${selected}" data-layer-id="${layer.id}" style="${commonStyle};background:${layer.fill || 'transparent'};"><span class="ui-canvas-layer-name">${escapeHtml(layer.name || layer.type)}</span>${uiCanvasResizeHandles(layer.id)}</div>`;
-}
-
-function uiCanvasGetParentLayer(layer) {
-    return layer?.parentId ? uiCanvasGetLayers().find(item => item.id === layer.parentId) || null : null;
-}
-
-function uiCanvasGetAutoDimension(layer, axis) {
-    if (layer.type === 'line' || layer.type === 'divider') return axis === 'width' ? Number(layer.width || 220) : 2;
-    if (layer.type === 'icon') {
-        const size = Math.max(24, Number(layer.fontSize || 24) + 20);
-        return size;
-    }
-    if (['heading', 'paragraph', 'text', 'button', 'input', 'list'].includes(layer.type)) {
-        const text = String(layer.text || uiCanvasLayerLabel(layer.type));
-        const lines = text.split('\n');
-        const longest = Math.max(...lines.map(line => line.length), 1);
-        const fontSize = Number(layer.fontSize || 16);
-        if (axis === 'width') return Math.max(48, Math.round(longest * fontSize * 0.58) + 24);
-        return Math.max(24, Math.round(lines.length * fontSize * 1.45) + 16);
-    }
-    return axis === 'width' ? Number(layer.width || 180) : Number(layer.height || 96);
-}
-
-function uiCanvasGetFullDimension(layer, axis) {
-    const parent = uiCanvasGetParentLayer(layer);
-    if (!parent) return axis === 'width' ? Number(layer.width || 180) : Number(layer.height || 96);
-    const parentDimensions = uiCanvasGetRenderedDimensions(parent);
-    const offset = axis === 'width' ? layer.x - parent.x : layer.y - parent.y;
-    const fallback = axis === 'width' ? Number(layer.width || 180) : Number(layer.height || 96);
-    return Math.max(12, Math.round(parentDimensions[axis] - Math.max(0, offset) - 16)) || fallback;
-}
-
-function uiCanvasGetRenderedDimensions(layer) {
-    const widthMode = layer.widthMode || 'fixed';
-    const heightMode = layer.heightMode || 'fixed';
-    return {
-        width: widthMode === 'auto' ? uiCanvasGetAutoDimension(layer, 'width') : widthMode === 'full' ? uiCanvasGetFullDimension(layer, 'width') : Number(layer.width || 0),
-        height: heightMode === 'auto' ? uiCanvasGetAutoDimension(layer, 'height') : heightMode === 'full' ? uiCanvasGetFullDimension(layer, 'height') : Number(layer.height || 0)
-    };
-}
-
-function renderUiCanvasLayers() {
-    const list = document.getElementById('ui-canvas-layer-list');
-    if (!list) return;
-    const layers = uiCanvasGetLayers();
-    if (!layers.length) {
-        list.innerHTML = '<div class="ui-canvas-empty">Nenhum layer.</div>';
-        return;
-    }
-    uiCanvasAssignParents();
-    const tree = uiCanvasBuildLayerTree();
-    list.innerHTML = tree.map(node => uiCanvasLayerTreeHtml(node)).join('');
-    list.querySelectorAll('.ui-canvas-layer-item').forEach(btn => {
-        btn.addEventListener('click', () => {
-            uiCanvasState.selectedLayerId = btn.dataset.layerId;
-            uiCanvasRender();
-        });
-    });
-    if (window.lucide) lucide.createIcons();
-}
-
-function uiCanvasLayerIcon(type) {
-    const icons = {
-        text: 'type',
-        heading: 'heading-1',
-        paragraph: 'pilcrow',
-        button: 'rectangle-ellipsis',
-        input: 'text-cursor-input',
-        frame: 'scan',
-        group: 'folder',
-        section: 'layout',
-        line: 'minus',
-        divider: 'separator-horizontal',
-        table: 'table',
-        list: 'list',
-        icon: 'sparkles',
-        image: 'image',
-        video: 'video',
-        card: 'panel-top',
-        rect: 'square',
-        ellipse: 'circle'
-    };
-    return icons[type] || 'square';
-}
-
-function uiCanvasLayerTreeHtml(node, depth = 0) {
-    const layer = node.layer;
-    const children = node.children || [];
-    return `
-        <div class="ui-canvas-tree-node">
-            <button class="ui-canvas-layer-item ${layer.id === uiCanvasState.selectedLayerId ? 'active' : ''}" data-layer-id="${layer.id}" style="--tree-depth:${depth}">
-                <i data-lucide="${uiCanvasLayerIcon(layer.type)}"></i>
-                <span>${escapeHtml(layer.name || uiCanvasLayerLabel(layer.type))}</span>
-            </button>
-            ${children.length ? `<div class="ui-canvas-tree-children">${children.map(child => uiCanvasLayerTreeHtml(child, depth + 1)).join('')}</div>` : ''}
-        </div>
-    `;
-}
-
-function uiCanvasLayerContains(parent, child) {
-    if (!['frame', 'group'].includes(parent.type) || parent.id === child.id) return false;
-    const parentDimensions = uiCanvasGetRenderedDimensions(parent);
-    const childDimensions = uiCanvasGetRenderedDimensions(child);
-    const parentArea = parentDimensions.width * parentDimensions.height;
-    const childArea = childDimensions.width * childDimensions.height;
-    if (parentArea <= childArea) return false;
-    return child.x >= parent.x
-        && child.y >= parent.y
-        && child.x + childDimensions.width <= parent.x + parentDimensions.width
-        && child.y + childDimensions.height <= parent.y + parentDimensions.height;
-}
-
-function uiCanvasAssignParents() {
-    const layers = uiCanvasGetLayers();
-    layers.forEach(layer => {
-        const candidates = layers
-            .filter(parent => uiCanvasLayerContains(parent, layer))
-            .sort((a, b) => (a.width * a.height) - (b.width * b.height));
-        layer.parentId = candidates[0]?.id || null;
-    });
-}
-
-function uiCanvasBuildLayerTree() {
-    const layers = uiCanvasGetLayers();
-    const nodeById = new Map(layers.map(layer => [layer.id, { layer, children: [] }]));
-    const roots = [];
-    layers.forEach(layer => {
-        const node = nodeById.get(layer.id);
-        if (layer.parentId && nodeById.has(layer.parentId)) {
-            nodeById.get(layer.parentId).children.push(node);
-        } else {
-            roots.push(node);
-        }
-    });
-    const sortNodes = nodes => nodes
-        .sort((a, b) => uiCanvasGetLayers().indexOf(b.layer) - uiCanvasGetLayers().indexOf(a.layer))
-        .map(node => ({ ...node, children: sortNodes(node.children) }));
-    return sortNodes(roots);
-}
-
-function uiCanvasApplyAutoLayouts() {
-    const layers = uiCanvasGetLayers();
-    const containers = layers.filter(layer => ['frame', 'group'].includes(layer.type) && layer.autoLayout?.enabled);
-    containers.forEach(container => {
-        const layout = container.autoLayout || {};
-        const children = layers
-            .filter(layer => layer.parentId === container.id)
-            .sort((a, b) => (a.y - b.y) || (a.x - b.x));
-        const padding = Number(layout.padding ?? 16);
-        const gap = Number(layout.gap ?? 12);
-        const align = layout.align || 'start';
-        const direction = layout.direction || 'vertical';
-        const containerDimensions = uiCanvasGetRenderedDimensions(container);
-        const innerWidth = Math.max(12, containerDimensions.width - padding * 2);
-        const innerHeight = Math.max(12, containerDimensions.height - padding * 2);
-        let cursor = padding;
-        children.forEach(child => {
-            const childDimensions = uiCanvasGetRenderedDimensions(child);
-            if (direction === 'horizontal') {
-                child.x = Math.round(container.x + cursor);
-                if (align === 'center') {
-                    child.y = Math.round(container.y + padding + (innerHeight - childDimensions.height) / 2);
-                } else if (align === 'end') {
-                    child.y = Math.round(container.y + padding + innerHeight - childDimensions.height);
-                } else {
-                    child.y = Math.round(container.y + padding);
-                }
-                if (align === 'stretch') {
-                    child.y = Math.round(container.y + padding);
-                    child.height = innerHeight;
-                    child.heightMode = 'fixed';
-                }
-                cursor += childDimensions.width + gap;
-            } else {
-                if (align === 'center') {
-                    child.x = Math.round(container.x + padding + (innerWidth - childDimensions.width) / 2);
-                } else if (align === 'end') {
-                    child.x = Math.round(container.x + padding + innerWidth - childDimensions.width);
-                } else {
-                    child.x = Math.round(container.x + padding);
-                }
-                if (align === 'stretch') {
-                    child.x = Math.round(container.x + padding);
-                    child.width = innerWidth;
-                    child.widthMode = 'fixed';
-                }
-                child.y = Math.round(container.y + cursor);
-                cursor += childDimensions.height + gap;
-            }
-        });
-    });
-}
-
-function renderUiCanvasProperties() {
-    const form = document.getElementById('ui-canvas-property-form');
-    const label = document.getElementById('ui-canvas-selected-label');
-    if (!form) return;
-    const layer = uiCanvasGetSelectedLayer();
-    if (label) label.textContent = layer ? layer.name : 'Nenhum layer';
-    if (!layer) {
-        form.innerHTML = '<div class="ui-canvas-empty">Selecione um elemento no canvas.</div>';
-        return;
-    }
-    const textTypes = ['text', 'heading', 'paragraph', 'button', 'input', 'list', 'image', 'video'];
-    const hasText = textTypes.includes(layer.type);
-    const hasAutoLayout = ['frame', 'group'].includes(layer.type);
-    form.innerHTML = `
-        ${uiCanvasField('name', 'Nome', layer.name || '')}
-        ${hasText ? uiCanvasTextArea('text', 'Texto', layer.text || '') : ''}
-        ${layer.type === 'icon' ? uiCanvasIconSelect(layer) : ''}
-        <div class="ui-canvas-grid-2">
-            ${uiCanvasField('x', 'X', layer.x, 'number')}
-            ${uiCanvasField('y', 'Y', layer.y, 'number')}
-        </div>
-        ${uiCanvasDimensionControls(layer)}
-        <div class="ui-canvas-grid-2">
-            ${uiCanvasField('fill', 'Fill', layer.fill || '#1f1f22', 'color')}
-            ${uiCanvasField('stroke', 'Borda', layer.stroke || '#2d2d31', 'color')}
-        </div>
-        ${hasText ? `<div class="ui-canvas-grid-2">${uiCanvasField('color', 'Cor', layer.color || '#f8fafc', 'color')}${uiCanvasField('fontSize', 'Font size', layer.fontSize || 16, 'number')}</div>` : ''}
-        <div class="ui-canvas-grid-2">
-            ${uiCanvasField('radius', 'Radius', layer.radius || 0, 'number')}
-            ${uiCanvasField('opacity', 'Opacity', layer.opacity ?? 1, 'number', '0.1')}
-        </div>
-        ${hasText ? uiCanvasField('fontWeight', 'Peso', layer.fontWeight || 600, 'number') : ''}
-        ${hasAutoLayout ? uiCanvasAutoLayoutFields(layer) : ''}
-        ${uiCanvasField('token', 'Token aplicado', layer.token || '', 'text', '', 'ex: color.surface.card')}
-        <div class="ui-canvas-inspector-actions">
-            <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-duplicate-layer"><i data-lucide="copy"></i> Duplicar</button>
-            <button class="btn btn-secondary btn-sm" id="btn-ui-canvas-delete-layer"><i data-lucide="trash-2"></i> Remover</button>
-        </div>
-    `;
-    form.querySelectorAll('[data-ui-prop]').forEach(input => {
-        input.addEventListener('change', () => uiCanvasUpdateLayerProp(input.dataset.uiProp, input.value, input.type));
-    });
-    form.querySelectorAll('[data-ui-dimension-mode]').forEach(input => {
-        input.addEventListener('change', () => uiCanvasUpdateLayerProp(`${input.dataset.uiDimensionMode}Mode`, input.value, input.type));
-    });
-    form.querySelectorAll('[data-ui-autolayout]').forEach(input => {
-        input.addEventListener('change', () => uiCanvasUpdateAutoLayoutProp(input.dataset.uiAutolayout, input.type === 'checkbox' ? input.checked : input.value));
-    });
-    document.getElementById('btn-ui-canvas-duplicate-layer')?.addEventListener('click', uiCanvasDuplicateSelectedLayer);
-    document.getElementById('btn-ui-canvas-delete-layer')?.addEventListener('click', uiCanvasDeleteSelectedLayer);
-    if (window.lucide) lucide.createIcons();
-}
-
-function uiCanvasDimensionControls(layer) {
-    return `
-        <div class="ui-canvas-dimensions">
-            <label class="ui-canvas-field">
-                <span>Width</span>
-                <div class="ui-canvas-dimension-control">
-                    <input class="text-input" data-ui-prop="width" type="number" value="${escapeHtml(String(layer.width ?? 0))}">
-                    ${uiCanvasDimensionModeSelect('width', layer.widthMode || 'fixed')}
-                </div>
-            </label>
-            <label class="ui-canvas-field">
-                <span>Height</span>
-                <div class="ui-canvas-dimension-control">
-                    <input class="text-input" data-ui-prop="height" type="number" value="${escapeHtml(String(layer.height ?? 0))}">
-                    ${uiCanvasDimensionModeSelect('height', layer.heightMode || 'fixed')}
-                </div>
-            </label>
-        </div>
-    `;
-}
-
-function uiCanvasDimensionModeSelect(axis, value) {
-    return `
-        <select class="select-input ui-canvas-dimension-mode" data-ui-dimension-mode="${axis}">
-            <option value="fixed" ${value === 'fixed' ? 'selected' : ''}>fixo</option>
-            <option value="auto" ${value === 'auto' ? 'selected' : ''}>auto</option>
-            <option value="full" ${value === 'full' ? 'selected' : ''}>full</option>
-        </select>
-    `;
-}
-
-function uiCanvasIconSelect(layer) {
-    return `
-        <label class="ui-canvas-field">
-            <span>Ícone Lucide</span>
-            <select class="select-input" data-ui-prop="icon">
-                ${UI_CANVAS_ICON_OPTIONS.map(icon => `<option value="${escapeHtml(icon)}" ${(layer.icon || 'sparkles') === icon ? 'selected' : ''}>${escapeHtml(icon)}</option>`).join('')}
-            </select>
-        </label>
-    `;
-}
-
-function uiCanvasAutoLayoutFields(layer) {
-    const layout = layer.autoLayout || { enabled: false, direction: 'vertical', gap: 12, padding: 16 };
-    return `
-        <div class="ui-canvas-property-group">
-            <div class="ui-canvas-section-title">Auto layout</div>
-            <label class="ui-canvas-checkbox-field">
-                <input type="checkbox" data-ui-autolayout="enabled" ${layout.enabled ? 'checked' : ''}>
-                <span>Ativar auto layout</span>
-            </label>
-            <label class="ui-canvas-field">
-                <span>Direção</span>
-                <select class="select-input" data-ui-autolayout="direction">
-                    <option value="vertical" ${layout.direction === 'vertical' ? 'selected' : ''}>Vertical</option>
-                    <option value="horizontal" ${layout.direction === 'horizontal' ? 'selected' : ''}>Horizontal</option>
-                </select>
-            </label>
-            <div class="ui-canvas-grid-2">
-                ${uiCanvasField('autoLayout.gap', 'Gap', layout.gap ?? 12, 'number')}
-                ${uiCanvasField('autoLayout.padding', 'Padding', layout.padding ?? 16, 'number')}
-            </div>
-        </div>
-    `;
-}
-
-function uiCanvasField(prop, label, value, type = 'text', step = '', placeholder = '') {
-    return `<label class="ui-canvas-field"><span>${label}</span><input class="text-input" data-ui-prop="${prop}" type="${type}" ${step ? `step="${step}"` : ''} value="${escapeHtml(String(value ?? ''))}" placeholder="${escapeHtml(placeholder)}"></label>`;
-}
-
-function uiCanvasTextArea(prop, label, value, placeholder = '') {
-    return `<label class="ui-canvas-field"><span>${label}</span><textarea class="text-input ui-canvas-textarea" data-ui-prop="${prop}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(String(value ?? ''))}</textarea></label>`;
-}
-
-function uiCanvasUpdateLayerProp(prop, value, inputType) {
-    const layer = uiCanvasGetSelectedLayer();
-    if (!layer) return;
-    const numeric = ['x', 'y', 'width', 'height', 'radius', 'opacity', 'fontSize', 'fontWeight'];
-    if (prop.startsWith('autoLayout.')) {
-        layer.autoLayout = layer.autoLayout || { enabled: false, direction: 'vertical', gap: 12, padding: 16 };
-        const key = prop.split('.')[1];
-        layer.autoLayout[key] = ['gap', 'padding'].includes(key) ? Number(value) : value;
-    } else {
-        layer[prop] = numeric.includes(prop) ? Number(value) : value;
-        if (prop === 'width') layer.widthMode = 'fixed';
-        if (prop === 'height') layer.heightMode = 'fixed';
-    }
-    uiCanvasAssignParents();
-    uiCanvasState.doc.updatedAt = new Date().toISOString();
-    uiCanvasRender();
-}
-
-function uiCanvasUpdateAutoLayoutProp(prop, value) {
-    const layer = uiCanvasGetSelectedLayer();
-    if (!layer) return;
-    layer.autoLayout = layer.autoLayout || { enabled: false, direction: 'vertical', gap: 12, padding: 16 };
-    layer.autoLayout[prop] = prop === 'enabled' ? Boolean(value) : value;
-    uiCanvasAssignParents();
-    uiCanvasState.doc.updatedAt = new Date().toISOString();
-    uiCanvasRender();
-}
-
-function uiCanvasDeleteSelectedLayer() {
-    if (!uiCanvasState.doc || !uiCanvasState.selectedLayerId) return;
-    const selectedId = uiCanvasState.selectedLayerId;
-    const idsToRemove = new Set([selectedId]);
-    let changed = true;
-    while (changed) {
-        changed = false;
-        uiCanvasGetLayers().forEach(layer => {
-            if (layer.parentId && idsToRemove.has(layer.parentId) && !idsToRemove.has(layer.id)) {
-                idsToRemove.add(layer.id);
-                changed = true;
-            }
-        });
-    }
-    uiCanvasState.doc.layers = uiCanvasGetLayers().filter(layer => !idsToRemove.has(layer.id));
-    uiCanvasState.selectedLayerId = null;
-    uiCanvasRender();
-}
-
-async function loadUiCanvasFiles() {
-    if (!state.activeProjectId) return;
-    const list = document.getElementById('ui-canvas-file-list');
-    if (list) list.innerHTML = '<div class="ui-canvas-empty">Carregando...</div>';
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/files`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Erro ao listar arquivos');
-        uiCanvasState.files = (data.files || [])
-            .filter(file => file.path?.startsWith('.documents/canvas/') && file.path.endsWith('.canvas.json'))
-            .sort((a, b) => a.path.localeCompare(b.path));
-        renderUiCanvasFileList();
-    } catch (err) {
-        if (list) list.innerHTML = `<div class="ui-canvas-empty is-error">${escapeHtml(err.message)}</div>`;
-    }
-}
-
-function renderUiCanvasFileList() {
-    const list = document.getElementById('ui-canvas-file-list');
-    if (!list) return;
-    if (!uiCanvasState.files.length) {
-        list.innerHTML = '<div class="ui-canvas-empty">Nenhum canvas encontrado.</div>';
-        return;
-    }
-    list.innerHTML = uiCanvasState.files.map(file => {
-        const name = file.path.split('/').pop().replace('.canvas.json', '');
-        return `<button class="ui-canvas-file-item ${file.path === uiCanvasState.filepath ? 'active' : ''}" data-filepath="${escapeHtml(file.path)}"><i data-lucide="file-json"></i><span>${escapeHtml(name)}</span></button>`;
-    }).join('');
-    list.querySelectorAll('.ui-canvas-file-item').forEach(btn => btn.addEventListener('click', () => loadUiCanvasDocument(btn.dataset.filepath)));
-    if (window.lucide) lucide.createIcons();
-}
-
-async function loadUiCanvasDocument(filepath) {
-    if (!state.activeProjectId || !filepath) return;
-    const res = await fetch(`/api/projects/${state.activeProjectId}/files/read?filepath=${encodeURIComponent(filepath)}`, { headers: getHeaders() });
-    const data = await res.json();
-    if (!res.ok) {
-        gitideNotify({ title: 'Erro ao abrir canvas', message: data.detail || 'Arquivo não encontrado.', variant: 'danger' });
-        return;
-    }
-    try {
-        uiCanvasState.doc = JSON.parse(data.content || '{}');
-        uiCanvasState.filepath = filepath;
-        uiCanvasState.selectedLayerId = null;
-        uiCanvasRender();
-        renderUiCanvasFileList();
-    } catch (err) {
-        gitideNotify({ title: 'Canvas inválido', message: err.message, variant: 'danger' });
-    }
-}
-
-function newUiCanvasDocument() {
-    const stamp = new Date();
-    const name = `Nova Tela ${stamp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-    uiCanvasState.doc = uiCanvasCreateDocument(name);
-    uiCanvasState.filepath = `.documents/canvas/${uiCanvasSlug(name)}.canvas.json`;
-    uiCanvasState.selectedLayerId = null;
-    uiCanvasSetTool('select');
-    uiCanvasRender();
-    renderUiCanvasFileList();
-}
-
-async function saveUiCanvasDocument() {
-    if (!state.activeProjectId || !uiCanvasState.doc) return;
-    uiCanvasState.doc.updatedAt = new Date().toISOString();
-    const res = await fetch(`/api/projects/${state.activeProjectId}/files/write`, {
-        method: 'POST',
-        headers: getHeaders(),
-        body: JSON.stringify({
-            filepath: uiCanvasState.filepath,
-            content: JSON.stringify(uiCanvasState.doc, null, 2)
-        })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-        gitideNotify({ title: 'Erro ao salvar canvas', message: data.detail || 'Falha ao salvar.', variant: 'danger' });
-        return;
-    }
-    gitideNotify({ title: 'Canvas salvo', message: uiCanvasState.filepath, variant: 'success' });
-    await loadUiCanvasFiles();
-}
-
-function uiCanvasExportJson() {
-    if (!uiCanvasState.doc) return;
-    navigator.clipboard.writeText(JSON.stringify(uiCanvasState.doc, null, 2));
-    gitideNotify({ title: 'JSON copiado', message: 'Arquivo do canvas copiado para a área de transferência.', variant: 'success' });
-}
-
-function uiCanvasStagePoint(event) {
-    const viewport = document.getElementById('ui-canvas-viewport');
-    const rect = viewport.getBoundingClientRect();
-    return {
-        x: (event.clientX - rect.left) / uiCanvasState.zoom,
-        y: (event.clientY - rect.top) / uiCanvasState.zoom
-    };
-}
-
-function uiCanvasStagePointerDown(event) {
-    if (event.target.closest('.ui-canvas-layer')) return;
-    uiCanvasEnsureDraft();
-    const point = uiCanvasStagePoint(event);
-    if (uiCanvasState.tool === 'select') {
-        uiCanvasState.selectedLayerId = null;
-        uiCanvasRender();
-        return;
-    }
-    const layer = uiCanvasDefaultLayer(uiCanvasState.tool, point.x, point.y);
-    uiCanvasState.doc.layers.push(layer);
-    uiCanvasState.selectedLayerId = layer.id;
-    uiCanvasSetTool('select');
-    uiCanvasRender();
-}
-
-function uiCanvasLayerPointerDown(event) {
-    event.stopPropagation();
-    if (event.target.classList.contains('ui-canvas-resize-handle')) return;
-    const id = event.currentTarget.dataset.layerId;
-    const layer = uiCanvasGetLayers().find(item => item.id === id);
-    if (!layer) return;
-    uiCanvasState.selectedLayerId = id;
-    const point = uiCanvasStagePoint(event);
-    uiCanvasState.drag = { id, offsetX: point.x - layer.x, offsetY: point.y - layer.y };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    uiCanvasRender();
-}
-
-function uiCanvasResizePointerDown(event) {
-    event.stopPropagation();
-    const id = event.currentTarget.dataset.layerId;
-    const layer = uiCanvasGetLayers().find(item => item.id === id);
-    if (!layer) return;
-    uiCanvasState.selectedLayerId = id;
-    const point = uiCanvasStagePoint(event);
-    uiCanvasState.resize = { id, startX: point.x, startY: point.y, width: layer.width, height: layer.height };
-}
-
-function uiCanvasPointerMove(event) {
-    if (uiCanvasState.drag) {
-        const layer = uiCanvasGetLayers().find(item => item.id === uiCanvasState.drag.id);
-        if (!layer) return;
-        const point = uiCanvasStagePoint(event);
-        layer.x = Math.round(point.x - uiCanvasState.drag.offsetX);
-        layer.y = Math.round(point.y - uiCanvasState.drag.offsetY);
-        uiCanvasRender();
-    } else if (uiCanvasState.resize) {
-        const layer = uiCanvasGetLayers().find(item => item.id === uiCanvasState.resize.id);
-        if (!layer) return;
-        const point = uiCanvasStagePoint(event);
-        layer.width = Math.max(12, Math.round(uiCanvasState.resize.width + point.x - uiCanvasState.resize.startX));
-        layer.height = Math.max(layer.type === 'line' ? 2 : 12, Math.round(uiCanvasState.resize.height + point.y - uiCanvasState.resize.startY));
-        layer.widthMode = 'fixed';
-        layer.heightMode = 'fixed';
-        uiCanvasRender();
-    }
-}
-
-function uiCanvasPointerUp() {
-    if (uiCanvasState.drag || uiCanvasState.resize) {
-        if (uiCanvasState.doc) uiCanvasState.doc.updatedAt = new Date().toISOString();
-        uiCanvasState.drag = null;
-        uiCanvasState.resize = null;
-        uiCanvasRender();
-    }
-}
-
 // --- EVENT LISTENERS & UI EVENTS ---
 function setupEventListeners() {
     // SDD Module
@@ -5565,25 +4620,6 @@ function setupEventListeners() {
     document.querySelectorAll('[data-engineering-report-open]').forEach(btn => {
         btn.addEventListener('click', () => openEngineeringReportFile(btn.dataset.engineeringReportOpen));
     });
-    document.getElementById('btn-ui-canvas-refresh')?.addEventListener('click', loadUiCanvasFiles);
-    document.getElementById('btn-ui-canvas-new')?.addEventListener('click', newUiCanvasDocument);
-    document.getElementById('btn-ui-canvas-save')?.addEventListener('click', saveUiCanvasDocument);
-    document.getElementById('btn-ui-canvas-export-json')?.addEventListener('click', uiCanvasExportJson);
-    document.getElementById('btn-ui-canvas-zoom-in')?.addEventListener('click', () => uiCanvasSetZoom(uiCanvasState.zoom + 0.1));
-    document.getElementById('btn-ui-canvas-zoom-out')?.addEventListener('click', () => uiCanvasSetZoom(uiCanvasState.zoom - 0.1));
-    document.querySelectorAll('.ui-canvas-tool').forEach(btn => {
-        btn.addEventListener('click', () => uiCanvasSetTool(btn.dataset.uiCanvasTool));
-    });
-    document.getElementById('ui-canvas-frame-preset')?.addEventListener('change', () => uiCanvasSetTool('frame'));
-    document.getElementById('ui-canvas-element-preset')?.addEventListener('change', (event) => {
-        const type = event.target.value;
-        if (!type) return;
-        uiCanvasSetTool(type);
-        event.target.value = '';
-    });
-    document.getElementById('ui-canvas-viewport')?.addEventListener('pointerdown', uiCanvasStagePointerDown);
-    document.addEventListener('pointermove', uiCanvasPointerMove);
-    document.addEventListener('pointerup', uiCanvasPointerUp);
     document.querySelectorAll('.qa-view-tab').forEach(btn => {
         btn.addEventListener('click', () => setQaView(btn.dataset.qaView));
     });
@@ -5665,48 +4701,8 @@ function setupEventListeners() {
         }
     });
 
-    // 3.7. Deletar/Remover Projeto Ativo
-    document.getElementById('btn-delete-project').addEventListener('click', async () => {
-        if (!state.activeProjectId) return;
-        const projectName = state.activeProject?.name || 'projeto selecionado';
-        const projectPath = state.activeProject?.path || 'caminho não informado';
-        
-        const confirmed = await showCustomConfirm(
-            'Excluir Projeto',
-            `Tem certeza que deseja excluir o projeto "${escapeHtml(projectName)}"?<br><br>Essa ação removerá o cadastro, logs e todos os arquivos da pasta do projeto na máquina:<br><strong>${escapeHtml(projectPath)}</strong>`,
-            'Continuar',
-            true
-        );
-        
-        if (confirmed) {
-            const finalConfirmed = await showCustomConfirm(
-                'Confirmação final',
-                `Esta é a última confirmação. Ao continuar, a pasta do projeto "${escapeHtml(projectName)}" será excluída completamente do disco e não ficará resquício local do workspace.`,
-                'Excluir tudo',
-                true
-            );
-            if (!finalConfirmed) return;
+    // 3.7. A exclusão de projeto é gerenciada pelo modal da Zona de risco.
 
-            try {
-                const res = await fetch(`/api/projects/${state.activeProjectId}`, {
-                    method: 'DELETE'
-                });
-                const data = await res.json();
-                
-                if (res.status === 200 && data.status === 'success') {
-                    state.activeProjectId = null;
-                    state.activeProject = null;
-                    await loadProjects();
-                    selectProject(null);
-                } else {
-                    alert(`Erro ao excluir projeto: ${data.detail || 'Tente novamente.'}`);
-                }
-            } catch (err) {
-                alert(`Falha na conexão: ${err.message}`);
-            }
-        }
-    });
-    
     // 3.8. Copiar ID e instruções para o GPT
     document.getElementById('btn-copy-project-gpt-info').addEventListener('click', () => {
         if (!state.activeProject) return;
@@ -5763,34 +4759,8 @@ function setupEventListeners() {
         }
     });
     
-    // Inicialização do CodeMirror (Editor de código)
-    const editorTextarea = document.getElementById('file-editor-textarea');
-    const editorGutter = document.getElementById('editor-gutter');
-    if (editorTextarea) {
-        if (editorGutter) editorGutter.style.display = 'none';
-        
-        window.cmEditor = CodeMirror.fromTextArea(editorTextarea, {
-            mode: 'markdown',
-            theme: 'darcula',
-            lineNumbers: true,
-            lineWrapping: true
-        });
-        
-        // Override textarea properties to proxy to CodeMirror
-        Object.defineProperty(editorTextarea, 'value', {
-            get: function() { return window.cmEditor.getValue(); },
-            set: function(val) { window.cmEditor.setValue(val); }
-        });
-        
-        Object.defineProperty(editorTextarea, 'disabled', {
-            get: function() { return window.cmEditor.getOption('readOnly') !== false; },
-            set: function(val) { window.cmEditor.setOption('readOnly', val ? 'nocursor' : false); }
-        });
-        
-        // Substitui a função original para evitar conflitos, já que o CM cuida dos números de linha
-        window.updateLineNumbers = function() {};
-    }
-    
+    // Monaco is initialized lazily when a Workspace file is opened.
+
     // 5. Ações do Terminal
     document.getElementById('terminal-form').addEventListener('submit', runTerminalCommand);
     document.getElementById('btn-clear-terminal').addEventListener('click', () => {
@@ -6182,6 +5152,7 @@ function setupEventListeners() {
     if (btnAgentHistory) {
         btnAgentHistory.addEventListener('click', async () => {
             await loadAgentHistory(true);
+            if (agentUI.historyError || agentUI.run) return;
             gitideNotify({
                 title: 'Histórico carregado',
                 message: `${state.agentChatMessages.length} mensagem(ns) em .documents/agent/history.json.`,
@@ -6195,58 +5166,6 @@ function setupEventListeners() {
         btnClearAgentChat.addEventListener('click', clearAgentHistory);
     }
     
-    // Ações Rápidas (Explain, Bugs, Tests, Refactor)
-    document.querySelectorAll('.quick-action-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const action = btn.getAttribute('data-action');
-            const promptInput = document.getElementById('agent-user-prompt');
-            if (!promptInput) return;
-            
-            let filename = '';
-            if (state.activeFilepath) {
-                filename = state.activeFilepath.split('/').pop().split('\\').pop();
-            }
-            
-            let queryText = '';
-            if (action === 'explain') {
-                queryText = filename ? `Explique o arquivo ${filename}` : 'Explique o funcionamento deste projeto.';
-            } else if (action === 'bugs') {
-                queryText = filename ? `Procure por potenciais bugs no arquivo ${filename}` : 'Procure por bugs no projeto.';
-            } else if (action === 'test') {
-                queryText = filename ? `Gere testes unitários para o arquivo ${filename}` : 'Gere testes unitários para o projeto.';
-            } else if (action === 'refactor') {
-                queryText = filename ? `Como posso refatorar e otimizar o código do arquivo ${filename}?` : 'Como posso otimizar o projeto?';
-            }
-            
-            promptInput.value = queryText;
-            promptInput.focus();
-        });
-    });
-    
-    // Delegação para botões de ação nos blocos de código
-    const chatHistoryEl = document.getElementById('agent-chat-history');
-    if (chatHistoryEl) {
-        chatHistoryEl.addEventListener('click', (e) => {
-            const btnApply = e.target.closest('.btn-apply');
-            const btnTest = e.target.closest('.btn-test');
-            const btnDiff = e.target.closest('.btn-diff');
-            
-            if (btnApply) {
-                const card = btnApply.closest('.code-block-card');
-                const code = card.querySelector('code').textContent;
-                navigator.clipboard.writeText(code).then(() => {
-                    alert('Correção copiada para a área de transferência! Cole no seu arquivo para aplicar.');
-                });
-            }
-            if (btnTest) {
-                alert('Executando testes automatizados...');
-            }
-            if (btnDiff) {
-                alert('Visualizando diferenças...');
-            }
-        });
-    }
-
     // Ações do Painel de Autenticação Git (PAT Token)
     const patInput = document.getElementById('git-pat-token-input');
     if (patInput) {
@@ -6288,26 +5207,6 @@ function setupEventListeners() {
     const runGitCmdBtn = document.getElementById('btn-run-generated-git-cmd');
     if (runGitCmdBtn) {
         runGitCmdBtn.addEventListener('click', runGitSetTokenAPI);
-    }
-    
-    // 12. Documentos Word
-    const refreshDocsBtn = document.getElementById('btn-refresh-documents');
-    if (refreshDocsBtn) {
-        refreshDocsBtn.addEventListener('click', loadDocuments);
-    }
-    const uploadDocBtn = document.getElementById('btn-upload-document');
-    const uploadDocInput = document.getElementById('input-upload-document');
-    if (uploadDocBtn && uploadDocInput) {
-        uploadDocBtn.addEventListener('click', () => uploadDocInput.click());
-        uploadDocInput.addEventListener('change', handleDocumentUpload);
-    }
-    const generateBusinessDocsBtn = document.getElementById('btn-generate-business-docs');
-    if (generateBusinessDocsBtn) {
-        generateBusinessDocsBtn.addEventListener('click', () => generateBusinessDocuments('all'));
-    }
-    const copyDocPromptBtn = document.getElementById('btn-copy-doc-prompt-instructions');
-    if (copyDocPromptBtn) {
-        copyDocPromptBtn.addEventListener('click', copyDocPromptInstructions);
     }
     
     // Inicializa suporte a menções via @
@@ -7837,21 +6736,6 @@ async function saveTokenFromModal() {
 // Fim do gerenciador de tokens
 
 
-function updateLineNumbers() {
-    const textarea = document.getElementById('file-editor-textarea');
-    const gutter = document.getElementById('editor-gutter');
-    if (!textarea || !gutter) return;
-    
-    const lines = textarea.value.split('\n');
-    const lineCount = lines.length;
-    let numbersHtml = '';
-    for (let i = 1; i <= lineCount; i++) {
-        numbersHtml += `<div>${i}</div>`;
-    }
-    gutter.innerHTML = numbersHtml;
-    gutter.scrollTop = textarea.scrollTop;
-}
-
 // Fecha dropdowns clicando fora deles
 window.addEventListener('click', () => {
     closeAllDropdowns();
@@ -8134,7 +7018,7 @@ function updateAgentModelOptions() {
     const ollamaPerformanceGroup = document.getElementById('agent-ollama-performance-group');
     
     modelSelect.innerHTML = '';
-    const models = AGENT_MODELS[provider] || [];
+    const models = provider === 'codex-cli' ? [{value:'',label:'Modelo configurado no Codex CLI'}] : AGENT_MODELS[provider] || [];
     models.forEach(m => {
         const opt = document.createElement('option');
         opt.value = m.value;
@@ -8145,7 +7029,7 @@ function updateAgentModelOptions() {
     const isOllama = provider === 'ollama';
     modelSelect.parentElement.style.display = isOllama ? 'none' : '';
     if (apiKeyGroup) {
-        apiKeyGroup.style.display = '';
+        apiKeyGroup.style.display = provider === 'codex-cli' ? 'none' : '';
         const apiKeyLabel = document.querySelector('label[for="agent-apikey"]');
         const apiKeyInput = document.getElementById('agent-apikey');
         if (isOllama) {
@@ -8291,6 +7175,7 @@ async function loadAgentConfig() {
         const res = await fetch('/api/agent/config', { headers: getHeaders() });
         if (!res.ok) throw new Error('Falha ao obter configuração.');
         const config = await res.json();
+        window.okestreAgentUI?.setConfig(config);
         
         document.getElementById('agent-provider').value = config.provider || 'gemini';
         updateAgentModelOptions();
@@ -8313,12 +7198,12 @@ async function loadAgentConfig() {
         // Habilita inputs se tivermos projeto ativo
         const promptInput = document.getElementById('agent-user-prompt');
         const sendBtn = document.getElementById('btn-send-agent-prompt');
-        if (state.activeProjectId) {
+        if (promptInput && sendBtn && state.activeProjectId) {
             promptInput.disabled = false;
             sendBtn.disabled = false;
-            promptInput.placeholder = "O que deseja que o agente faça? (ex: 'Crie um teste unitário para vcs.py' ou 'Corrija o gitignore')";
+            promptInput.placeholder = 'Descreva o que você quer construir, entender ou resolver…';
             await loadAgentHistory();
-        } else {
+        } else if (promptInput && sendBtn) {
             promptInput.disabled = true;
             sendBtn.disabled = true;
             promptInput.placeholder = "Selecione um projeto ativo para iniciar o agente.";
@@ -8328,6 +7213,21 @@ async function loadAgentConfig() {
             renderAgentChatHistory();
         }
         
+        // Include QA/Ops tools in the same explicit permission list as core tools.
+        const toolContainer = document.getElementById('agent-tools-container');
+        for (const tool of config.available_tools || []) {
+            if (!toolContainer || document.getElementById(`tool-${tool.name}`)) continue;
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.id = `tool-${tool.name}`;
+            checkbox.value = tool.name;
+            label.append(checkbox, document.createTextNode(` ${tool.description}`));
+            toolContainer.appendChild(label);
+        }
+        document.getElementById('agent-apikey').placeholder = config.environment_key_available && config.provider === 'openai'
+            ? 'Chave OpenAI disponível no ambiente do servidor' : 'Chave API do provedor';
         // Configura ferramentas
         const tools = config.enabled_tools || [];
         document.querySelectorAll('#agent-tools-container input[type="checkbox"]').forEach(cb => {
@@ -8336,6 +7236,7 @@ async function loadAgentConfig() {
         
     } catch (err) {
         console.error('Erro ao carregar configuração do agente:', err);
+        window.okestreAgentUI?.configError(err);
     }
 }
 
@@ -8384,378 +7285,7 @@ async function saveAgentConfigToServer() {
     }
 }
 
-function getAgentWelcomeHtml() {
-    return `
-        <div class="agent-chat-welcome">
-            <i data-lucide="bot"></i>
-            <h3>Olá! Eu sou o Agente IA Local do Act IA</h3>
-            <p>Dê-me um objetivo e eu usarei as ferramentas locais, Git, Terminal, SQL e Ops Infra seguindo o fluxo Harness. Configure o modelo nas <a href="#" id="link-welcome-settings">Configurações</a> para começar.</p>
-        </div>
-    `;
-}
-
-function bindAgentWelcomeSettingsLink() {
-    const link = document.getElementById('link-welcome-settings');
-    if (link) {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            switchTab('tab-settings');
-        });
-    }
-}
-
-function renderAgentUserMessage(content) {
-    const userMsg = document.createElement('div');
-    userMsg.className = 'user-message-wrapper';
-    userMsg.style.cssText = 'display: flex; justify-content: flex-end; align-self: flex-end; max-width: 85%; margin-bottom: 14px; margin-left: auto;';
-    userMsg.innerHTML = `
-        <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 12px 16px; color: var(--text-light); font-size: 13px; line-height: 1.5; font-family: inherit;">
-            ${escapeHtml(content)}
-        </div>
-    `;
-    return userMsg;
-}
-
-function renderAgentAssistantMessage(content) {
-    const agentMsg = document.createElement('div');
-    agentMsg.className = 'agent-message-wrapper agent-assistant-message';
-    agentMsg.innerHTML = `
-        <div class="agent-message-avatar">
-            <i data-lucide="bot"></i>
-        </div>
-        <div class="agent-message-text">
-            ${formatAgentMessage(content)}
-        </div>
-    `;
-    return agentMsg;
-}
-
-function renderAgentChatHistory() {
-    const chatHistory = document.getElementById('agent-chat-history');
-    const monitor = document.getElementById('agent-monitor');
-    if (!chatHistory) return;
-    
-    // Protege o monitor de ser destruido
-    if (monitor && monitor.parentNode === chatHistory) {
-        document.body.appendChild(monitor);
-    }
-    
-    chatHistory.innerHTML = '';
-    if (!state.agentChatMessages.length) {
-        chatHistory.innerHTML = getAgentWelcomeHtml();
-        bindAgentWelcomeSettingsLink();
-    } else {
-        state.agentChatMessages.forEach(message => {
-            const node = message.role === 'user'
-                ? renderAgentUserMessage(message.content)
-                : renderAgentAssistantMessage(message.content);
-            chatHistory.appendChild(node);
-        });
-    }
-    
-    // Insere o monitor sempre no final do fluxo de chat
-    if (monitor) {
-        chatHistory.appendChild(monitor);
-    }
-    
-    if (window.lucide) lucide.createIcons();
-    chatHistory.scrollTop = chatHistory.scrollHeight;
-}
-
-function renderAgentWorkflowHistory() {
-    const monitor = document.getElementById('agent-monitor');
-    const monitorLogs = document.getElementById('agent-monitor-logs');
-    if (!monitor || !monitorLogs) return;
-    monitorLogs.innerHTML = '';
-    if (!state.agentWorkflowEvents.length) {
-        monitor.style.display = 'none';
-        return;
-    }
-    monitor.style.display = 'block';
-    state.agentWorkflowEvents.slice(-12).forEach(event => {
-        appendAgentMonitorEvent(monitorLogs, monitor, {
-            type: event.type || 'status',
-            content: event.body || event.title || '',
-            result: event.body || '',
-            tool: event.title || ''
-        }, false);
-    });
-}
-
-function getRecentAgentContext() {
-    return state.agentChatMessages
-        .filter(message => ['user', 'assistant'].includes(message.role) && message.content)
-        .slice(-12)
-        .map(message => ({ role: message.role, content: message.content }));
-}
-
-async function persistAgentHistory() {
-    if (!state.activeProjectId) return;
-    try {
-        await fetch(`/api/projects/${state.activeProjectId}/agent/history`, {
-            method: 'PUT',
-            headers: {
-                ...getHeaders(),
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                messages: state.agentChatMessages,
-                workflow: state.agentWorkflowEvents
-            })
-        });
-    } catch (err) {
-        console.warn('Falha ao salvar histórico do agente:', err);
-    }
-}
-
-async function loadAgentHistory(force = false) {
-    if (!state.activeProjectId) return;
-    if (!force && state.agentHistoryLoadedProjectId === state.activeProjectId) {
-        renderAgentChatHistory();
-        return;
-    }
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/agent/history`, { headers: getHeaders() });
-        const data = await res.json();
-        state.agentChatMessages = Array.isArray(data.messages) ? data.messages : [];
-        state.agentWorkflowEvents = Array.isArray(data.workflow) ? data.workflow : [];
-        state.agentHistoryLoadedProjectId = state.activeProjectId;
-        renderAgentChatHistory();
-        renderAgentWorkflowHistory();
-    } catch (err) {
-        console.warn('Falha ao carregar histórico do agente:', err);
-        renderAgentChatHistory();
-        renderAgentWorkflowHistory();
-    }
-}
-
-async function clearAgentHistory() {
-    state.agentChatMessages = [];
-    state.agentWorkflowEvents = [];
-    renderAgentChatHistory();
-    const monitor = document.getElementById('agent-monitor');
-    const monitorLogs = document.getElementById('agent-monitor-logs');
-    if (monitorLogs) monitorLogs.innerHTML = '';
-    if (monitor) monitor.style.display = 'none';
-    if (!state.activeProjectId) return;
-    try {
-        await fetch(`/api/projects/${state.activeProjectId}/agent/history`, {
-            method: 'DELETE',
-            headers: getHeaders()
-        });
-        gitideNotify({ title: 'Histórico limpo', message: 'A conversa do agente foi removida deste projeto.', variant: 'success' });
-    } catch (err) {
-        gitideNotify({ title: 'Erro ao limpar', message: err.message, variant: 'danger' });
-    }
-}
-
-function formatAgentMessage(text) {
-    if (!text) return '';
-
-    let html = escapeHtml(text.trim());
-
-    // Converte os blocos de código
-    html = html.replace(/```(\w+)?\n([\s\S]*?)```/g, (match, lang, code) => {
-        lang = lang || 'code';
-        let filename = 'snippet';
-        const firstLine = code.trim().split('\n')[0];
-        const fileMatch = firstLine.match(/(?:#|\/\/|\/\*)\s*([a-zA-Z0-9_\-\.]+)/);
-        if (fileMatch) {
-            filename = fileMatch[1];
-        } else if (state.activeFilepath) {
-            filename = state.activeFilepath.split('/').pop().split('\\').pop();
-        } else {
-            filename = `codigo.${lang === 'python' ? 'py' : lang === 'javascript' ? 'js' : lang === 'sql' ? 'sql' : 'txt'}`;
-        }
-        
-        // Remove comentário de nome de arquivo se existir na primeira linha
-        let codeToShow = code;
-        if (fileMatch) {
-            const lines = code.split('\n');
-            lines.shift();
-            codeToShow = lines.join('\n');
-        }
-        
-        // Vamos serializar e escapar o código para ser seguro no onclick
-        const escapedCode = codeToShow.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$').trim();
-        
-        return `
-            <div class="code-block-card" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 8px; margin: 12px 0; overflow: hidden; display: flex; flex-direction: column;">
-                <div class="code-block-header" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color); font-size: 12px; color: var(--text-light);">
-                    <span><i data-lucide="code-2"></i> ${filename}</span>
-                    <button class="btn-copy-code" onclick="navigator.clipboard.writeText(\`${escapedCode}\`).then(() => { this.textContent = 'Copiado'; setTimeout(() => this.textContent = 'Copiar', 1500); })">Copiar</button>
-                </div>
-                <pre style="margin: 0; padding: 16px; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-family: monospace; font-size: 12px; line-height: 1.5; color: #e2e8f0; background: transparent;"><code style="font-family: inherit; white-space: inherit;">${codeToShow}</code></pre>
-                <div class="code-block-actions" style="display: flex; gap: 10px; padding: 10px 16px; background: rgba(0,0,0,0.1); border-top: 1px solid var(--border-color);">
-                    <button class="action-pill-btn btn-apply"><i data-lucide="check"></i> Aplicar</button>
-                    <button class="action-pill-btn btn-test"><i data-lucide="play"></i> Testar</button>
-                    <button class="action-pill-btn btn-diff"><i data-lucide="eye"></i> Diff</button>
-                </div>
-            </div>
-        `;
-    });
-
-    html = html.replace(/^###\s+(.+)$/gm, '<h5>$1</h5>');
-    html = html.replace(/^##\s+(.+)$/gm, '<h4>$1</h4>');
-    html = html.replace(/^#\s+(.+)$/gm, '<h3>$1</h3>');
-    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    html = html.replace(/`(.*?)`/g, '<code>$1</code>');
-    html = html.replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>');
-    html = html.replace(/((?:<li>.*?<\/li>\n?)+)/gs, '<ul>$1</ul>');
-    html = html.replace(/\n{2,}/g, '</p><p>');
-    html = html.replace(/\n/g, '<br>');
-    if (!/^<(h3|h4|h5|ul|div|pre|p)/.test(html.trim())) {
-        html = `<p>${html}</p>`;
-    }
-    return html;
-}
-
-function getAgentMonitorMeta(event) {
-    if (event.type === 'status') return { icon: 'activity', title: 'Status', body: event.content || 'Processando...' };
-    if (event.type === 'thought') return { icon: 'brain', title: 'Pensamento', body: event.content || 'Analisando contexto...' };
-    if (event.type === 'tool_call') return { icon: 'wrench', title: `Ação: ${event.tool}`, body: formatToolArgs(event.args) };
-    if (event.type === 'tool_result') return { icon: 'check-circle-2', title: 'Resultado', body: compactAgentText(event.result || '') };
-    if (event.type === 'error') return { icon: 'triangle-alert', title: 'Erro', body: event.content || 'Falha ao executar.' };
-    return { icon: 'circle', title: 'Evento', body: JSON.stringify(event) };
-}
-
-function compactAgentText(value) {
-    const text = String(value || '');
-    return text.length > 360 ? `${text.slice(0, 360)}...` : text;
-}
-
-function formatToolArgs(args) {
-    if (!args || !Object.keys(args).length) return 'Executando sem parâmetros.';
-    return Object.entries(args)
-        .map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)
-        .join(' | ');
-}
-
-function appendAgentMonitorEvent(monitorLogs, monitor, event, shouldStore = true) {
-    const meta = getAgentMonitorMeta(event);
-    const div = document.createElement('div');
-    div.className = `agent-workflow-item ${event.type || 'status'}`;
-    div.innerHTML = `
-        <span class="agent-workflow-icon"><i data-lucide="${meta.icon}"></i></span>
-        <span class="agent-workflow-copy">
-            <strong>${escapeHtml(meta.title)}</strong>
-            <small>${escapeHtml(meta.body)}</small>
-        </span>
-    `;
-    monitorLogs.appendChild(div);
-    if (shouldStore) {
-        state.agentWorkflowEvents.push({
-            type: event.type || 'status',
-            title: meta.title,
-            body: meta.body,
-            created_at: new Date().toISOString()
-        });
-        state.agentWorkflowEvents = state.agentWorkflowEvents.slice(-120);
-    }
-    if (window.lucide) lucide.createIcons();
-    monitor.scrollTop = monitor.scrollHeight;
-}
-
-async function sendPromptToAgent(e) {
-    if (e) e.preventDefault();
-    
-    const promptInput = document.getElementById('agent-user-prompt');
-    const prompt = promptInput.value.trim();
-    if (!prompt) return;
-    
-    if (!state.activeProjectId) {
-        alert('Nenhum projeto selecionado.');
-        return;
-    }
-    
-    // Prepara interface
-    promptInput.value = '';
-    promptInput.disabled = true;
-    document.getElementById('btn-send-agent-prompt').disabled = true;
-    
-    const chatHistory = document.getElementById('agent-chat-history');
-    const monitor = document.getElementById('agent-monitor');
-    const monitorLogs = document.getElementById('agent-monitor-logs');
-    
-    const historyContext = getRecentAgentContext();
-    state.agentChatMessages.push({
-        role: 'user',
-        content: prompt,
-        created_at: new Date().toISOString()
-    });
-    state.agentChatMessages = state.agentChatMessages.slice(-80);
-    renderAgentChatHistory();
-    chatHistory.scrollTop = chatHistory.scrollHeight;
-    
-    // Exibe monitor e limpa logs
-    monitor.style.display = 'block';
-    monitorLogs.innerHTML = '';
-    appendAgentMonitorEvent(monitorLogs, monitor, { type: 'status', content: 'Iniciando execução do agente local...' });
-    
-    try {
-        const response = await fetch(`/api/projects/${state.activeProjectId}/agent/run`, {
-            method: 'POST',
-            headers: {
-                ...getHeaders(),
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ prompt, history: historyContext })
-        });
-        
-        if (!response.ok) {
-            throw new Error(await response.text());
-        }
-        
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        
-        while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n\n');
-            buffer = lines.pop(); // Mantém o resto incompleto no buffer
-            
-            for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                    const jsonStr = line.substring(6).trim();
-                    try {
-                        const event = JSON.parse(jsonStr);
-                        
-                        if (['status', 'thought', 'tool_call', 'tool_result'].includes(event.type)) {
-                            appendAgentMonitorEvent(monitorLogs, monitor, event);
-                        }
-                        else if (event.type === 'final') {
-                            state.agentChatMessages.push({
-                                role: 'assistant',
-                                content: event.content,
-                                created_at: new Date().toISOString()
-                            });
-                            state.agentChatMessages = state.agentChatMessages.slice(-80);
-                            renderAgentChatHistory();
-                            chatHistory.scrollTop = chatHistory.scrollHeight;
-                        } 
-                        else if (event.type === 'error') {
-                            appendAgentMonitorEvent(monitorLogs, monitor, event);
-                        }
-                    } catch (e) {
-                        console.error('Erro ao fazer parse do streaming chunk:', e);
-                    }
-                }
-            }
-        }
-        
-    } catch (err) {
-        appendAgentMonitorEvent(monitorLogs, monitor, { type: 'error', content: `Falha na conexão: ${err.message}` });
-    } finally {
-        await persistAgentHistory();
-        promptInput.disabled = false;
-        document.getElementById('btn-send-agent-prompt').disabled = false;
-        promptInput.focus();
-    }
-}
+// Agent workspace rendering and execution: agent-workspace.js
 
 function openCheckoutModal() {
     if (!state.activeProjectId) return;
@@ -9027,619 +7557,6 @@ async function runGitSetTokenAPI() {
     }
 }
 
-// --- SISTEMA DE DOCUMENTOS WORD ---
-
-function renderDocumentsStateRow(tbody, { icon, message, variant = 'empty', spinning = false }) {
-    tbody.innerHTML = '';
-
-    const row = document.createElement('tr');
-    row.className = `documents-state-row documents-state-row-${variant}`;
-
-    const cell = document.createElement('td');
-    cell.colSpan = 3;
-
-    const stateBox = document.createElement('div');
-    stateBox.className = 'documents-empty-state';
-
-    const iconEl = document.createElement('i');
-    iconEl.className = `${icon}${spinning ? ' fa-spin' : ''}`;
-
-    const textEl = document.createElement('span');
-    textEl.textContent = message;
-
-    stateBox.appendChild(iconEl);
-    stateBox.appendChild(textEl);
-    cell.appendChild(stateBox);
-    row.appendChild(cell);
-    tbody.appendChild(row);
-}
-
-function resetDocumentPreviewState() {
-    const sheet = document.getElementById('document-preview-sheet');
-    const empty = document.getElementById('document-preview-empty');
-    const badge = document.getElementById('preview-filename-badge');
-
-    if (sheet) sheet.style.display = 'none';
-    if (empty) empty.style.display = 'flex';
-    if (badge) badge.style.display = 'none';
-}
-
-function buildDocumentTableRow(doc, tbody) {
-    const tr = document.createElement('tr');
-    tr.className = 'documents-table-row';
-    tr.tabIndex = 0;
-
-    const isSelected = state.selectedDocumentFilename === doc.filename;
-    if (isSelected) {
-        tr.classList.add('selected');
-    }
-
-    const nameCell = document.createElement('td');
-    nameCell.className = 'doc-name-cell';
-
-    const nameWrap = document.createElement('div');
-    nameWrap.className = 'documents-name-wrap';
-
-    const fileIcon = document.createElement('i');
-    fileIcon.className = 'fa-regular fa-file-word';
-
-    const textWrap = document.createElement('div');
-    textWrap.className = 'documents-name-text';
-
-    const filenameText = document.createElement('span');
-    filenameText.textContent = doc.title || doc.filename;
-    filenameText.title = doc.filename;
-    const sourceText = document.createElement('small');
-    sourceText.textContent = doc.source || doc.filename;
-    sourceText.title = doc.source || doc.filename;
-
-    textWrap.appendChild(filenameText);
-    textWrap.appendChild(sourceText);
-    nameWrap.appendChild(fileIcon);
-    nameWrap.appendChild(textWrap);
-    nameCell.appendChild(nameWrap);
-
-    const sizeCell = document.createElement('td');
-    sizeCell.className = 'documents-size-cell';
-    sizeCell.textContent = doc.exists ? `${(doc.size_bytes / 1024).toFixed(1)} KB` : 'Pendente';
-
-    const actionsCell = document.createElement('td');
-    actionsCell.className = 'documents-actions-cell';
-
-    const generateBtn = document.createElement('button');
-    generateBtn.className = 'btn-icon btn-generate-business-doc';
-    generateBtn.dataset.kind = doc.kind || '';
-    // title tooltip for better UX since there's no text
-    generateBtn.title = doc.exists ? 'Atualizar' : 'Gerar';
-    generateBtn.innerHTML = `<i class="fa-solid fa-file-export"></i>`;
-
-    const downloadBtn = document.createElement('button');
-    downloadBtn.className = 'btn-icon btn-download-doc';
-    downloadBtn.dataset.filename = doc.filename;
-    downloadBtn.title = 'Baixar';
-    downloadBtn.innerHTML = '<i class="fa-solid fa-download"></i>';
-    downloadBtn.disabled = !doc.exists;
-
-    actionsCell.appendChild(generateBtn);
-    actionsCell.appendChild(downloadBtn);
-
-    tr.appendChild(nameCell);
-    tr.appendChild(sizeCell);
-    tr.appendChild(actionsCell);
-
-    const selectRow = () => {
-        if (!doc.exists) return;
-        tbody.querySelectorAll('.documents-table-row').forEach(row => row.classList.remove('selected'));
-        tr.classList.add('selected');
-        state.selectedDocumentFilename = doc.filename;
-        loadDocumentPreview(doc.filename);
-    };
-
-    tr.addEventListener('click', selectRow);
-    tr.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            selectRow();
-        }
-    });
-
-    generateBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        generateBusinessDocuments(e.currentTarget.dataset.kind);
-    });
-
-    downloadBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        downloadDocumentFile(e.currentTarget.dataset.filename);
-    });
-
-
-
-    return tr;
-}
-
-async function loadDocuments() {
-    if (!state.activeProjectId) return;
-    
-    const tbody = document.getElementById('documents-table-body');
-    if (!tbody) return;
-    
-    renderDocumentsStateRow(tbody, {
-        icon: 'fa-solid fa-circle-notch',
-        message: 'Carregando documentos...',
-        variant: 'loading',
-        spinning: true
-    });
-    
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/business`);
-        const documents = await res.json();
-        
-        if (!res.ok) {
-            throw new Error(documents.detail || 'Erro ao carregar documentos');
-        }
-        
-        if (documents.length === 0) {
-            renderDocumentsStateRow(tbody, {
-                icon: 'fa-solid fa-folder-open',
-                message: 'Nenhum modelo de documento encontrado para este projeto.',
-                variant: 'empty'
-            });
-            resetDocumentPreviewState();
-            return;
-        }
-        
-        tbody.innerHTML = '';
-        documents.forEach(doc => {
-            tbody.appendChild(buildDocumentTableRow(doc, tbody));
-        });
-        
-        let docToSelect = documents.find(doc => doc.exists) || null;
-        if (state.selectedDocumentFilename) {
-            const found = documents.find(d => d.filename === state.selectedDocumentFilename);
-            if (found && found.exists) docToSelect = found;
-        }
-        
-        if (docToSelect) {
-            state.selectedDocumentFilename = docToSelect.filename;
-            loadDocumentPreview(docToSelect.filename);
-            const selectedRow = Array.from(tbody.querySelectorAll('.documents-table-row')).find(row => {
-                const filename = row.querySelector('.btn-download-doc')?.dataset.filename;
-                return filename === docToSelect.filename;
-            });
-            if (selectedRow) selectedRow.classList.add('selected');
-        } else {
-            resetDocumentPreviewState();
-        }
-        
-    } catch (err) {
-        renderDocumentsStateRow(tbody, {
-            icon: 'fa-solid fa-triangle-exclamation',
-            message: `Erro ao listar documentos: ${err.message}`,
-            variant: 'error'
-        });
-    }
-}
-
-async function downloadDocumentFile(filename) {
-    if (!state.activeProjectId) return;
-    try {
-        const url = `/api/projects/${state.activeProjectId}/documents/${encodeURIComponent(filename)}/download`;
-        
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-    } catch (err) {
-        alert(`Erro ao fazer download: ${err.message}`);
-    }
-}
-
-async function deleteDocumentFile(filename) {
-    if (!state.activeProjectId) return;
-    if (!confirm(`Tem certeza que deseja excluir o documento "${filename}"?`)) return;
-    
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/${encodeURIComponent(filename)}`, {
-            method: 'DELETE',
-            headers: getHeaders()
-        });
-        
-        const data = await res.json();
-        if (!res.ok) {
-            throw new Error(data.detail || 'Erro ao excluir o documento');
-        }
-        
-        // Se o documento excluído for o que estava selecionado no estado, limpa a seleção
-        if (state.selectedDocumentFilename === filename) {
-            state.selectedDocumentFilename = null;
-        }
-        
-        loadDocuments();
-    } catch (err) {
-        alert(`Erro ao excluir documento: ${err.message}`);
-    }
-}
-
-async function generateTestDocument() {
-    if (!state.activeProjectId) return;
-    
-    const btn = document.getElementById('btn-generate-test-doc');
-    if (!btn) return;
-    const originalText = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Gerando...`;
-    
-    try {
-        const docPayload = {
-            title: "Especificação Técnica - Projeto " + state.activeProject.name,
-            sections: [
-                {
-                    heading: "1. Introdução",
-                    text: "Este documento apresenta a especificação técnica e de arquitetura do projeto. O escopo contempla a análise de código, controle de versão nativo integrado com o Git, e integração de ferramentas avançadas.",
-                    type: "paragraph"
-                },
-                {
-                    heading: "2. Destaques do Projeto",
-                    text: "Desenvolvimento rápido utilizando Python e FastAPI.\\nBanco de dados local leve com suporte a migrações em tempo real.\\nDesign moderno com suporte a tokens customizados.",
-                    type: "bullet"
-                },
-                {
-                    heading: "3. Nota Importante",
-                    text: "Certifique-se de que todas as dependências estão devidamente instaladas executando 'pip install -r requirements.txt' antes de iniciar o servidor em ambiente de homologação ou produção.",
-                    type: "highlight"
-                },
-                {
-                    heading: "4. Exemplo de Código do Endpoint",
-                    text: "@app.get(\\\"/api/info\\\")\\ndef get_server_info():\\n    return {\\\"status\\\": \\\"online\\\", \\\"version\\\": \\\"1.0.0\\\"}",
-                    type: "code"
-                },
-                {
-                    heading: "5. Tabela de Versões e Status",
-                    text: '[["Componente", "Versão", "Status"], ["FastAPI", "0.110.0", "Homologado"], ["Python-docx", "1.1.0", "Adicionado"], ["SQLite", "3.x", "Ativo"]]',
-                    type: "table"
-                }
-            ]
-        };
-        
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/word`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify(docPayload)
-        });
-        
-        const data = await res.json();
-        
-        if (!res.ok) {
-            throw new Error(data.detail || 'Erro ao gerar o documento');
-        }
-        
-        alert(`Documento "${data.filename}" gerado com sucesso!`);
-        loadDocuments();
-    } catch (err) {
-        alert(`Erro ao gerar documento de teste: ${err.message}`);
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalText;
-    }
-}
-
-async function handleDocumentUpload(e) {
-    if (!state.activeProjectId) return;
-    const fileInput = e.target;
-    if (!fileInput.files || fileInput.files.length === 0) return;
-    
-    const file = fileInput.files[0];
-    if (!file.name.endsWith('.docx')) {
-        alert('Por favor, envie apenas arquivos com extensão .docx (Word).');
-        fileInput.value = '';
-        return;
-    }
-    
-    const uploadBtn = document.getElementById('btn-upload-document');
-    let originalText = '';
-    if (uploadBtn) {
-        originalText = uploadBtn.innerHTML;
-        uploadBtn.disabled = true;
-        uploadBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Enviando...`;
-    }
-    
-    const formData = new FormData();
-    formData.append('file', file);
-    
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/upload`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${state.apiKey}`
-            },
-            body: formData
-        });
-        
-        const data = await res.json();
-        
-        if (!res.ok) {
-            throw new Error(data.detail || 'Erro ao realizar upload');
-        }
-        
-        alert(`Documento "${data.filename}" enviado com sucesso!`);
-        loadDocuments();
-    } catch (err) {
-        alert(`Erro ao enviar documento: ${err.message}`);
-    } finally {
-        fileInput.value = '';
-        if (uploadBtn) {
-            uploadBtn.disabled = false;
-            uploadBtn.innerHTML = originalText;
-        }
-    }
-}
-
-function copyDocPromptInstructions() {
-    if (!state.activeProject) {
-        alert('Por favor, selecione um projeto primeiro.');
-        return;
-    }
-    
-    const instructions = `Você está apoiando o projeto "${state.activeProject.name}" (ID: ${state.activeProjectId}) no Act IA.
-Para documentação executiva, NÃO escreva o documento Word diretamente no chat.
-Primeiro mantenha os arquivos vivos do Harness Engineering atualizados:
-- TAP: .documents/project-charter.md
-- Specify: todos os REQs em .documents/requirements/*.md
-- Design: .documents/design/design.md
-- DRI: .documents/dri/dri.md
-- Task List: .documents/task/task.md
-- Task Details: .documents/task/task.details.md
-- Estimativa: store canônico .documents/estimativa/estimativas.json, com espelhos .documents/estimativa.json e .documents/estimativa.md
-
-Nunca sobrescreva ou apague o histórico/conteúdo vivo da estimativa para gerar o Word. A aba Documentos (Word) deve apenas ler esses arquivos e derivar o .docx oficial.
-
-Depois, use a aba Documentos (Word) do Act IA para gerar/atualizar os .docx oficiais:
-- Termo de Abertura do Projeto
-- Specify - Especificação, com cada REQ em uma página
-- Design - Planejamento
-- DRI - Documento de Requisito de Interface
-- Task List - Tarefas + task.details
-- Estimativa - Esforço e Custos`;
-
-    navigator.clipboard.writeText(instructions).then(() => {
-        const btn = document.getElementById('btn-copy-doc-prompt-instructions');
-        if (btn) {
-            const originalText = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-check" style="color: var(--color-success);"></i> Copiado!`;
-            setTimeout(() => {
-                btn.disabled = false;
-                btn.innerHTML = originalText;
-            }, 2000);
-        }
-    }).catch(err => {
-        console.error('Erro ao copiar para clipboard:', err);
-        alert('Não foi possível copiar as instruções.');
-    });
-}
-
-async function loadDocumentPreview(filename) {
-    if (!state.activeProjectId) return;
-    
-    const sheet = document.getElementById('document-preview-sheet');
-    const empty = document.getElementById('document-preview-empty');
-    const badge = document.getElementById('preview-filename-badge');
-    
-    if (!sheet || !empty) return;
-    
-    sheet.style.display = 'block';
-    empty.style.display = 'none';
-    
-    if (badge) {
-        badge.textContent = filename;
-        badge.style.display = 'inline-block';
-    }
-    
-    sheet.innerHTML = `
-        <div style="display: flex; justify-content: center; align-items: center; min-height: 200px; color: #475569;">
-            <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 32px; margin-right: 12px; color: #4F46E5;"></i>
-            <span>Processando prévia do documento...</span>
-        </div>
-    `;
-    
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/${encodeURIComponent(filename)}/preview`);
-        const data = await res.json();
-        
-        if (!res.ok) {
-            throw new Error(data.detail || 'Erro ao carregar prévia');
-        }
-        
-        renderDocumentPreview(data);
-    } catch (err) {
-        sheet.innerHTML = `
-            <div style="color: #ef4444; padding: 20px; text-align: center;">
-                <i class="fa-solid fa-triangle-exclamation" style="font-size: 32px; margin-bottom: 12px;"></i>
-                <p style="font-weight: bold;">Erro ao carregar prévia:</p>
-                <p style="font-size: 13px;">${err.message}</p>
-            </div>
-        `;
-    }
-}
-
-function renderDocumentPreview(data) {
-    const sheet = document.getElementById('document-preview-sheet');
-    if (!sheet) return;
-    
-    sheet.innerHTML = '';
-    
-    // 1. Título do Documento
-    const titleEl = document.createElement('h1');
-    titleEl.textContent = data.title || 'Documento';
-    titleEl.style.fontFamily = 'Arial, sans-serif';
-    titleEl.style.fontSize = '20px';
-    titleEl.style.fontWeight = 'bold';
-    titleEl.style.color = '#000000'; // Black
-    titleEl.style.margin = '0 0 4px 0';
-    sheet.appendChild(titleEl);
-    
-    // Linha divisória
-    const divider = document.createElement('div');
-    divider.style.width = '100%';
-    divider.style.height = '1.5px';
-    divider.style.background = '#000000';
-    divider.style.marginBottom = '16px';
-    sheet.appendChild(divider);
-    
-    // Metadados
-    const meta = document.createElement('p');
-    meta.style.fontFamily = 'Calibri, sans-serif';
-    meta.style.fontSize = '8.5pt';
-    meta.style.color = '#4B5563'; // Gray-600
-    meta.style.fontStyle = 'italic';
-    meta.style.margin = '0 0 20px 0';
-    meta.style.lineHeight = '1.4';
-    meta.innerHTML = `Data de Geração: ${new Date().toLocaleString()}<br>Gerado via: Agente Act IA`;
-    sheet.appendChild(meta);
-    
-    // 2. Seções
-    if (data.sections && data.sections.length > 0) {
-        data.sections.forEach(sec => {
-            // Se houver heading, renderiza
-            if (sec.heading && sec.heading.trim() !== '') {
-                const headingEl = document.createElement('h2');
-                headingEl.textContent = sec.heading.trim();
-                headingEl.style.fontFamily = 'Arial, sans-serif';
-                headingEl.style.fontSize = '13px';
-                headingEl.style.fontWeight = 'bold';
-                headingEl.style.color = '#000000';
-                headingEl.style.marginTop = '14px';
-                headingEl.style.marginBottom = '6px';
-                sheet.appendChild(headingEl);
-            }
-            
-            if (!sec.text || sec.text.trim() === '') return;
-            
-            const type = (sec.type || 'paragraph').toLowerCase().trim();
-            
-            if (type === 'paragraph') {
-                const p = document.createElement('p');
-                p.textContent = sec.text;
-                p.style.fontFamily = 'Calibri, sans-serif';
-                p.style.fontSize = '10pt';
-                p.style.color = '#111827';
-                p.style.lineHeight = '1.15';
-                p.style.marginBottom = '8px';
-                sheet.appendChild(p);
-                
-            } else if (type === 'bullet') {
-                const ul = document.createElement('ul');
-                ul.style.paddingLeft = '20px';
-                ul.style.marginBottom = '8px';
-                ul.style.listStyleType = 'disc';
-                
-                const lines = sec.text.split('\n');
-                lines.forEach(line => {
-                    const cleanLine = line.trim().replace(/^[-*]\s+/, '');
-                    if (cleanLine) {
-                        const li = document.createElement('li');
-                        li.textContent = cleanLine;
-                        li.style.fontFamily = 'Calibri, sans-serif';
-                        li.style.fontSize = '10pt';
-                        li.style.color = '#111827';
-                        li.style.marginBottom = '3px';
-                        ul.appendChild(li);
-                    }
-                });
-                sheet.appendChild(ul);
-                
-            } else if (type === 'highlight') {
-                const callout = document.createElement('div');
-                callout.style.background = '#F9FAFB';
-                callout.style.borderLeft = '1.5px solid #9CA3AF';
-                callout.style.padding = '8px 12px';
-                callout.style.marginBottom = '12px';
-                callout.style.borderRadius = '2px';
-                
-                const p = document.createElement('p');
-                p.textContent = sec.text;
-                p.style.fontFamily = 'Calibri, sans-serif';
-                p.style.fontSize = '9.5pt';
-                p.style.color = '#4B5563';
-                p.style.fontStyle = 'italic';
-                p.style.margin = '0';
-                p.style.lineHeight = '1.4';
-                callout.appendChild(p);
-                sheet.appendChild(callout);
-                
-            } else if (type === 'code') {
-                const pre = document.createElement('pre');
-                pre.style.background = '#F9FAFB';
-                pre.style.padding = '10px';
-                pre.style.borderRadius = '4px';
-                pre.style.overflowX = 'hidden';
-                pre.style.whiteSpace = 'pre-wrap';
-                pre.style.overflowWrap = 'anywhere';
-                pre.style.wordBreak = 'break-word';
-                pre.style.marginBottom = '12px';
-                pre.style.border = '1px solid #E5E7EB';
-                
-                const code = document.createElement('code');
-                code.textContent = sec.text;
-                code.style.fontFamily = 'Consolas, monospace';
-                code.style.fontSize = '9pt';
-                code.style.color = '#374151';
-                pre.appendChild(code);
-                sheet.appendChild(pre);
-                
-            } else if (type === 'table') {
-                try {
-                    const matrix = JSON.parse(sec.text);
-                    if (Array.isArray(matrix) && matrix.length > 0) {
-                        const table = document.createElement('table');
-                        table.style.width = '100%';
-                        table.style.borderCollapse = 'collapse';
-                        table.style.marginBottom = '12px';
-                        table.style.fontFamily = 'Calibri, sans-serif';
-                        table.style.fontSize = '9.5pt';
-                        
-                        matrix.forEach((rowData, rIdx) => {
-                            const tr = document.createElement('tr');
-                            const isHeader = rIdx === 0;
-                            
-                            rowData.forEach(cellVal => {
-                                const cell = document.createElement(isHeader ? 'th' : 'td');
-                                cell.textContent = cellVal;
-                                cell.style.border = '1px solid #D1D5DB';
-                                cell.style.padding = '6px';
-                                
-                                if (isHeader) {
-                                    cell.style.background = '#374151';
-                                    cell.style.color = '#ffffff';
-                                    cell.style.fontWeight = 'bold';
-                                    cell.style.textAlign = 'center';
-                                } else {
-                                    cell.style.color = '#111827';
-                                    if (rIdx % 2 === 1) {
-                                        cell.style.background = '#F9FAFB';
-                                    }
-                                }
-                                tr.appendChild(cell);
-                            });
-                            table.appendChild(tr);
-                        });
-                        sheet.appendChild(table);
-                    }
-                } catch (err) {
-                    const fallback = document.createElement('p');
-                    fallback.textContent = `[Tabela: ${sec.text}]`;
-                    fallback.style.color = '#ef4444';
-                    fallback.style.fontStyle = 'italic';
-                    sheet.appendChild(fallback);
-                }
-            }
-        });
-    }
-}
-
 // --- PENDING COMMANDS APPROVAL ---
 
 async function loadPendingCommands() {
@@ -9792,49 +7709,6 @@ function sddSetButtonLoading(button, loading, loadingText, defaultHtml) {
     if (window.lucide) lucide.createIcons();
 }
 
-async function generateBusinessDocuments(kind = 'all') {
-    if (!state.activeProjectId) return;
-
-    const selector = kind && kind !== 'all'
-        ? `.btn-generate-business-doc[data-kind="${CSS.escape(kind)}"]`
-        : '#btn-generate-business-docs';
-    const btn = document.querySelector(selector);
-    const originalText = btn?.innerHTML;
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Gerando...';
-    }
-
-    try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/documents/business/generate`, {
-            method: 'POST',
-            headers: getHeaders(),
-            body: JSON.stringify({ kind: kind || 'all' })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            throw new Error(data.detail || 'Erro ao gerar documentos Word');
-        }
-        const generated = data.documents || [];
-        if (generated.length) {
-            state.selectedDocumentFilename = generated[0].filename;
-        }
-        gitideNotify({
-            title: 'Documentos Word atualizados',
-            message: generated.length === 1 ? `${generated[0].filename} foi gerado.` : `${generated.length} documentos foram gerados.`,
-            variant: 'success'
-        });
-        await loadDocuments();
-    } catch (err) {
-        gitideNotify({ title: 'Erro ao gerar documentos', message: err.message, variant: 'danger' });
-    } finally {
-        if (btn && originalText) {
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-        }
-    }
-}
-
 async function sddEnsureProjectStructure() {
     if (!state.activeProjectId) return null;
     try {
@@ -9854,7 +7728,8 @@ async function sddEnsureProjectStructure() {
     }
 }
 
-function sddSwitchHarnessPanel(panelId) {
+function sddSwitchHarnessPanel(panelId, reload = true) {
+    if (panelId === 'harness-charter-panel') { switchTab('tab-documents'); return; }
     document.querySelectorAll('.harness-panel').forEach(panel => {
         panel.classList.toggle('active', panel.id === panelId);
     });
@@ -9862,9 +7737,8 @@ function sddSwitchHarnessPanel(panelId) {
         btn.classList.toggle('active', btn.dataset.harnessPanel === panelId);
     });
 
-    if (panelId === 'harness-charter-panel') {
-        sddLoadCharter();
-    } else if (panelId === 'harness-specs-panel') {
+    if (!reload) return;
+    if (panelId === 'harness-specs-panel') {
         sddSwitchTab('sdd-tab-preview');
         sddLoadSpecs(true);
     } else if (panelId === 'harness-tasks-panel') {
@@ -10054,77 +7928,48 @@ async function sddLoadProjectDocuments() {
 
 function sddRenderSpecList(specs) {
     const list = document.getElementById('sdd-specs-list');
-    const activeListTab = sddGetVisibleHarnessTab();
-    if (!specs || specs.length === 0) {
-        if (!sddState.isDraft) {
-            sddResetWorkspaceEmpty();
-        }
-        list.innerHTML = `
-            <div class="specs-empty-state">
-                <i data-lucide="file-question"></i>
-                <span>Nenhuma especificação encontrada. Use o assistente ao lado para gerar ou crie uma manual.</span>
-            </div>`;
-        if (window.lucide) lucide.createIcons();
+    list.replaceChildren();
+    list.setAttribute('role', 'list');
+    list.setAttribute('aria-label', 'Requisitos');
+    if (!specs?.length) {
+        if (!sddState.isDraft) sddResetWorkspaceEmpty();
+        const empty = document.createElement('p');
+        empty.className = 'specs-empty-state';
+        empty.textContent = 'Nenhum requisito. Use + para criar o primeiro.';
+        list.append(empty);
         return;
     }
-
-    let html = '';
-    const isRequirementParent = (spec) => sddGetSpecKind(spec) === 'req';
-    const isFunctionalRequirement = (spec) => sddGetSpecKind(spec) === 'rf';
-    const renderSpecItem = (spec, isChild = false) => {
-        const kind = sddGetSpecKind(spec);
-        if (activeListTab === 'sdd-tab-preview' && kind !== 'req') return '';
-        if (activeListTab !== 'sdd-tab-preview' && kind !== 'rf') return '';
-        const icon = isChild ? 'file-code' : 'file-text';
-        return `
-        <div class="spec-item ${sddState.activeFilename === spec.filename ? 'active' : ''}" 
-             data-filename="${spec.filename}" 
-             onclick="sddSelectSpec('${spec.filename}')">
-            <i data-lucide="${icon}" style="width:15px;height:15px;flex-shrink:0;"></i>
-            <div style="flex:1;min-width:0;">
-                <div class="spec-item-title" title="${spec.title}">${spec.title}</div>
-            </div>
-        </div>`;
+    const append = (spec, child = false) => {
+        const row = document.createElement('div');
+        row.setAttribute('role', 'listitem');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'spec-item' + (child ? ' is-child' : '') + (sddState.activeFilename === spec.filename ? ' active' : '');
+        button.dataset.filename = spec.filename;
+        button.setAttribute('aria-current', String(sddState.activeFilename === spec.filename));
+        const icon = document.createElement('i');
+        icon.dataset.lucide = child ? 'file-code' : 'file-text';
+        const title = document.createElement('span');
+        title.className = 'spec-item-title';
+        const rawTitle = spec.title || spec.filename;
+        title.textContent = rawTitle.includes('{{') ? (sddExtractRequirementId(spec.filename) || spec.filename) + ' · Modelo de requisito' : rawTitle;
+        button.title = title.textContent;
+        button.append(icon, title);
+        button.addEventListener('click', () => sddSelectSpec(spec.filename));
+        row.append(button);list.append(row);
     };
-
-    if (activeListTab === 'sdd-tab-preview') {
-        // Aba 1 REQ: Mostrar apenas REQs Pai
-        const reqs = specs.filter(isRequirementParent);
-        if (reqs.length === 0) {
-            html = `<div class="specs-empty-state"><span>Nenhum REQ Pai encontrado.</span></div>`;
-        } else {
-            reqs.forEach(req => { html += renderSpecItem(req, false); });
-        }
-    } else {
-        // Demais abas: Mostrar apenas RFs do REQ selecionado
-        if (!sddState.activeReqId) {
-            html = `<div class="specs-empty-state"><span>Selecione um REQ na aba 1 REQ primeiro.</span></div>`;
-        } else {
-            const reqId = sddState.activeReqId;
-            const reqNumMatch = reqId ? reqId.match(/REQ-(\d+)/i) : null;
-            const reqNum = reqNumMatch ? reqNumMatch[1] : reqId;
-            
-            const rfs = specs.filter(s => {
-                if (!isFunctionalRequirement(s)) return false;
-                // Se for a estrutura aninhada antiga, o caminho contém o REQ ID inteiro
-                const filepath = String(s.filepath || s.filename || '');
-                if (filepath.toLowerCase().includes(reqId.toLowerCase())) return true;
-                // Na nova estrutura achatada, o arquivo chama RF-<ID>-<SUBID>
-                const fname = s.filename.split('/').pop().toUpperCase();
-                return fname.startsWith(`RF-${reqNum}-`);
-            });
-            
-            html += `<div class="spec-item-title" style="padding: 8px 12px; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase;">RFs de ${reqId}</div>`;
-            if (rfs.length === 0) {
-                html += `<div class="specs-empty-state"><span>Nenhum RF encontrado para ${reqId}.</span></div>`;
-            } else {
-                rfs.forEach(rf => { html += renderSpecItem(rf, true); });
-            }
+    const parents = specs.filter(spec => sddGetSpecKind(spec) !== 'rf');
+    const children = specs.filter(spec => sddGetSpecKind(spec) === 'rf');
+    for (const parent of parents) {
+        append(parent);
+        const parentId = sddExtractRequirementId(sddGetSpecIdentity(parent));
+        if (parentId && parentId.toUpperCase() === sddState.activeReqId) {
+            children.filter(child => sddExtractParentRequirementIdFromRf(child)?.toUpperCase() === parentId.toUpperCase()).forEach(child => append(child, true));
         }
     }
-
-    list.innerHTML = html;
-    if (window.lucide) lucide.createIcons();
+    // Legacy RFs without a parent remain reachable.
+    children.filter(child => !parents.some(parent => sddExtractRequirementId(sddGetSpecIdentity(parent))?.toUpperCase() === sddExtractParentRequirementIdFromRf(child)?.toUpperCase())).forEach(child => append(child, true));
+    window.refreshLucideIcons?.();
 }
 
 function sddGetVisibleHarnessTab() {
@@ -10173,6 +8018,7 @@ function sddExtractParentRequirementIdFromRf(specOrFilename) {
 // --- Select / Load a Spec ---
 async function sddSelectSpec(filename) {
     if (!state.activeProjectId) return;
+    sddSwitchHarnessPanel('harness-specs-panel', false);
     sddState.activeFilename = filename;
     sddState.isDraft = false;
 
@@ -10230,12 +8076,12 @@ function sddExtractTitle(content) {
 }
 
 function sddExtractRequirementId(value) {
-    const match = (value || '').match(/\bREQ[-_ ]?(\d{3,6})/i);
+    const match = (value || '').match(/\bREQ[-_ ]?(\d{2,6})/i);
     return match ? `REQ-${match[1]}` : '';
 }
 
 function sddCleanRequirementTitle(title) {
-    const cleaned = (title || '').replace(/^\s*REQ[-_ ]?\d{3,6}\s*[-:–—]?\s*/i, '').trim();
+    const cleaned = (title || '').replace(/^\s*REQ[-_ ]?\d{2,6}\s*[-:–—]?\s*/i, '').trim();
     return cleaned || title || '';
 }
 
@@ -10424,6 +8270,7 @@ function sddPopulatePreview(content) {
 
 // --- Workspace Sub-tab Switching ---
 function sddSwitchTab(tabId) {
+    if (!document.getElementById(tabId)) return;
     if (tabId === 'sdd-tab-preview' && sddState.activeFilename && sddIsFunctionalRequirementFile(sddState.activeFilename)) {
         const parentId = sddExtractParentRequirementIdFromRf(sddState.activeFilename);
         const parentReq = (sddState.specs || []).find(spec => {
@@ -10719,13 +8566,7 @@ function sddRenderCriteria() {
                         onclick="sddOpenTaskDetail(${c.line_no}, 'current')">
                     <i data-lucide="file-text"></i>
                 </button>
-                <button type="button"
-                        class="sdd-task-detail-action"
-                        title="Enviar task para Execute"
-                        aria-label="Enviar task para Execute"
-                        onclick="sddSetTaskStatus(${c.line_no}, 'execute', 'current')">
-                    <i data-lucide="play"></i>
-                </button>
+                
                 <button type="button"
                         class="sdd-task-detail-action sdd-task-delete-action"
                         title="Excluir task"
@@ -10838,13 +8679,7 @@ function sddRenderProjectTasks() {
                         onclick="sddOpenTaskDetail(${c.line_no}, 'project')">
                     <i data-lucide="file-text"></i>
                 </button>
-                <button type="button"
-                        class="sdd-task-detail-action"
-                        title="Enviar task para Execute"
-                        aria-label="Enviar task para Execute"
-                        onclick="sddSetTaskStatus(${c.line_no}, 'execute', 'project')">
-                    <i data-lucide="play"></i>
-                </button>
+                
                 <button type="button"
                         class="sdd-task-detail-action sdd-task-delete-action"
                         title="Excluir task"
@@ -11328,12 +9163,12 @@ async function sddDeleteSpec() {
                     <i data-lucide="sparkles" style="width:48px;height:48px;color:var(--color-primary);opacity:0.6;margin-bottom:12px;"></i>
                     <h3>Desenvolvimento Orientado por Especificação (SDD)</h3>
                     <p>Selecione uma especificação da lista à esquerda ou utilize o assistente para criar uma nova e orientar a IA.</p>
-                    <button class="btn btn-primary" id="btn-switch-to-ia-generator"><i data-lucide="plus-circle"></i> Assistente de Especificação IA</button>
+                    <button class="btn btn-primary" id="btn-sdd-empty-create"><i data-lucide="plus-circle"></i> Criar requisito</button>
                 </div>`;
             if (window.lucide) lucide.createIcons();
             // Re-bind wizard button
-            const wb = document.getElementById('btn-switch-to-ia-generator');
-            if (wb) wb.addEventListener('click', () => sddSwitchTab('sdd-tab-ia-wizard'));
+            const wb = document.getElementById('btn-sdd-empty-create');
+            if (wb) wb.addEventListener('click', sddOpenNewRequirementModal);
             await sddLoadSpecs(true);
             gitideNotify({ title: 'Requisito excluído', message: 'A especificação foi removida do projeto.', variant: 'success' });
         } else {
@@ -11919,8 +9754,8 @@ function setupSddEventListeners() {
     }
 
     // Switch to IA wizard from empty workspace
-    const btnToWizard = document.getElementById('btn-switch-to-ia-generator');
-    if (btnToWizard) btnToWizard.addEventListener('click', () => sddSwitchTab('sdd-tab-ia-wizard'));
+    const btnToWizard = document.getElementById('btn-sdd-empty-create');
+    if (btnToWizard) btnToWizard.addEventListener('click', sddOpenNewRequirementModal);
 
     // Workspace sub-tabs
     document.querySelectorAll('.sdd-nav-btn').forEach(btn => {
@@ -12048,9 +9883,10 @@ async function getProjectFiles() {
     }
     if (!state.activeProjectId) return [];
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/files`);
+        const projectId = state.activeProjectId;
+        const res = await fetch(`/api/projects/${projectId}/files`, { headers: getHeaders() });
         const data = await res.json();
-        if (data.status === 'success') {
+        if (data.status === 'success' && projectId === state.activeProjectId) {
             state.files = data.files || [];
             return state.files;
         }
@@ -12072,6 +9908,7 @@ function selectMentionFile(input, lastAtIndex, filepath) {
     input.setSelectionRange(newCursorPos, newCursorPos);
     
     hideMentionDropdown();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     input.focus();
 }
 
@@ -12096,6 +9933,7 @@ async function handleMentionInput(e) {
             const query = text.slice(lastAtIndex + 1);
             if (!query.includes(' ')) {
                 const allFiles = await getProjectFiles();
+                if (input.value.slice(0, input.selectionStart) !== text) return;
                 const queryLower = query.toLowerCase();
                 
                 filteredMentionFiles = allFiles.filter(file => {
@@ -12124,10 +9962,10 @@ function renderMentionDropdown(input, lastAtIndex, query) {
             margin-bottom: 8px !important;
             left: 20px !important;
             right: 20px !important;
-            background: rgba(22, 22, 22, 0.98) !important;
+            background: var(--ai-surface) !important;
             backdrop-filter: blur(12px) !important;
             -webkit-backdrop-filter: blur(12px) !important;
-            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border: 1px solid var(--ai-line) !important;
             border-radius: 12px !important;
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75) !important;
             max-height: 240px !important;
@@ -12173,8 +10011,8 @@ function renderMentionDropdown(input, lastAtIndex, query) {
             cursor: pointer !important;
             transition: background 0.15s ease !important;
             font-size: 13px !important;
-            color: rgba(255, 255, 255, 0.9) !important;
-            background: ${index === selectedMentionIndex ? 'rgba(255, 255, 255, 0.08) !important' : 'transparent !important'};
+            color: var(--ai-text) !important;
+            background: ${index === selectedMentionIndex ? 'var(--ai-raised) !important' : 'transparent !important'};
             border-radius: 0 !important;
             border: none !important;
         `;
@@ -12182,13 +10020,13 @@ function renderMentionDropdown(input, lastAtIndex, query) {
         item.addEventListener('mouseenter', () => {
             selectedMentionIndex = index;
             Array.from(dropdown.children).forEach((child, cIdx) => {
-                child.style.setProperty('background', cIdx === selectedMentionIndex ? 'rgba(255, 255, 255, 0.08)' : 'transparent', 'important');
+                child.style.setProperty('background', cIdx === selectedMentionIndex ? 'var(--ai-raised)' : 'transparent', 'important');
             });
         });
         
         const icon = document.createElement('i');
         icon.className = 'fa-solid fa-file-code';
-        icon.style.cssText = 'color: var(--color-primary) !important; opacity: 0.8 !important; display: inline-block !important;';
+        icon.style.cssText = 'color: var(--ai-accent) !important; opacity: 0.8 !important; display: inline-block !important;';
         
         const textWrapper = document.createElement('div');
         textWrapper.style.cssText = `
@@ -12202,13 +10040,13 @@ function renderMentionDropdown(input, lastAtIndex, query) {
         `;
         
         const nameSpan = document.createElement('span');
-        nameSpan.style.cssText = 'font-weight: 500 !important; color: rgba(255, 255, 255, 0.95) !important;';
+        nameSpan.style.cssText = 'font-weight: 500 !important; color: var(--ai-text) !important;';
         nameSpan.textContent = filename;
         
         const pathSpan = document.createElement('span');
         pathSpan.style.cssText = `
             font-size: 11px !important;
-            color: var(--text-dark) !important;
+            color: var(--ai-muted) !important;
             opacity: 0.8 !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;

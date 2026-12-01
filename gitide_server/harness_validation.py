@@ -1,0 +1,132 @@
+"""Conservative structural checks of the live Harness package, not semantic approval."""
+import json
+import re
+from pathlib import Path
+
+MAX_BYTES = 2_000_000
+MAX_DOCS = 400
+MAX_TOTAL_BYTES = 16_000_000
+TASK = re.compile(r"^\s*-\s*\[([ xX])\]\s*(TASK-[A-Z0-9-]+)\s*:\s*\S", re.M)
+
+
+def validate(root):
+    from .workflow_execution import safe_path
+    from .skill_workflows import WorkflowError
+    issues = []
+    checked = []
+    total_bytes = 0
+    root = Path(root).resolve(strict=True)
+
+    def read(relative):
+        nonlocal total_bytes
+        try:
+            path = safe_path(root, relative)
+            if not path.is_file():
+                raise ValueError("ausente")
+            remaining = min(MAX_BYTES, MAX_TOTAL_BYTES - total_bytes)
+            if remaining <= 0 or path.stat().st_size > remaining:
+                raise ValueError("excede o limite")
+            with path.open("rb") as stream:
+                data = stream.read(remaining + 1)
+            if len(data) > remaining:
+                raise ValueError("excede o limite")
+            total_bytes += len(data)
+            text = data.decode("utf-8-sig")
+            if not text.strip():
+                raise ValueError("vazio")
+            checked.append(relative)
+            return text
+        except (ValueError, OSError, WorkflowError):
+            issues.append(relative + ": ausente, vazio, inválido ou inacessível.")
+            return ""
+
+    def documents(folder, pattern):
+        try:
+            path = safe_path(root, folder)
+            if not path.is_dir():
+                raise ValueError("missing")
+            names = []
+            for index, entry in enumerate(path.iterdir()):
+                if index >= 5000 or len(names) >= MAX_DOCS:
+                    raise ValueError("too many")
+                if re.fullmatch(pattern, entry.name):
+                    names.append(entry.name)
+            if not names:
+                raise ValueError("empty")
+            return sorted(names)
+        except (ValueError, OSError):
+            issues.append(folder + ": nenhum conjunto válido de documentos ou limite excedido.")
+            return []
+
+    read(".documents/project-charter.md")
+    reqs = {}
+    for name in documents(".documents/requirements", r"REQ-\d{4,}-[^/]+\.md"):
+        number = name.split("-")[1]
+        text = read(".documents/requirements/" + name)
+        if number in reqs:
+            issues.append("REQ duplicado: REQ-" + number)
+        reqs[number] = text
+        if text and not re.search(r"^#\s+REQ-" + number + r"\b", text, re.M):
+            issues.append(name + ": identificação do REQ não encontrada.")
+    rfs = set()
+    parents = set()
+    for name in documents(".documents/functional-requirements", r"RF-\d{4,}-\d{2,}-[^/]+\.md"):
+        _, parent, sub, _ = name.split("-", 3)
+        identifier = f"RF-{parent}-{sub}"
+        text = read(".documents/functional-requirements/" + name)
+        if identifier in rfs:
+            issues.append("RF duplicado: " + identifier)
+        rfs.add(identifier)
+        parents.add(parent)
+        if parent not in reqs:
+            issues.append(identifier + ": REQ pai ausente.")
+        if text and not re.search(r"^#\s+" + identifier + r"\b", text, re.M):
+            issues.append(name + ": identificação do RF não encontrada.")
+    for parent in sorted(set(reqs) - parents):
+        issues.append("REQ-" + parent + ": sem RF vinculado pelo identificador.")
+    design = read(".documents/design/design.md")
+    # DRI may be explicitly not applicable, but never inferred from absence.
+    if not re.search(r"\bDRI\s*[:—-]\s*não aplicável\b", design, re.I):
+        read(".documents/dri/dri.md")
+    task_list = read(".documents/task/task.md")
+    details = read(".documents/task/task.details.md")
+    pending = []
+    seen = set()
+    for flag, identifier in TASK.findall(task_list):
+        if identifier in seen:
+            issues.append(identifier + ": duplicado na Task List.")
+        seen.add(identifier)
+        if flag == " ":
+            pending.append(identifier)
+    if not pending:
+        issues.append("Task List: nenhuma tarefa pendente rastreável.")
+    estimate = read(".documents/estimativa/estimativas.json")
+    mirror = read(".documents/estimativa.json")
+    read(".documents/estimativa.md")
+    items = {}
+    for label, raw in (("Store de estimativas", estimate), ("Espelho de estimativas", mirror)):
+        if raw:
+            try:
+                data = json.loads(raw)
+                if not isinstance(data, dict):
+                    raise ValueError("not object")
+                if label.startswith("Store"):
+                    if not isinstance(data.get("items"), dict):
+                        raise ValueError("missing items")
+                    items = data["items"]
+            except (ValueError, TypeError):
+                issues.append(label + ": JSON ou estrutura inválida.")
+    for identifier in pending:
+        if not re.search(r"^#\s+" + re.escape(identifier) + r"(?:\s|$)", details, re.M):
+            issues.append(identifier + ": sem seção em Task Details.")
+        match = re.match(r"TASK-(RF-\d+-\d+)-", identifier)
+        if match and match[1] not in rfs:
+            issues.append(identifier + ": RF associado ausente.")
+        item = items.get(identifier)
+        if not isinstance(item, dict) or any(
+                type(item.get(field)) not in (int, float) or not 0 < item[field] < 100000
+                for field in ("manual_hours", "ai_hours")):
+            issues.append(identifier + ": estimativa Sem IA / Com IA ausente ou inválida.")
+    return {"ready": not issues, "issues": issues[:100], "issue_count": len(issues),
+            "checked_count": len(checked), "pending_tasks": len(pending),
+            "scope": "estrutura do pacote vivo; não certifica conteúdo, escopo, aprovação ou execução"}

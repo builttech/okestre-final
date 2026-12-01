@@ -1,0 +1,19 @@
+/* Local account settings use the existing Okestre shell palette. */
+.ok-ai-account{display:grid;gap:12px;padding:14px;border:1px solid var(--shell-border);border-radius:10px;background:var(--shell-panel);color:var(--shell-text);font-size:12px}
+.ok-ai-account[hidden],.ok-ai-account [hidden]{display:none!important}
+.ok-ai-account-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ok-ai-account-heading strong{font-size:13px;font-weight:600}
+.ok-ai-account-badge{display:inline-flex;align-items:center;gap:6px;color:var(--shell-muted);font-size:11px}
+.ok-ai-account-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.ok-ai-account-badge[data-state=connected]{color:#75a78c}
+.ok-ai-account-badge[data-state=pending]{color:#ceaa6e}
+.ok-ai-account-badge[data-state=error],.ok-ai-account-badge[data-state=failed]{color:#d98080}
+.ok-ai-account p{margin:0;line-height:1.55;color:var(--shell-muted);overflow-wrap:anywhere}
+.ok-ai-account-identity{display:grid;gap:3px;min-width:0}
+.ok-ai-account-identity strong{overflow-wrap:anywhere;font-weight:500}
+.ok-ai-account-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ok-ai-account-actions button{min-height:32px;font-size:12px}
+.ok-ai-account code{display:block;user-select:all;padding:9px;background:var(--shell-bg);border:1px solid var(--shell-border);border-radius:5px;overflow-wrap:anywhere}
+.ok-ai-account a{color:var(--shell-text);text-decoration:underline}
+.ok-ai-account-entry{margin:8px 0;border:1px solid var(--shell-border);border-radius:6px;padding:8px;background:var(--shell-panel);color:var(--shell-text);font-size:11px;text-align:left;cursor:pointer;width:100%}
+.ok-ai-account-entry:hover{background:var(--shell-hover)}

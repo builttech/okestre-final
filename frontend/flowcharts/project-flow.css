@@ -1,0 +1,17 @@
+#pf-react-root{position:absolute;inset:0}
+#tab-project-flow .pf-view{background-image:none!important;min-height:450px}
+#pf-react-root .react-flow{--xy-background-color:#191919;--xy-edge-label-background-color:#252525;--xy-edge-label-color:#eee;--xy-minimap-background-color:#252525;--xy-attribution-background-color:#252525;color:#eee}
+#pf-react-root .pf-react-node{width:224px;min-height:140px;background:var(--shell-panel,#252525);border:1px solid #626976;border-radius:10px;box-shadow:0 4px 14px #0003;overflow:visible;color:var(--shell-text,#eee)}
+#pf-react-root .pf-react-node.selected{border-color:#9caefb;box-shadow:0 0 0 2px #9caefb55}
+#pf-react-root .pf-react-node header{padding:14px 16px;border-bottom:1px solid #ffffff16;display:flex;flex-direction:column;gap:7px}
+#pf-react-root .pf-react-node small{font:10px monospace;text-transform:uppercase;color:#9caefb;letter-spacing:1px}
+#pf-react-root .pf-react-node strong{font-size:14px;overflow-wrap:anywhere}
+#pf-react-root .pf-react-node p{font-size:12px;line-height:1.5;padding:12px 16px;margin:0;color:#b9bdc7;max-height:76px;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+#pf-react-root .pf-react-node[data-kind=condition]{border-color:#d5a55e;padding-right:28px}
+#pf-react-root .pf-react-node[data-kind=trigger],#pf-react-root .pf-react-node[data-kind=end]{border-color:#65b98c}
+#pf-react-root .react-flow__handle{width:12px;height:12px;min-width:12px;min-height:12px;background:#252525;border:2px solid #a4b1d4}
+#pf-react-root .pf-branch{position:absolute;right:12px;font:10px monospace;pointer-events:none}
+#pf-react-root .pf-branch.yes{top:40%;color:#65b98c}#pf-react-root .pf-branch.no{top:72%;color:#e49576}
+#pf-react-root .react-flow__minimap{width:140px;height:90px;bottom:10px;right:10px;border:1px solid #414141;border-radius:6px;overflow:hidden}
+#pf-react-root .pf-empty{position:absolute;top:45%;width:100%;text-align:center;pointer-events:none;font-size:13px;color:#a0a0aa}
+#tab-project-flow .pf-tools{z-index:5}

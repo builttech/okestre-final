@@ -1,0 +1,46 @@
+#tab-builder-visual.active { display:flex; flex-direction:column; overflow:hidden; padding:0; }
+#builder-notice { padding:12px 18px; display:flex; gap:16px; align-items:center; flex-shrink:0; }
+#builder-notice[hidden], #builder-retry[hidden] { display:none; }
+#builder-status { margin:0; font-size:13px; color:var(--shell-muted); }
+#builder-frame-container { flex:1; min-height:0; position:relative; }
+#builder-frame-container iframe { width:100%; height:100%; display:block; border:0; background:var(--shell-bg); }
+#builder-frame-container iframe[hidden] { display:none; }
+.builder-tool-navigation {display:none;padding:4px 8px;overflow:auto;min-height:0;flex:1;}
+.builder-tools-active .sidebar>.sidebar-nav,.builder-tools-active .sidebar>.ok-context-heading,.builder-tools-active .sidebar>.sidebar-footer {display:none!important;}
+.builder-tools-active .builder-tool-navigation {display:block;}
+.builder-tool-button {display:flex;width:100%;align-items:center;gap:12px;border:0;background:transparent;color:var(--shell-text);font:inherit;font-size:13px;padding:10px;border-radius:8px;cursor:pointer;text-align:left;margin:2px 0;}
+.builder-tool-button svg {width:17px;height:17px;flex-shrink:0;stroke-width:1.5;}
+.builder-tool-button:hover {background:var(--shell-hover);}
+.builder-tool-button.active {background:var(--shell-active);font-weight:600;}
+.builder-tool-button:disabled {opacity:.45;cursor:wait;}
+.builder-tool-button:focus-visible {outline:2px solid var(--shell-muted);outline-offset:-2px;}
+html[data-ui="okestre"] .sidebar .builder-tool-navigation button {
+    justify-content:flex-start!important;gap:12px!important;padding:10px 12px!important;
+    font:400 13px/1.4 var(--shell-font,Arial)!important;color:var(--shell-text)!important;
+    background:transparent!important;border:0!important;box-shadow:none!important;min-height:38px!important;
+}
+html[data-ui="okestre"] body.builder-tools-active .sidebar .builder-tool-navigation button:hover:not(:disabled):not([aria-pressed="true"]) {
+    background:var(--shell-hover)!important;color:var(--shell-text)!important;
+}
+html[data-ui="okestre"] body.builder-tools-active .sidebar .builder-tool-navigation button[aria-pressed="true"] {
+    background:var(--shell-active)!important;color:var(--shell-text)!important;font-weight:600!important;
+}
+html[data-ui="okestre"] body.builder-tools-active .sidebar .builder-tool-navigation button :is(span,i,svg) {
+    color:inherit!important;
+}
+
+/* The Builder is a full-bleed workspace, not a padded content page.
+   Keep the shared outer Okestre workspace frame and all other tabs intact. */
+html[data-ui="okestre"] .content-area > #tab-builder-visual.ok-page.active {
+    padding:0!important; margin:0!important; gap:0!important;
+    min-width:0; min-height:0; height:100%; box-sizing:border-box;
+}
+html[data-ui="okestre"] .content-area:has(> #tab-builder-visual.active) {
+    padding:0!important; overflow:hidden;
+}
+html[data-ui="okestre"] .content-area:has(> #tab-builder-visual.active)::before {
+    content:none!important; display:none!important;
+}
+#tab-builder-visual.active #builder-frame-container {
+    min-width:0; margin:0; padding:0; border:0; overflow:hidden;
+}

@@ -1,0 +1,596 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
+/* Modern reset — without this, `width: 100%` + horizontal padding
+   blows out the layout because the browser's default box-sizing is
+   content-box. Most Next.js starters ship this (or Tailwind preflight).
+   margin/padding are reset UNIVERSALLY (not just html/body) to match the
+   editor sandboxes (public/preview.html) EXACTLY — the sandboxes zero UA
+   margins on every element, so a <p> without an inline margin looked
+   compact in the builder but gained 1em top+bottom (120px at a 120px
+   font!) on the PUBLISHED site (live find 2026-07-14: nav menu links with
+   huge gaps live, compact in the editor). The reset ships natively in the
+   project so publish needs no post-build normalization. */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+body {
+  /* Global default font — content that doesn't set its own font-family (e.g.
+     text inside component instances / layout templates) inherits this instead
+     of the browser's serif default. Matches the canvas + preview sandboxes so
+     the published site renders identically to the builder. */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* Links inherit their surroundings — no browser-default underline or blue/visited-purple. Matches the
+   editor preview (ServerPreview) + the deploy reset so a link without inline textDecoration:'none' (e.g. a
+   logo link) looks the same live as in the builder. NOT applied to the editor canvas (refreshCanvasTokens
+   extracts only :root/@keyframes from this CSS, so global element selectors never leak into the editor UI). */
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+/* Design Tokens — Canvaly */
+:root {
+  /* Colors */
+  --color-primary: #151515;
+  --color-secondary: #ffffff;
+  --color-background: var(--color-secondary);
+  --color-surface: var(--color-secondary);
+  --color-surface-muted: color-mix(in srgb, var(--color-primary) 6%, var(--color-secondary));
+  --color-text: var(--color-primary);
+  --color-text-muted: color-mix(in srgb, var(--color-primary) 65%, var(--color-secondary));
+  --color-text-inverse: var(--color-secondary);
+  --color-border: color-mix(in srgb, var(--color-primary) 18%, var(--color-secondary));
+  --color-focus: var(--color-primary);
+  /* Existing */
+
+  
+  
+  /* Colors */
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+
+  /* Typography */
+  --typo-display-tag: h1;
+  --typo-display-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-display-weight: 700;
+  --typo-display-color: var(--color-text);
+  --typo-display-transform: none;
+  --typo-display-decoration: none;
+  --typo-display-shadow: none;
+  --typo-display-size: 64px;
+  --typo-display-spacing: -0.045em;
+  --typo-display-line-height: 1.08;
+  --typo-display-size-md: 52px;
+  --typo-display-spacing-md: -0.045em;
+  --typo-display-line-height-md: 1.12;
+  --typo-display-size-sm: 38px;
+  --typo-display-spacing-sm: -0.045em;
+  --typo-display-line-height-sm: 1.16;
+  --typo-display-min-default: 1200;
+  --typo-display-min-md: 600;
+  --typo-heading-tag: h1;
+  --typo-heading-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-heading-weight: 700;
+  --typo-heading-color: var(--color-text);
+  --typo-heading-transform: none;
+  --typo-heading-decoration: none;
+  --typo-heading-shadow: none;
+  --typo-heading-size: 48px;
+  --typo-heading-spacing: -0.04em;
+  --typo-heading-line-height: 1.14;
+  --typo-heading-size-md: 40px;
+  --typo-heading-spacing-md: -0.04em;
+  --typo-heading-line-height-md: 1.17;
+  --typo-heading-size-sm: 32px;
+  --typo-heading-spacing-sm: -0.04em;
+  --typo-heading-line-height-sm: 1.2;
+  --typo-heading-min-default: 1200;
+  --typo-heading-min-md: 600;
+  --typo-h2-tag: h2;
+  --typo-h2-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-h2-weight: 700;
+  --typo-h2-color: var(--color-text);
+  --typo-h2-transform: none;
+  --typo-h2-decoration: none;
+  --typo-h2-shadow: none;
+  --typo-h2-size: 36px;
+  --typo-h2-spacing: -0.035em;
+  --typo-h2-line-height: 1.2;
+  --typo-h2-size-md: 32px;
+  --typo-h2-spacing-md: -0.035em;
+  --typo-h2-line-height-md: 1.24;
+  --typo-h2-size-sm: 26px;
+  --typo-h2-spacing-sm: -0.035em;
+  --typo-h2-line-height-sm: 1.28;
+  --typo-h2-min-default: 1200;
+  --typo-h2-min-md: 600;
+  --typo-h3-tag: h3;
+  --typo-h3-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-h3-weight: 650;
+  --typo-h3-color: var(--color-text);
+  --typo-h3-transform: none;
+  --typo-h3-decoration: none;
+  --typo-h3-shadow: none;
+  --typo-h3-size: 30px;
+  --typo-h3-spacing: -0.03em;
+  --typo-h3-line-height: 1.26;
+  --typo-h3-size-md: 26px;
+  --typo-h3-spacing-md: -0.03em;
+  --typo-h3-line-height-md: 1.3;
+  --typo-h3-size-sm: 22px;
+  --typo-h3-spacing-sm: -0.03em;
+  --typo-h3-line-height-sm: 1.32;
+  --typo-h3-min-default: 1200;
+  --typo-h3-min-md: 600;
+  --typo-h4-tag: h4;
+  --typo-h4-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-h4-weight: 650;
+  --typo-h4-color: var(--color-text);
+  --typo-h4-transform: none;
+  --typo-h4-decoration: none;
+  --typo-h4-shadow: none;
+  --typo-h4-size: 24px;
+  --typo-h4-spacing: -0.025em;
+  --typo-h4-line-height: 1.32;
+  --typo-h4-size-md: 22px;
+  --typo-h4-spacing-md: -0.025em;
+  --typo-h4-line-height-md: 1.34;
+  --typo-h4-size-sm: 20px;
+  --typo-h4-spacing-sm: -0.025em;
+  --typo-h4-line-height-sm: 1.36;
+  --typo-h4-min-default: 1200;
+  --typo-h4-min-md: 600;
+  --typo-h5-tag: h5;
+  --typo-h5-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-h5-weight: 600;
+  --typo-h5-color: var(--color-text);
+  --typo-h5-transform: none;
+  --typo-h5-decoration: none;
+  --typo-h5-shadow: none;
+  --typo-h5-size: 20px;
+  --typo-h5-spacing: -0.02em;
+  --typo-h5-line-height: 1.35;
+  --typo-h5-size-md: 19px;
+  --typo-h5-spacing-md: -0.02em;
+  --typo-h5-line-height-md: 1.38;
+  --typo-h5-size-sm: 18px;
+  --typo-h5-spacing-sm: -0.02em;
+  --typo-h5-line-height-sm: 1.4;
+  --typo-h5-min-default: 1200;
+  --typo-h5-min-md: 600;
+  --typo-h6-tag: h6;
+  --typo-h6-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-h6-weight: 600;
+  --typo-h6-color: var(--color-text);
+  --typo-h6-transform: none;
+  --typo-h6-decoration: none;
+  --typo-h6-shadow: none;
+  --typo-h6-size: 17px;
+  --typo-h6-spacing: -0.015em;
+  --typo-h6-line-height: 1.4;
+  --typo-h6-size-md: 16px;
+  --typo-h6-spacing-md: -0.015em;
+  --typo-h6-line-height-md: 1.4;
+  --typo-h6-size-sm: 16px;
+  --typo-h6-spacing-sm: -0.015em;
+  --typo-h6-line-height-sm: 1.4;
+  --typo-h6-min-default: 1200;
+  --typo-h6-min-md: 600;
+  --typo-lead-tag: p;
+  --typo-lead-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-lead-weight: 400;
+  --typo-lead-color: var(--color-text);
+  --typo-lead-transform: none;
+  --typo-lead-decoration: none;
+  --typo-lead-shadow: none;
+  --typo-lead-size: 20px;
+  --typo-lead-spacing: -0.012em;
+  --typo-lead-line-height: 1.6;
+  --typo-lead-size-md: 18px;
+  --typo-lead-spacing-md: -0.012em;
+  --typo-lead-line-height-md: 1.6;
+  --typo-lead-size-sm: 17px;
+  --typo-lead-spacing-sm: -0.012em;
+  --typo-lead-line-height-sm: 1.55;
+  --typo-lead-min-default: 1200;
+  --typo-lead-min-md: 600;
+  --typo-body-lg-tag: p;
+  --typo-body-lg-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-body-lg-weight: 400;
+  --typo-body-lg-color: var(--color-text);
+  --typo-body-lg-transform: none;
+  --typo-body-lg-decoration: none;
+  --typo-body-lg-shadow: none;
+  --typo-body-lg-size: 18px;
+  --typo-body-lg-spacing: -0.006em;
+  --typo-body-lg-line-height: 1.65;
+  --typo-body-lg-size-md: 17px;
+  --typo-body-lg-spacing-md: -0.006em;
+  --typo-body-lg-line-height-md: 1.6;
+  --typo-body-lg-size-sm: 16px;
+  --typo-body-lg-spacing-sm: -0.006em;
+  --typo-body-lg-line-height-sm: 1.6;
+  --typo-body-lg-min-default: 1200;
+  --typo-body-lg-min-md: 600;
+  --typo-body-tag: p;
+  --typo-body-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-body-weight: 400;
+  --typo-body-color: var(--color-text);
+  --typo-body-transform: none;
+  --typo-body-decoration: none;
+  --typo-body-shadow: none;
+  --typo-body-size: 16px;
+  --typo-body-spacing: 0px;
+  --typo-body-line-height: 1.65;
+  --typo-body-size-md: 16px;
+  --typo-body-spacing-md: 0px;
+  --typo-body-line-height-md: 1.6;
+  --typo-body-size-sm: 15px;
+  --typo-body-spacing-sm: 0px;
+  --typo-body-line-height-sm: 1.58;
+  --typo-body-min-default: 1200;
+  --typo-body-min-md: 600;
+  --typo-body-sm-tag: p;
+  --typo-body-sm-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-body-sm-weight: 400;
+  --typo-body-sm-color: var(--color-text);
+  --typo-body-sm-transform: none;
+  --typo-body-sm-decoration: none;
+  --typo-body-sm-shadow: none;
+  --typo-body-sm-size: 14px;
+  --typo-body-sm-spacing: 0px;
+  --typo-body-sm-line-height: 1.55;
+  --typo-body-sm-size-md: 14px;
+  --typo-body-sm-spacing-md: 0px;
+  --typo-body-sm-line-height-md: 1.55;
+  --typo-body-sm-size-sm: 14px;
+  --typo-body-sm-spacing-sm: 0px;
+  --typo-body-sm-line-height-sm: 1.5;
+  --typo-body-sm-min-default: 1200;
+  --typo-body-sm-min-md: 600;
+  --typo-caption-tag: p;
+  --typo-caption-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-caption-weight: 500;
+  --typo-caption-color: var(--color-text);
+  --typo-caption-transform: none;
+  --typo-caption-decoration: none;
+  --typo-caption-shadow: none;
+  --typo-caption-size: 12px;
+  --typo-caption-spacing: 0.01em;
+  --typo-caption-line-height: 1.5;
+  --typo-caption-size-md: 12px;
+  --typo-caption-spacing-md: 0.01em;
+  --typo-caption-line-height-md: 1.5;
+  --typo-caption-size-sm: 12px;
+  --typo-caption-spacing-sm: 0.01em;
+  --typo-caption-line-height-sm: 1.5;
+  --typo-caption-min-default: 1200;
+  --typo-caption-min-md: 600;
+  --typo-label-tag: p;
+  --typo-label-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-label-weight: 600;
+  --typo-label-color: var(--color-text);
+  --typo-label-transform: none;
+  --typo-label-decoration: none;
+  --typo-label-shadow: none;
+  --typo-label-size: 13px;
+  --typo-label-spacing: 0.005em;
+  --typo-label-line-height: 1.35;
+  --typo-label-size-md: 13px;
+  --typo-label-spacing-md: 0.005em;
+  --typo-label-line-height-md: 1.35;
+  --typo-label-size-sm: 13px;
+  --typo-label-spacing-sm: 0.005em;
+  --typo-label-line-height-sm: 1.35;
+  --typo-label-min-default: 1200;
+  --typo-label-min-md: 600;
+  --typo-button-tag: p;
+  --typo-button-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-button-weight: 600;
+  --typo-button-color: var(--color-text);
+  --typo-button-transform: none;
+  --typo-button-decoration: none;
+  --typo-button-shadow: none;
+  --typo-button-size: 14px;
+  --typo-button-spacing: 0em;
+  --typo-button-line-height: 1.3;
+  --typo-button-size-md: 14px;
+  --typo-button-spacing-md: 0em;
+  --typo-button-line-height-md: 1.3;
+  --typo-button-size-sm: 14px;
+  --typo-button-spacing-sm: 0em;
+  --typo-button-line-height-sm: 1.3;
+  --typo-button-min-default: 1200;
+  --typo-button-min-md: 600;
+  --typo-overline-tag: p;
+  --typo-overline-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --typo-overline-weight: 650;
+  --typo-overline-color: var(--color-text);
+  --typo-overline-transform: uppercase;
+  --typo-overline-decoration: none;
+  --typo-overline-shadow: none;
+  --typo-overline-size: 11px;
+  --typo-overline-spacing: 0.08em;
+  --typo-overline-line-height: 1.45;
+  --typo-overline-size-md: 11px;
+  --typo-overline-spacing-md: 0.08em;
+  --typo-overline-line-height-md: 1.45;
+  --typo-overline-size-sm: 11px;
+  --typo-overline-spacing-sm: 0.08em;
+  --typo-overline-line-height-sm: 1.45;
+  --typo-overline-min-default: 1200;
+  --typo-overline-min-md: 600;
+  --typo-code-tag: p;
+  --typo-code-font: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --typo-code-weight: 400;
+  --typo-code-color: var(--color-text);
+  --typo-code-transform: none;
+  --typo-code-decoration: none;
+  --typo-code-shadow: none;
+  --typo-code-size: 13px;
+  --typo-code-spacing: 0px;
+  --typo-code-line-height: 1.55;
+  --typo-code-size-md: 13px;
+  --typo-code-spacing-md: 0px;
+  --typo-code-line-height-md: 1.55;
+  --typo-code-size-sm: 12px;
+  --typo-code-spacing-sm: 0px;
+  --typo-code-line-height-sm: 1.5;
+  --typo-code-min-default: 1200;
+  --typo-code-min-md: 600;
+
+  /* Spacing */
+  --space-0: 0px;
+  --space-px: 1px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-32: 128px;
+  --space-gap: 16px;
+  --space-card-padding: 24px;
+  --space-section-x: 32px;
+  --space-section-y: 80px;
+  --space-control-x: 12px;
+  --space-control-y: 10px;
+
+  /* Margin */
+  --margin-0: 0px;
+  --margin-px: 1px;
+  --margin-0-5: 2px;
+  --margin-1: 4px;
+  --margin-1-5: 6px;
+  --margin-2: 8px;
+  --margin-2-5: 10px;
+  --margin-3: 12px;
+  --margin-4: 16px;
+  --margin-5: 20px;
+  --margin-6: 24px;
+  --margin-7: 28px;
+  --margin-8: 32px;
+  --margin-10: 40px;
+  --margin-12: 48px;
+  --margin-16: 64px;
+  --margin-20: 80px;
+  --margin-24: 96px;
+  --margin-32: 128px;
+  --margin-section: 80px;
+  --margin-stack: 24px;
+  --margin-paragraph: 16px;
+
+  /* Radius */
+  --radius-none: 0px;
+  --radius-2xs: 2px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+  --radius-full: 9999px;
+  --radius-control: 8px;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+  --radius-pill: 9999px;
+
+  /* Borders */
+  --border-hairline-width: 1px;
+  --border-hairline-style: solid;
+  --border-hairline-color: var(--color-border);
+  --border-subtle-width: 1px;
+  --border-subtle-style: solid;
+  --border-subtle-color: var(--color-border);
+  --border-default-width: 1px;
+  --border-default-style: solid;
+  --border-default-color: var(--color-border);
+  --border-strong-width: 1px;
+  --border-strong-style: solid;
+  --border-strong-color: var(--color-border);
+  --border-divider-width: 1px;
+  --border-divider-style: solid;
+  --border-divider-color: var(--color-border);
+  --border-control-width: 1px;
+  --border-control-style: solid;
+  --border-control-color: var(--color-border);
+  --border-focus-width: 2px;
+  --border-focus-style: solid;
+  --border-focus-color: var(--color-border);
+  --border-dashed-width: 1px;
+  --border-dashed-style: dashed;
+  --border-dashed-color: var(--color-border);
+  --border-dotted-width: 1px;
+  --border-dotted-style: dotted;
+  --border-dotted-color: var(--color-border);
+  --border-none-width: 0px;
+  --border-none-style: solid;
+  --border-none-color: var(--color-border);
+
+  /* Shadows */
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px rgba(34, 39, 47, 0.05);
+  --shadow-sm: 0 1px 3px rgba(34, 39, 47, 0.08), 0 1px 2px rgba(34, 39, 47, 0.05);
+  --shadow-md: 0 4px 10px rgba(34, 39, 47, 0.08), 0 2px 4px rgba(34, 39, 47, 0.04);
+  --shadow-lg: 0 10px 24px rgba(34, 39, 47, 0.11), 0 3px 8px rgba(34, 39, 47, 0.04);
+  --shadow-xl: 0 20px 40px rgba(34, 39, 47, 0.13), 0 6px 14px rgba(34, 39, 47, 0.05);
+  --shadow-2xl: 0 28px 64px rgba(34, 39, 47, 0.19);
+  --shadow-inner: inset 0 2px 4px rgba(34, 39, 47, 0.07);
+  --shadow-focus: 0 0 0 3px rgba(81, 98, 120, 0.22);
+  --shadow-card: 0 1px 3px rgba(34, 39, 47, 0.07), 0 1px 2px rgba(34, 39, 47, 0.04);
+  --shadow-popover: 0 12px 32px rgba(34, 39, 47, 0.14), 0 2px 8px rgba(34, 39, 47, 0.05);
+  --shadow-elevated: 0 14px 36px rgba(34, 39, 47, 0.15), 0 4px 10px rgba(34, 39, 47, 0.05);
+  /* Colors */
+  --color-info: #1d4ed8;
+  --color-success: #166534;
+  --color-warning: #92400e;
+  --color-danger: #991b1b;
+  --color-error: #b91c1c;
+  --color-on-status: #ffffff;
+}
+
+/* Dark-mode semantic overrides — the Fiord scale itself stays invariant. */
+:root.dark {
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  --border-hairline-color: var(--color-border);
+  --border-subtle-color: var(--color-border);
+  --border-default-color: var(--color-border);
+  --border-strong-color: var(--color-border);
+  --border-divider-color: var(--color-border);
+  --border-control-color: var(--color-border);
+  --border-focus-color: var(--color-border);
+  --border-dashed-color: var(--color-border);
+  --border-dotted-color: var(--color-border);
+  --typo-display-color: var(--color-text);
+  --typo-heading-color: var(--color-text);
+  --typo-h2-color: var(--color-text);
+  --typo-h3-color: var(--color-text);
+  --typo-h4-color: var(--color-text);
+  --typo-h5-color: var(--color-text);
+  --typo-h6-color: var(--color-text);
+  --typo-lead-color: var(--color-text);
+  --typo-body-lg-color: var(--color-text);
+  --typo-body-color: var(--color-text);
+  --typo-body-sm-color: var(--color-text);
+  --typo-caption-color: var(--color-text);
+  --typo-label-color: var(--color-text);
+  --typo-button-color: var(--color-text);
+  --typo-overline-color: var(--color-text);
+  --typo-code-color: var(--color-text);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.26), 0 1px 2px rgba(0, 0, 0, 0.15);
+  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.16);
+  --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.18);
+  --shadow-xl: 0 20px 40px rgba(0, 0, 0, 0.42), 0 6px 14px rgba(0, 0, 0, 0.2);
+  --shadow-2xl: 0 28px 64px rgba(0, 0, 0, 0.5);
+  --shadow-inner: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-focus: 0 0 0 3px rgba(176, 187, 201, 0.3);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.42), 0 4px 10px rgba(0, 0, 0, 0.25);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+  /* Colors */
+  --color-info: #93c5fd;
+  --color-success: #86efac;
+  --color-warning: #fcd34d;
+  --color-danger: #fda4af;
+  --color-error: #fca5a5;
+  --color-on-status: #151515;
+}
+
+/* Canvaly neutral palette v1 */
+:root.dark {
+  --color-primary: #ffffff;
+  --color-secondary: #151515;
+}
+

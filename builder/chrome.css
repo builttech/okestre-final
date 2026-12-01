@@ -1,0 +1,181 @@
+/* Editor chrome only: the user's canvas/preview runs in separate documents.
+   The host sends its resolved shell tokens via the origin-checked bridge. */
+html[data-okestre-palette] {
+  --accent:var(--shell-text)!important;
+  --accent-fg:var(--shell-bg)!important;
+  --accent-hover:color-mix(in srgb,var(--shell-text) 88%,var(--shell-bg))!important;
+  --accent-strong:var(--shell-text)!important;
+  --accent-strong-fg:var(--shell-bg)!important;
+  --accent-text:var(--shell-text)!important;
+  --accent-muted:var(--shell-active)!important;
+  --accent-surface:var(--shell-hover)!important;
+  --bg-canvas:var(--shell-bg)!important;
+  --bg-base:var(--shell-bg)!important;
+  --bg-surface:var(--shell-panel)!important;
+  --bg-toolbar:var(--shell-panel)!important;
+  --bg-panel:var(--shell-bg)!important;
+  --bg-hover:var(--shell-hover)!important;
+  --bg-active:var(--shell-active)!important;
+  --bg-tertiary:var(--shell-hover)!important;
+  --bg-input:var(--shell-bg)!important;
+  --canvas-chrome-bg:var(--shell-panel)!important;
+  --canvas-chrome-border:var(--shell-border)!important;
+  --variant-card-bg:var(--shell-panel)!important;
+  --variant-card-bg-hover:var(--shell-hover)!important;
+  --variant-card-badge:var(--shell-active)!important;
+  --border-light:var(--shell-border)!important;
+  --border-default:var(--shell-border)!important;
+  --border-focus:var(--shell-muted)!important;
+  --text-primary:var(--shell-text)!important;
+  --text-secondary:var(--shell-muted)!important;
+  --text-prose:var(--shell-text)!important;
+  --text-tertiary:var(--shell-muted)!important;
+  --text-muted:var(--shell-muted)!important;
+  --text-disabled:color-mix(in srgb,var(--shell-muted) 65%,var(--shell-panel))!important;
+  --control-bg:var(--shell-bg)!important;
+  --control-bg-hover:var(--shell-hover)!important;
+  --control-bg-active:var(--shell-active)!important;
+  --control-border:var(--shell-border)!important;
+  --control-border-hover:var(--shell-muted)!important;
+  --grid-line:var(--shell-hover)!important;
+  --choice-bg:var(--shell-bg)!important;
+  --segmented-bg:var(--shell-active)!important;
+  --slider-bg:var(--shell-active)!important;
+  --slider-thumb-border:var(--shell-muted)!important;
+  --btn-secondary-bg:var(--shell-hover)!important;
+  --btn-secondary-hover:var(--shell-active)!important;
+  --button-secondary-bg:var(--shell-hover)!important;
+  --button-secondary-hover:var(--shell-active)!important;
+  --dropdown-bg:var(--shell-panel)!important;
+  --cut:0px;
+  --cut-round:7px;
+  font-family:var(--shell-font)!important;
+}
+html[data-okestre-palette] body {
+  font-family:var(--shell-font);
+  scrollbar-color:var(--shell-muted) transparent;
+}
+html[data-okestre-palette] [data-canvas-viewport] {
+  background-color:var(--bg-canvas)!important;
+}
+html[data-okestre-theme] [data-editor-panel="left-primary"] {
+  left:0!important;top:0!important;width:308px!important;height:100vh!important;
+  border-right:1px solid var(--border-light);
+}
+html[data-okestre-theme] :is(.cut-corners,.cut-br,.cut-tl,.cut-lg,.cut-border) {
+  clip-path:none!important;border-radius:7px;
+}
+/* Docked panels share the native workspace surface, not the raised card surface.
+   Include the permanent backdrops: the right panel is transparent when empty. */
+html[data-okestre-palette] :is([data-okestre-chrome-island],[data-editor-panel="left-primary"],[data-properties-panel]) {
+  background:var(--bg-panel)!important;
+  border-color:var(--shell-border)!important;
+  border-radius:0!important;
+}
+html[data-okestre-theme] [data-editor-panel="left-primary"] {border-radius:0;}
+html[data-okestre-theme] :is(button,input,select,textarea) {font-family:inherit;}
+html[data-okestre-theme] :is(button,input,select,textarea):focus-visible {outline:2px solid var(--border-focus);outline-offset:2px;}
+
+.okestre-native-conversation {height:100vh;max-width:1000px;margin:auto;padding:24px 16px 16px;box-sizing:border-box;color:var(--text-primary);background:var(--bg-base);}
+.okestre-native-conversation [data-testid="agent-composer"] {border-radius:12px;}
+
+/* Compact padding inspector: paired axes or four independent sides. */
+html[data-okestre-theme] [data-tool-row]:has(.okestre-padding) {grid-template-columns:minmax(0,1fr);gap:6px;padding-block:6px;}
+.okestre-padding {display:flex;width:100%;gap:6px;align-items:flex-start;min-width:0;}
+.okestre-padding-grid {flex:1;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;}
+.okestre-padding-field {display:flex;align-items:center;min-width:0;height:28px;gap:5px;padding:0 6px;border-radius:4px;background:var(--grid-line);color:var(--text-primary);border:1px solid transparent;}
+.okestre-padding-field:focus-within {border-color:var(--border-focus);}
+.okestre-padding-field>span {display:flex;flex:none;color:var(--text-secondary);}
+.okestre-padding-field input {width:100%;min-width:0;height:24px;padding:0;border:0!important;outline:none!important;background:transparent!important;color:var(--text-primary);font-size:11px;}
+.okestre-padding-field button {display:flex;align-items:center;justify-content:center;flex:none;width:18px;height:22px;border-radius:3px;opacity:0;color:var(--text-secondary);}
+.okestre-padding-field:hover button,.okestre-padding-field:focus-within button,.okestre-padding-field button.is-bound {opacity:1;}
+.okestre-padding-field button:hover {background:var(--control-bg-hover);color:var(--text-primary);}
+.okestre-padding-toggle {flex:none;width:24px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:var(--text-secondary);}
+.okestre-padding-toggle[aria-pressed="true"] {background:var(--bg-active);color:var(--accent-text);}
+
+/* Okestre docked workspace — panel shells share the host background.
+   Do not restyle component previews, artboards, popovers or project presets. */
+html[data-okestre-theme] [data-editor-panel="left-primary"] {
+  box-sizing:border-box;
+  margin:0!important;padding:0!important;
+  clip-path:none!important;border-radius:0!important;
+}
+html[data-okestre-palette] :is([data-editor-panel="left-secondary"],[data-comment-panel]) {
+  background:var(--shell-bg)!important;
+  border-color:var(--shell-border)!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+html[data-okestre-theme] [data-editor-panel="left-secondary"] {
+  top:0!important;
+  left:308px!important;
+  height:100vh!important;
+  margin:0!important;padding:0!important;
+}
+html[data-okestre-palette] [data-editor-panel="left-primary"] > [data-library-panel] {
+  background:transparent!important;
+  min-height:0;
+  min-width:0;
+}
+html[data-okestre-palette] :is([data-properties-panel],[data-comment-panel]) {
+  padding-left:0!important;
+  border-left:1px solid var(--shell-border);
+  box-sizing:border-box;
+}
+/* Shared search fields: use the Okestre control colors instead of
+   independent light/dark alpha fills. Retain the magnifier and content inset. */
+html[data-okestre-palette] :is([data-editor-panel="left-primary"],[data-editor-panel="left-secondary"]) input[type="text"][placeholder^="Search"] {
+  background:var(--shell-panel)!important;
+  border:1px solid var(--shell-border)!important;
+  border-radius:7px!important;
+  color:var(--shell-text)!important;
+  min-width:0;
+  min-height:30px;
+  font-family:var(--shell-font)!important;
+}
+html[data-okestre-palette] :is([data-editor-panel="left-primary"],[data-editor-panel="left-secondary"]) input[type="text"][placeholder^="Search"]:hover {
+  background:var(--shell-hover)!important;
+}
+html[data-okestre-palette] :is([data-editor-panel="left-primary"],[data-editor-panel="left-secondary"]) input[type="text"][placeholder^="Search"]:focus {
+  border-color:var(--shell-muted)!important;
+  outline:1px solid var(--shell-muted)!important;
+  outline-offset:0!important;
+}
+
+/* Canvas tools occupy the top of the usable central strip. Keep the
+   existing right header, left panel, and all canvas input handlers intact. */
+[data-okestre-top-toolbar] {
+  top:4px; left:308px; right:260px; bottom:auto;
+}
+[data-okestre-top-toolbar] #bottom-toolbar-container {
+  box-sizing:border-box; padding:4px 6px; gap:3px; min-height:40px;
+  max-width:calc(100vw - 16px);
+  font-family:var(--shell-font,inherit);
+}
+[data-okestre-toolbar-surface] {
+  background:var(--shell-panel,var(--bg-surface))!important;
+  border:1px solid var(--shell-border,var(--border-light));
+  border-radius:8px;
+  box-shadow:none;
+}
+[data-okestre-top-toolbar] button {
+  font-family:inherit!important;
+  border-radius:6px;
+}
+[data-okestre-top-toolbar] button[aria-pressed="true"] {
+  background:var(--shell-active,var(--bg-active))!important;
+  color:var(--shell-text,var(--text-primary))!important;
+}
+[data-okestre-top-toolbar] button[aria-label$="— opções"] {min-width:16px;}
+[data-okestre-top-toolbar] button[data-palette-toggle] svg {
+  width:18px;height:18px;
+}
+[data-okestre-top-toolbar] [data-okestre-toolbar-icon] {display:block;}
+/* On compact workspaces the bar drops just below the header rather than
+   covering the Publish/Preview controls. Dropdowns still open downward. */
+@media (max-width:1150px) {
+  [data-okestre-top-toolbar] {top:56px;left:0;right:0;}
+}
+@media (max-width:600px) {
+  [data-okestre-top-toolbar] #bottom-toolbar-container {flex-wrap:wrap;justify-content:center;}
+}

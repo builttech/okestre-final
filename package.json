@@ -1,0 +1,78 @@
+{
+  "name": "okestre-desktop",
+  "version": "1.10.8",
+  "private": true,
+  "description": "Okestre Desktop para Windows",
+  "author": "Okestre",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev:web": ".venv-sdk\\Scripts\\python.exe okestre-web.py",
+    "dev:builder": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-builder.ps1",
+    "build:documents": "esbuild scripts/documents-editor.mjs --bundle --minify --format=iife --target=chrome120 --outfile=gitide_server/static/documents-editor.bundle.js",
+    "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-electron.ps1",
+    "pack:windows": "electron-builder --win --x64 --dir --publish never",
+    "dist:windows": "electron-builder --win nsis --x64 --publish never",
+    "test:updater": "node --test tests/electron-updater.test.cjs"
+  },
+  "build": {
+    "appId": "com.okestre.desktop",
+    "productName": "Okestre Desktop",
+    "directories": {
+      "output": "outputs/okestre-electron"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "outputs/electron-backend/OkestreBackend",
+        "to": "backend"
+      },
+      {
+        "from": "resources/brand/okestre.ico",
+        "to": "okestre.ico"
+      },
+      {
+        "from": "outputs/builder-visual",
+        "to": "builder-visual"
+      }
+    ],
+    "win": {
+      "icon": "resources/brand/okestre.ico",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Okestre-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-bubble-menu": "3.35.1",
+    "@tiptap/extension-drag-handle": "3.35.1",
+    "@tiptap/extension-highlight": "3.35.1",
+    "@tiptap/extension-list": "3.35.1",
+    "@tiptap/extension-placeholder": "3.35.1",
+    "@tiptap/extension-table": "3.35.1",
+    "@tiptap/markdown": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@tiptap/suggestion": "3.35.1",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

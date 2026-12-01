@@ -1,5 +1,46 @@
 # Act IA MCP
 
+## Solicitações ao ChatGPT Work (MCP Events)
+
+O Okestre Connect utiliza o mesmo endpoint OAuth /mcp/ e o mesmo relay do
+Okestre Local. Após atualizar o Connect, reescaneie o plugin no ChatGPT.
+O novo evento `okestre.request.created` aceita o filtro obrigatório
+`project_id`. Uma inscrição Work ativa por conta/projeto é permitida.
+Não há envio a conversas comuns nem login automatizado no ChatGPT.
+
+1. Em ChatGPT Work (Web ou Desktop Cloud), abra uma conversa com o plugin
+   Okestre e peça para monitorar o evento para o ID exato do projeto.
+2. Configure a conversa para, ao receber o evento, chamar
+   `chatgpt_claim_request` com project_id e request_id; se a chamada falhar,
+   não executar novamente. Trabalhar apenas no projeto retornado, validar
+   permissões e preservar aprovações. Após executar, chamar
+   `chatgpt_complete_request` com os mesmos IDs, claim_token, status
+   completed ou failed e resultado contendo arquivos alterados, testes
+   executados e pendências, sem segredos. Não inventar resultados.
+3. No Okestre, abra IA > Solicitações ao ChatGPT Work (atalho para Connect),
+   ou no Connect clique em Solicitações ChatGPT. Selecione explicitamente o
+   projeto cadastrado no Connect, escreva a solicitação e envie.
+4. Acompanhe o histórico. Recebido significa apenas entrega do webhook;
+   Em execução significa que o ChatGPT reivindicou a solicitação; Concluída
+   significa que ele devolveu um relatório. A execução efetiva continua
+   usando os tools MCP existentes, com suas permissões e confirmações.
+
+Os prompts, resultados e segredos de webhook ficam cifrados no banco OAuth
+persistente. O webhook recebe apenas IDs; o conteúdo é recuperado por MCP.
+A assinatura é HMAC Standard Webhooks com HTTPS e verificação de callback.
+Destinos privados, redirecionamentos e ausência de autorização são bloqueados.
+Não se envia um pedido sem inscrição ativa. Uma solicitação aberta por projeto
+evita concorrência no fluxo. Retentativas manuais de entrega preservam o ID
+do evento; após cinco tentativas, 410 ou 413, não há novos envios. Cancelamento
+antes do claim impede execução por este protocolo, mas não interrompe
+operações MCP já em andamento. Se uma conversa Work parar após o claim, o
+registro fica em execução e requer reconciliação; não reexecutar às cegas.
+Não existe replay automático. Não há sincronização de conversas nem novo
+provedor de AgentChat nesta versão.
+
+Referência: https://developers.openai.com/plugins/build/mcp-events
+
+
 Servidor MCP integrado ao FastAPI, usando o SDK oficial Python (linha 1.x,
 fixada em `mcp>=1.30,<2`). Transporte Streamable HTTP, sem sessao persistente.
 Referencia: https://py.sdk.modelcontextprotocol.io/v1/

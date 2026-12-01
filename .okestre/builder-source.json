@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "directory": "frontend",
+  "directories": [
+    "app",
+    "i18n",
+    "lib",
+    "messages"
+  ],
+  "files": {
+    "app/page.tsx": "3c0393778ef4013cc522b4c98441acdca85d5eec9ba2f228022fb97aabe4ba5b",
+    "app/page.client.tsx": "d7e8d0ef211d03ffbeb1f42076b7568ee2cfbbc424a3fd2e1d67a3e281c6a7bf",
+    "app/layout.tsx": "e91646db3d4979ffaa1553fc4a829aaef646cb701b46f1b069f27f2588c9f26c",
+    "app/providers.tsx": "c445538e2df9fb7fcce76d0ff89ddcdb51e3ba1ddc864ce73849ea321367e765",
+    "i18n/config.json": "a43944f722cf23ad56e0254102b4be8028b7cb3e91d5694f1fabbc58c1c14362",
+    "messages/en.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "app/globals.css": "92217a797c03a8429952be3dd1ded40efc05e063cfa7e9cf5ef29e64f062bef1",
+    "messages/fr.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "messages/es.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "app/style.css": "a77d064c6ffa741f404a129b3a5047a7aff6ad9c26a2b06a8faea949554163ea",
+    "package.json": "94de4e8bfd93287375de705d031240a9ed124a6e5ad46403c6a003e48331a9b0",
+    "next.config.mjs": "d83f74820904bf6c2a0905bf207b310c2a95d6bd1b509d8903f0328e8d06d145",
+    "tsconfig.json": "42dcd5506d2d3c2453e2a44619693b85e15240ec209920c62aba76bc7135b721",
+    "README.md": "fb7a55eb52373189162470db10936e2171a38ac5d555ae27245047c5cfebb4b9",
+    ".gitignore": "8e910b3bb5a2fa74d1c343b05d7f5026b746425138817fa68f090349fcb6727a",
+    ".env.example": "f7c2ce6008a0938c5894b8b6f704127c02bd6bf8b6516f3beb32a2555565ee31",
+    "lib/api-client.ts": "3ae5cfe7470fd8c605dbeff22171bea907f369c32f9826fe94ee26ceee6ee3aa",
+    "lib/async-state.ts": "1e1fd82602fdbd6918a396958c558a6b7a6e4ecdd2998e5e4a867d5a91e125e9"
+  }
+}

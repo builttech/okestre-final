@@ -87,3 +87,42 @@ html[data-ui="okestre"] .topbar #btn-sidebar-collapse {
 html[data-ui="okestre"] .topbar #btn-sidebar-collapse:hover {
     background: var(--shell-hover) !important; color: var(--shell-text) !important;
 }
+
+/* Builder is a first-class activity, not a contextual Workspace item. */
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"] .nav-label { display: none !important; }
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"] { margin: 0 !important; min-width: 36px !important; max-width: 36px !important; gap: 0 !important; }
+/* Reset legacy console nav-item decorations outside the contextual sidebar. */
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"]::before,
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"]::after {
+    content: none !important; display: none !important;
+}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"] > svg {
+    display: block !important; flex: 0 0 18px !important;
+    width: 18px !important; height: 18px !important; min-width: 18px !important;
+    margin: 0 !important; color: inherit !important; stroke: currentColor !important;
+}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-builder-visual"] {
+    box-shadow: none !important; transform: none !important;
+}
+
+/* Flowcharts is a first-class activity, not a contextual Workspace item. */
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"] .nav-label { display: none !important; }
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"] { margin: 0 !important; min-width: 36px !important; max-width: 36px !important; gap: 0 !important; }
+/* Reset legacy console nav-item decorations outside the contextual sidebar. */
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"]::before,
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"]::after {
+    content: none !important; display: none !important;
+}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"] > svg {
+    display: block !important; flex: 0 0 18px !important;
+    width: 18px !important; height: 18px !important; min-width: 18px !important;
+    margin: 0 !important; color: inherit !important; stroke: currentColor !important;
+}
+html[data-ui="okestre"] .ok-activity-rail [data-tab="tab-flowcharts"] {
+    box-shadow: none !important; transform: none !important;
+}
+
+#flowcharts-context {display:none}
+html[data-ui="okestre"] .app-container:has(#tab-flowcharts.active) .sidebar > :is(.sidebar-nav,.ok-context-heading,.sidebar-footer) {display:none!important}
+html[data-ui="okestre"] .app-container:has(#tab-flowcharts.active .fc-studio-list) .ok-workspace-surface > .sidebar {display:none!important}
+html[data-ui="okestre"] .app-container:has(#tab-flowcharts.active .fc-studio-editor) #flowcharts-context {display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto}

@@ -45,10 +45,34 @@ def live(tmp_path, request):
         management_csrf=lambda request, user: "test-csrf",
     )
     bridge = LocalBridge(DeviceStore(tmp_path / "devices.db"), sessions, oauth)
+    events = None
+    if getattr(request, "param", False) == "events":
+        from gitide_server.mcp_events import Events
+        from gitide_server.mcp_oauth import OAuthStore
+        from gitide_server.mcp_connections import Connections
+        oauth.store = OAuthStore(tmp_path / "oauth.db", "test-events")
+        oauth.connections = Connections(oauth.store)
+        state.grant.connection_id = oauth.connections.ensure("family", {
+            "client_id": "work", "subject": "1", "project_ids": None,
+            "can_write": True, "expires_at": time.time()+3600}, "Work")
+        def list_projects():
+            with sessions() as db:
+                return [{"id": p.id, "name": p.name} for p in db.query(Project).all()]
+        oauth.list_projects = list_projects
+        state.webhooks = []
+        def webhook(url, headers, body):
+            event = json.loads(body)
+            state.webhooks.append(event)
+            if event.get("type") == "verification":
+                return 200, json.dumps({"challenge":event["challenge"]}).encode()
+            return 202, b"{}"
+        events = Events(oauth, sessions, bridge=bridge, remote_only=True, transport=webhook)
     _, transport, lifespan = create_mcp(lambda request: state.grant if request.headers.get("authorization") == "Bearer test" else False,
-                                       sessions, bridge=bridge, remote_only=getattr(request, "param", False))
+                                       sessions, bridge=bridge, remote_only=bool(getattr(request, "param", False)), events=events)
     app = FastAPI(lifespan=lifespan)
     app.router.routes.extend(bridge.routes())
+    if events:
+        app.router.routes.extend(events.routes())
     app.mount("/mcp", transport)
     app.mount("/static", StaticFiles(directory=Path(__file__).parents[1] / "gitide_server/static"))
     sock = socket.socket()
@@ -98,6 +122,53 @@ def live(tmp_path, request):
     assert not thread.is_alive()
     sock.close()
     engine.dispose()
+
+
+@pytest.mark.parametrize("live", ["events"], indirect=True)
+def test_chatgpt_work_ui_to_local_device_and_back(live):
+    import base64
+    from playwright.sync_api import sync_playwright, expect
+
+    _, folder, marker, project = live.enroll()
+    headers = {"Authorization": "Bearer test", "Accept": "application/json, text/event-stream"}
+    response = live.client.post("/mcp/", headers=headers, json={"jsonrpc":"2.0","id":1,
+        "method":"events/subscribe","params":{"name":"okestre.request.created","arguments":{"project_id":project},
+        "delivery":{"mode":"webhook","url":"https://receiver.example.com/callback",
+                    "secret":"whsec_"+base64.b64encode(b"k"*32).decode()}}})
+    assert response.status_code == 200 and "result" in response.json(), response.text
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge", headless=True)
+        try:
+            context = browser.new_context(viewport={"width":1440,"height":950})
+            context.add_cookies([{"name":"session","value":"owner","url":live.url}])
+            page = context.new_page()
+            page.goto(live.url + "/connect-device?view=requests")
+            selector = page.locator("#chatgpt-project")
+            expect(selector).to_be_visible()
+            selector.select_option(str(project))
+            expect(page.locator("#chatgpt-subscription")).to_have_text("Assinatura Work ativa.")
+            page.locator("#chatgpt-prompt").fill("Atualize o README deste projeto.")
+            page.locator("#chatgpt-send").click()
+            expect(page.locator("#chatgpt-history")).to_contain_text("Recebido pelo ChatGPT")
+            event = live.webhooks[-1]
+            identifier = event["data"]["request_id"]
+            claim = live.tool("chatgpt_claim_request", project_id=project, request_id=identifier)["structuredContent"]
+            assert claim["prompt"] == "Atualize o README deste projeto."
+            read = live.tool("read_file", project_id=project, filepath="README.md")["structuredContent"]
+            result = live.tool("patch_file", project_id=project, filepath="README.md", expected_sha256=read["sha256"],
+                               target_content=marker, replacement_content=marker+" updated")
+            assert not result.get("isError"), result
+            assert (folder/"README.md").read_text() == marker+" updated"
+            finish = live.tool("chatgpt_complete_request", project_id=project, request_id=identifier,
+                               claim_token=claim["claim_token"], status="completed", result="README atualizado e conferido.")
+            assert finish["structuredContent"]["status"] == "completed"
+            expect(page.locator("#chatgpt-history")).to_contain_text("README atualizado e conferido.", timeout=15000)
+            expect(page.locator("#chatgpt-history")).to_contain_text("Concluída")
+            page.reload()
+            selector.select_option(str(project))
+            expect(page.locator("#chatgpt-history")).to_contain_text("README atualizado e conferido.")
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize("live", [False, True], indirect=True)

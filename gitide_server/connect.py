@@ -50,14 +50,18 @@ async def validate_bearer(request):
     return await mcp_oauth.load_access_token(authorization.split(" ", 1)[1])
 
 
+from gitide_server.mcp_events import Events
+chatgpt_events = Events(mcp_oauth, SessionLocal, bridge=local_bridge, remote_only=True)
+
 mcp_server, transport, lifespan = create_mcp(validate_bearer, bridge=local_bridge,
-    remote_only=True, audit=mcp_oauth.audit,
+    remote_only=True, audit=mcp_oauth.audit, events=chatgpt_events,
     metadata_url=mcp_oauth.base + "/.well-known/oauth-protected-resource/mcp/")
 app = FastAPI(title="Okestre Connect", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(auth.router)
 app.router.routes.extend(mcp_oauth.routes())
+app.router.routes.extend(chatgpt_events.routes())
 def panel_page():
     static = Path(__file__).parent / "static"
     html = (static / "local-devices.html").read_text(encoding="utf-8")

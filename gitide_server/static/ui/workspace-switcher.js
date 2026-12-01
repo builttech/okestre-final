@@ -109,6 +109,10 @@
 
         <div class="workspace-account-divider"></div>
 
+        <button class="workspace-account-item" type="button" data-workspace-action="local-devices" role="menuitem">
+          <i data-lucide="monitor" aria-hidden="true"></i>
+          <span>Computadores locais</span>
+        </button>
         <button class="workspace-account-item workspace-account-item-danger" type="button" data-workspace-action="logout" role="menuitem">
           <i data-lucide="log-out" aria-hidden="true"></i>
           <span>Log out</span>
@@ -304,8 +308,15 @@
           return;
         }
 
+        if (action === 'local-devices') {
+          closeMenu(root);
+          window.location.assign('/connect-device');
+          return;
+        }
+
         if (action === 'logout') {
           closeMenu(root);
+          if (typeof logoutGitide === 'function') logoutGitide();
         }
       });
     });

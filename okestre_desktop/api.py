@@ -86,8 +86,11 @@ class DesktopAPI:
 
     @result
     def choose_agent(self):
-        import webview
-        files=self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=('Aplicativo Windows (*.exe)',))
+        if getattr(self, '_choose_file', None):
+            files = self._choose_file()
+        else:
+            import webview
+            files=self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=('Aplicativo Windows (*.exe)',))
         if files:
             path=Path(files[0]).resolve(strict=True)
             if path.suffix.lower()!='.exe':
