@@ -5,29 +5,7 @@ from pydantic import BaseModel, Field
 from .workflow_execution import safe_path
 from .native_flowcharts import CanvasContext
 
-# label, specialization, saved document roots/files, additional read-only tools
-PROFILES = {
-    "tab-files": ("Arquivos", "Analise a estrutura e os arquivos de código do workspace.", (), ("git_status", "git_branches")),
-    "tab-documents": ("Documentos", "Ajude a estruturar, revisar e resumir documentos salvos.", (".documents/",), ()),
-    "tab-project-flow": ("Fluxo do projeto", "Analise etapas, condições, aprovações e consistência do fluxo oficial.", (".documents/flow/",), ()),
-    "tab-flowcharts": ("Fluxogramas", "Especialista em Mermaid, processos, conexões, decisões, raias e legibilidade. Proponha melhorias e exemplos Mermaid; não afirme ter alterado o canvas.", (".documents/fluxogramas/",), ()),
-    "tab-diagrams": ("Diagramas ER", "Analise entidades, cardinalidades, relacionamentos e normalização.", (".documents/diagramas/",), ()),
-    "tab-terminal": ("Terminal", "Explique comandos, erros e alternativas seguras. Não execute comandos.", (), ("git_status",)),
-    "tab-git": ("Git", "Analise status, branches e estratégia Git. Não faça commit, push ou alterações.", (), ("git_status", "git_branches")),
-    "tab-ops-infra": ("Computer / Ops Infra", "Oriente infraestrutura, diagnóstico e deploy sem acessar ou modificar ambientes.", (".documents/ops-infra/", ".documents/prod-readiness/"), ()),
-    "tab-database": ("Banco", "Oriente modelagem, SQL e diagnóstico. Não execute consultas ou solicite credenciais.", (".documents/diagramas/",), ()),
-    "tab-tokens": ("Tokens", "Oriente design tokens, consistência visual e acessibilidade.", (".documents/design/", ".documents/dri/"), ()),
-    "tab-system-tests": ("Testes E2E", "Elabore cenários de teste, critérios e evidências. Não declare testes executados.", (".documents/test/", ".documents/task/"), ()),
-    "tab-qa": ("QA", "Analise anotações de QA, critérios de aceite e hipóteses de causa.", (".documents/test/",), ("qa_get_annotation", "qa_list_annotations")),
-    "tab-engineering-metrics": ("Metrics", "Interprete indicadores de engenharia e explique limitações das métricas.", (".documents/task/", ".documents/test/", ".documents/estimativa/"), ()),
-    "tab-estimation": ("Estimativas", "Revise esforço, premissas, riscos e cenários Com IA / Sem IA.", (".documents/estimativa/", ".documents/estimativa.md", ".documents/estimativa.json", ".documents/task/"), ()),
-    "tab-logs": ("Histórico", "Oriente investigação de alterações e recuperação sem executar rollback.", (), ("git_status",)),
-    "tab-sdd": ("Harness", "Revise rastreabilidade, requisitos, design, tasks e planejamento Harness.", (".documents/project-charter.md", ".documents/requirements/", ".documents/functional-requirements/", ".documents/design/", ".documents/dri/", ".documents/task/", ".documents/estimativa/"), ()),
-    "tab-discovery": ("Discovery", "Analise fontes de descoberta e extraia requisitos e dúvidas.", (".discovery/saida/",), ()),
-    "tab-settings": ("Configurações", "Oriente configuração, Skills, parâmetros, referências, workflows e provedores. Não solicite segredos.", (), ()),
-}
-TEXT_SUFFIXES = {".md", ".markdown", ".mmd", ".txt", ".json", ".yaml", ".yml", ".py", ".js", ".ts", ".tsx", ".jsx", ".css", ".html", ".sql", ".toml", ".xml", ".csv"}
-BLOCKED = {".git", ".gitide", ".env", ".ssh", "node_modules", ".venv", ".venv-sdk", "credentials", "secrets", "tokens", "workflow-runs"}
+from .page_profiles import PROFILES, TEXT_SUFFIXES, BLOCKED
 
 
 class HistoryItem(BaseModel):

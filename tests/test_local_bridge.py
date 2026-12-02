@@ -86,7 +86,7 @@ def live(tmp_path, request):
     client = httpx.Client(base_url=url, cookies={"session": "owner"}, headers={"X-CSRF-Token": "test-csrf"}, timeout=10)
     state.bridge, state.client, state.url, state.sessions = bridge, client, url, sessions
     state.agents = []
-    def enroll():
+    def enroll(bind=True):
         code = client.post("/api/local/pair", json={"name": "Windows de teste"}).json()["code"]
         config = Config(tmp_path / ("local-" + uuid.uuid4().hex))
         config.pair(url, code)
@@ -101,6 +101,8 @@ def live(tmp_path, request):
         agent_thread.start()
         identifier = config.load()["device_id"]
         eventually(lambda: bridge.online(identifier))
+        if not bind:
+            return config, folder, marker, None
         result = client.post("/api/local/bind", json={"device_id": identifier, "root_id": root_id, "name": "Local " + root_id[:8]})
         assert result.status_code == 200, result.text
         return config, folder, marker, result.json()["project_id"]
@@ -122,6 +124,43 @@ def live(tmp_path, request):
     assert not thread.is_alive()
     sock.close()
     engine.dispose()
+
+
+@pytest.mark.parametrize("live", ["events"], indirect=True)
+def test_work_recognizes_shared_project_without_manual_binding(live):
+    from okestre_desktop.chatgpt_work import request_work, WorkConnectionError
+    config, folder, marker, project = live.enroll(bind=False)
+    assert project is None
+    settings = config.load()
+    before = config.file.read_bytes()
+    root = next(iter(settings["roots"]))
+    endpoint = "/api/chatgpt/device-resolve"
+    auth = {"Authorization": "Bearer " + settings["token"]}
+    assert live.client.post(endpoint, json={"action":"status","root_id":root}).status_code == 401
+    assert live.client.post(endpoint, headers=auth, json={"action":"status","root_id":"unknown"}).status_code == 403
+    assert live.client.post(endpoint, headers=auth, json={"action":"submit","root_id":root}).status_code == 422
+    with live.sessions() as db:
+        assert db.query(Project).count() == 0
+    first = request_work(settings, folder, {"action":"status"})
+    second = request_work(config.load(), folder, {"action":"status"})
+    assert first == second and first["online"] and not first["subscribed"]
+    assert first["project_name"] == "Projeto local"
+    with live.sessions() as db:
+        row = db.query(Project).one()
+        assert row.id == first["project_id"] and row.root_id == root
+        assert row.device_id == settings["device_id"]
+    assert config.file.read_bytes() == before
+    # Another device with the same visible folder name must not reuse this binding.
+    config2, folder2, _, _ = live.enroll(bind=False)
+    with pytest.raises(WorkConnectionError, match="outro projeto"):
+        request_work(config2.load(), folder2, {"action":"status"})
+    with live.sessions() as db:
+        assert db.query(Project).count() == 1
+    # A revoked share cannot be restored merely by resolving it.
+    removed=live.client.post("/api/local/remove-root", json={"device_id":settings["device_id"],"root_id":root})
+    assert removed.status_code==200
+    with pytest.raises(WorkConnectionError, match="revogada"):
+        request_work(settings, folder, {"action":"status"})
 
 
 @pytest.mark.parametrize("live", ["events"], indirect=True)
@@ -152,6 +191,8 @@ def test_chatgpt_work_provider_through_paired_device(live):
     assert live.webhooks[-1]["data"]=={"project_id":project,"request_id":identifier}
     claim=live.tool("chatgpt_claim_request",project_id=project,request_id=identifier)["structuredContent"]
     assert claim["prompt"]=="Atualize README"
+    progress=live.tool("chatgpt_report_progress",project_id=project,request_id=identifier,claim_token=claim["claim_token"],sequence=1,phase="editing",outcome="started")
+    assert progress["structuredContent"]["accepted"]
     read=live.tool("read_file",project_id=project,filepath="README.md")["structuredContent"]
     result=live.tool("patch_file",project_id=project,filepath="README.md",expected_sha256=read["sha256"],
         target_content=marker,replacement_content=marker+" updated")
@@ -161,9 +202,53 @@ def test_chatgpt_work_provider_through_paired_device(live):
         claim_token=claim["claim_token"],status="completed",result="README atualizado")
     job=request_work(settings,folder,{"action":"get","id":identifier})
     assert job["status"]=="completed" and job["result"]=="README atualizado"
-    assert set(job)=={"id","project_id","status","result","delivery_error"}
+    assert set(job)=={"id","project_id","status","result","delivery_error","progress","canvas_status"}
+    assert job["progress"][0]["phase"]=="editing"
+    assert status["contextual_version"]==1
+    contextual_id=uuid.uuid4().hex
+    context={"page":"tab-files","selection":"README.md"}
+    job=request_work(settings,folder,{"action":"submit","id":contextual_id,"prompt":"Revise README","context":context})
+    assert job["status"]=="delivered"
+    claim=live.tool("chatgpt_claim_request",project_id=project,request_id=contextual_id)["structuredContent"]
+    assert claim["mode"]=="contextual_read_only" and "README.md" in claim["prompt"]
+    assert live.tool("read_file",project_id=project,filepath="README.md")["structuredContent"]["content"]==marker+" updated"
+    assert live.tool("write_file",project_id=project,filepath="blocked.txt",expected_sha256="missing",content="blocked")["isError"]
+    assert not (folder/"blocked.txt").exists()
+    live.tool("chatgpt_complete_request",project_id=project,request_id=contextual_id,
+        claim_token=claim["claim_token"],status="completed",result="Consulta concluída")
+    assert request_work(settings,folder,{"action":"get","id":contextual_id})["result"]=="Consulta concluída"
+    # Operational action is bound to the claim and to the original browser delivery key.
+    assert status["flowchart_version"]==1
+    identifier, key = uuid.uuid4().hex, uuid.uuid4().hex
+    canvas={"view":"list","name":"Novo","source":"","dirty":False,"complete":True}
+    context={"page":"tab-flowcharts","selection":"Biblioteca","canvas":canvas,"delivery_key":key}
+    job=request_work(settings,folder,{"action":"submit","id":identifier,"prompt":"Crie fluxo","context":context})
+    claim=live.tool("chatgpt_claim_request",project_id=project,request_id=identifier)["structuredContent"]
+    assert claim["mode"]=="contextual_flowchart" and key not in claim["prompt"]
+    auth={"project_id":project,"request_id":identifier,"claim_token":claim["claim_token"]}
+    proposal={"operation":"create","title":"Teste Work","source":'flowchart TB\n A(["Inicio"]) --> B(["Fim"])'}
+    assert live.tool("chatgpt_flowchart_apply",**{**auth,"claim_token":"bad"},**proposal)["isError"]
+    assert live.tool("chatgpt_flowchart_apply",**auth,**proposal)["structuredContent"]["state"]=="pending"
+    assert live.tool("chatgpt_flowchart_apply",**auth,**proposal)["structuredContent"]["state"]=="pending"
+    assert live.tool("chatgpt_flowchart_apply",**auth,**{**proposal,"title":"Outro"})["isError"]
+    assert live.tool("chatgpt_complete_request",**auth,status="completed",result="Prematuro")["isError"]
+    assert request_work(settings,folder,{"action":"get","id":identifier})["canvas_status"]["state"]=="pending"
+    with pytest.raises(ValueError):
+        request_work(settings,folder,{"action":"take_canvas","id":identifier,"delivery_key":uuid.uuid4().hex})
+    take={"action":"take_canvas","id":identifier,"delivery_key":key}
+    action=request_work(settings,folder,take)["canvas_action"]
+    assert action["source"]==proposal["source"]
+    with pytest.raises(ValueError):
+        request_work(settings,folder,take)
+    ack={"action":"ack_canvas","id":identifier,"delivery_key":key,"action_id":action["id"],
+         "ack":{"ok":True,"message":"Rascunho aplicado","nodes":2,"edges":1}}
+    assert request_work(settings,folder,ack)["canvas_status"]["state"]=="acknowledged"
+    assert request_work(settings,folder,ack)["canvas_status"]["ack"]["ok"]
+    assert live.tool("chatgpt_flowchart_status",**auth)["structuredContent"]["ack"]["nodes"]==2
+    assert live.tool("chatgpt_complete_request",**auth,status="completed",result="Canvas confirmado")["structuredContent"]["status"]=="completed"
+    assert not (folder/".documents/fluxogramas/Teste Work.mmd").exists()
     # A different folder may never use this project's paired device authorization.
-    with pytest.raises(ValueError,match="exatamente"):
+    with pytest.raises(ValueError,match="ainda não foi autorizada"):
         request_work(settings,folder.parent,{"action":"status"})
 
 

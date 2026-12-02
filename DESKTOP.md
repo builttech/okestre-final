@@ -61,7 +61,7 @@ Extraia a pasta inteira do ZIP e abra `OkestreDesktop.exe`. Mantenha `_internal`
 
 ## Projetos e operação
 
-Use o cadastro e o seletor de projetos da interface original. As pastas já registradas no agente são importadas no primeiro carregamento do aplicativo. Projetos adicionados no Desktop não são automaticamente compartilhados com a VM: use o agente existente para isso.
+Use o cadastro e o seletor de projetos da interface original. As pastas já registradas no agente são importadas no primeiro carregamento do aplicativo. Projetos adicionados no Desktop não são compartilhados silenciosamente. Ao enviar a primeira solicitação pelo ChatGPT Work em uma pasta ainda não autorizada, o Desktop instalado exibe uma confirmação nativa com o caminho exato e opções de leitura ou edição. O pareamento do agente é reutilizado e o Connect reconhece o vínculo automaticamente. A autorização é persistente; não se repete a cada solicitação. No modo Web de desenvolvimento, use o agente existente para autorizar novas pastas. A inscrição Work permanece específica por projeto e respeita as permissões OAuth existentes.
 
 Arquivos, documentos e Git usam as operações da aplicação original, executadas no computador. O terminal abre comandos na pasta do projeto, usando o usuário Windows e suas credenciais. A interface acompanha processos longos e permite encerrá-los, sem o limite de 30 segundos. A saída conserva os últimos 64 KB. Ao fechar o Desktop, os processos iniciados por esse terminal são encerrados.
 

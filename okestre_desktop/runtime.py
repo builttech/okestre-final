@@ -104,9 +104,19 @@ class Runtime:
                         project=db.get(existing.Project,int(data['project_id']))
                         if project is None or project.storage_kind=='device':
                             raise ValueError('Projeto indisponível.')
-                        project_path=project.path
-                    from .chatgpt_work import request_work
-                    output=await run_in_threadpool(request_work,self.native._agent.load(),project_path,data)
+                        project_path, project_name=project.path, project.name
+                    from .chatgpt_work import request_work, WorkConnectionError, authorize_project
+                    try:
+                        if data.get("action") == "authorize":
+                            if set(data) != {"action", "project_id"}:
+                                raise ValueError("Autorização inválida.")
+                            output=await run_in_threadpool(authorize_project,self.native._agent,project_path,project_name,
+                                                          getattr(self.native,"_confirm_work_share",None))
+                        else:
+                            output=await run_in_threadpool(request_work,self.native._agent.load(),project_path,data)
+                    except WorkConnectionError as exc:
+                        return JSONResponse({'detail':str(exc),'code':exc.code,'local_project_name':project_name},422,
+                                            headers={'Cache-Control':'no-store'})
                     return JSONResponse(output,headers={'Cache-Control':'no-store'})
                 except (ValueError,KeyError,TypeError,OSError) as exc:
                     return JSONResponse({'detail':str(exc)[:500]},422,headers={'Cache-Control':'no-store'})

@@ -35,8 +35,104 @@ do evento; após cinco tentativas, 410 ou 413, não há novos envios. Cancelamen
 antes do claim impede execução por este protocolo, mas não interrompe
 operações MCP já em andamento. Se uma conversa Work parar após o claim, o
 registro fica em execução e requer reconciliação; não reexecutar às cegas.
-Não existe replay automático. Não há sincronização de conversas nem novo
-provedor de AgentChat nesta versão.
+Não existe replay automático nem sincronização integral de conversas.
+O AgentChat local oferece ChatGPT Work no seletor de provedores; usa a
+identidade do dispositivo pareado e o vínculo exato da pasta ao projeto.
+O Connect permanece como central de configuração e histórico.
+
+### Reconhecimento automático de projetos
+
+O Desktop resolve a pasta exata do projeto ativo para o root_id do
+dispositivo pareado, sem comparar nomes ou IDs locais/remotos. O endpoint
+autenticado /api/chatgpt/device-resolve reaproveita vínculos existentes e
+registra automaticamente uma pasta já compartilhada e anunciada pelo
+agente. Não substitui projetos com nomes coincidentes nem restaura acesso
+revogado. O Desktop instalado permite autorização nativa única para novas
+pastas, mediante confirmação explícita de leitura/edição; o modo Web
+requer autorização pelo agente. O agente sincroniza a configuração
+persistente. Servidores antigos mantêm compatibilidade para vínculos
+existentes, mas precisam de atualização para novos vínculos automáticos.
+A inscrição MCP Events e o escopo OAuth continuam específicos por projeto;
+a autorização da pasta não cria uma assinatura Work nem amplia OAuth.
+
+### Consulta contextual pelo ChatGPT Work
+
+Nos painéis contextuais, selecione ChatGPT Work · Consulta. O Desktop usa
+os perfis nativos compartilhados em page_profiles.py, a seleção atual,
+uma lista limitada de arquivos salvos e, para Harness, as regras nativas
+em modo de consulta. No painel Fluxogramas, ChatGPT Work · Canvas permite
+a operação visual descrita abaixo. Não são enviadas imagens nem executados
+workflows ou preparação operacional do Harness; use os provedores nativos
+para essas operações.
+
+O endpoint separado /api/chatgpt/device-contextual-request exige o
+contexto e não permite fallback para envio geral em servidores antigos.
+O status anuncia contextual_version=1. Enquanto uma consulta estiver
+reivindicada, a conexão OAuth que a reivindicou tem as ferramentas comuns
+limitadas ao projeto e aos caminhos do perfil (read_file e, quando previsto,
+git_status). Ferramentas indisponíveis, comandos, escritas e operações de
+outros projetos são bloqueados; os controles da solicitação continuam
+disponíveis. A restrição é por conexão, não uma nova credencial isolada por
+execução; ferramentas já iniciadas e outras conexões não são afetadas.
+A restrição termina com a finalização da solicitação. Uma execução
+abandonada exige reconciliação, sem liberar automaticamente as escritas.
+
+Na automação existente, após chatgpt_claim_request, se mode for
+contextual_read_only, respeite o perfil e use somente consultas autorizadas;
+a pasta já foi validada pelo dispositivo. Não tente executar cd, listar outros
+projetos ou alterar arquivos. Finalize mesmo quando houver bloqueios.
+Solicitações gerais continuam com as permissões MCP anteriores.
+Para usar a modalidade, publique o Connect e atualize o Desktop.
+
+### Skill nativa Fluxogramas — execução remota
+
+O Connect anuncia flowchart_version=1. O AgentChat captura o estado e a
+revisão do editor ativo (Mermaid de até 6.000 caracteres no contexto).
+A reivindicação retorna mode=contextual_flowchart e o contrato nativo.
+Para uma alteração explicitamente solicitada, use:
+
+- chatgpt_flowchart_apply(project_id, request_id, claim_token, operation,
+  title, source): valida o contrato e registra uma ação pendente.
+- chatgpt_flowchart_status(project_id, request_id, claim_token): consulta a
+  confirmação. Pending/taken não são evidência de aplicação. Consulte até
+  acknowledged ou expired; não repita a ação com outro conteúdo.
+
+A escrita exige autorização OAuth e pasta compartilhada gravável. A ação
+é vinculada ao dispositivo/projeto, à reivindicação e a uma chave de entrega
+aleatória do turno original, não enviada ao modelo. O editor recebe a
+proposta uma única vez, valida a revisão, parser, limites e metadados, e
+devolve acknowledgment com ok, mensagem e contagem de nós/conexões.
+Somente acknowledged com ok=true comprova aplicação como rascunho.
+Um resultado negativo ou expirado não pode ser finalizado como completed.
+A ação expira após 120 segundos. Falhas de entrega ou confirmação podem
+deixar resultado indeterminado: confira o editor; não reaplique automaticamente.
+O comando de recuperação consulta o resultado, mas nunca aplica uma ação.
+Fechar o painel ou alterar o fluxo/projeto impede a aplicação no contexto
+original. As demais ferramentas MCP continuam restritas à consulta.
+A persistência do par Mermaid/JSON ocorre somente via Salvar no projeto.
+Fluxogramas com metadados avançados permanecem protegidos pelo editor nativo.
+
+Atualize o Connect, o Desktop e as ferramentas do plugin. Na automação
+existente, respeite o mode retornado pelo claim: para contextual_flowchart,
+siga o contrato retornado e aguarde a confirmação do editor antes de concluir.
+Não execute shell nem altere diretamente os arquivos de fluxogramas.
+Para contextual_read_only, preserve as restrições de consulta.
+
+### Progresso relatado pelo executor Work
+
+Após reivindicar uma solicitação, o executor pode chamar
+`chatgpt_report_progress` com project_id, request_id, claim_token,
+sequence (1 a 100, consecutiva), phase (analysis, editing, testing,
+build, review) e outcome (started, completed, failed).
+Relate somente atividades reais; nunca declare testes ou compilação
+concluídos sem verificar seus resultados. Uma repetição idêntica da sequência
+é idempotente enquanto a solicitação estiver em execução. A ferramenta não
+autoriza novas operações e não substitui chatgpt_complete_request.
+Os relatos são cifrados, vinculados ao claim e apresentados no AgentChat
+como "Relato Work", não como auditoria independente das ferramentas MCP.
+A automação anterior continua funcionando sem a ferramenta opcional. Para
+usar os relatos, publique o Connect atualizado, atualize as ferramentas do
+plugin e acrescente a instrução de progresso à tarefa Work existente.
 
 Referência: https://developers.openai.com/plugins/build/mcp-events
 

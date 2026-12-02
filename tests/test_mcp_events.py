@@ -109,6 +109,14 @@ def test_round_trip_and_existing_tools(setup):
     assert len([c for c in s.calls if c.get("name")==EVENT])==1
     claim=tool(s,"chatgpt_claim_request",project_id=14,request_id=identifier)["structuredContent"]
     assert claim["prompt"]=="Atualize hello.txt"
+    report={"project_id":14,"request_id":identifier,"claim_token":claim["claim_token"],
+            "sequence":1,"phase":"analysis","outcome":"started"}
+    assert tool(s,"chatgpt_report_progress",**{**report,"claim_token":"bad"})["isError"]
+    assert tool(s,"chatgpt_report_progress",**{**report,"sequence":2})["isError"]
+    assert tool(s,"chatgpt_report_progress",**report)["structuredContent"]["accepted"]
+    assert tool(s,"chatgpt_report_progress",**report)["structuredContent"]["accepted"]
+    assert tool(s,"chatgpt_report_progress",**{**report,"phase":"editing"})["isError"]
+    assert tool(s,"chatgpt_report_progress",**{**report,"sequence":2,"outcome":"completed"})["structuredContent"]["accepted"]
     assert tool(s,"chatgpt_claim_request",project_id=14,request_id=identifier)["isError"]
     read=tool(s,"read_file",project_id=14,filepath="hello.txt")["structuredContent"]
     assert read["content"]=="before"
@@ -121,11 +129,52 @@ def test_round_trip_and_existing_tools(setup):
     saved=s.client.get("/api/chatgpt/requests?project_id=14").json()["requests"][0]
     assert saved["status"]=="completed" and "claim_token" not in saved
     assert saved["result"]==args["result"]
+    assert len(saved["progress"])==2
+    assert set(saved["progress"][0])=={"sequence","phase","outcome","reported_at"}
+    assert tool(s,"chatgpt_report_progress",**{**report,"sequence":3})["isError"]
     reopened=Events(s.oauth,s.sessions,transport=s.events.transport)
     assert reopened.public(reopened.rows("1",14)[0])["result"]==args["result"]
     assert rpc(s,"events/unsubscribe",subscription()).json()["result"]=={}
     assert not s.client.get("/api/chatgpt/requests?project_id=14").json()["subscribed"]
     assert submit(s,uuid.uuid4().hex).status_code==422
+
+
+def test_contextual_claim_restricts_tools_and_restores_general_access(setup):
+    import asyncio
+    s = setup
+    assert "result" in rpc(s, "events/subscribe", subscription()).json()
+    folder = s.root / ".documents" / "fluxogramas"
+    folder.mkdir(parents=True)
+    (folder / "sample.mmd").write_text("flowchart TB", encoding="utf-8")
+    scope = {"page": "tab-flowcharts", "selection": "Fluxograma: sample", "snapshot": "flowchart TB"}
+    identifier = uuid.uuid4().hex
+    s.events.submit("1", 14, "Revise o fluxo", identifier, scope=scope)
+    asyncio.run(s.events.dispatch("1", 14, identifier))
+    with pytest.raises(ValueError):
+        s.events.submit("1", 14, "Revise o fluxo", identifier, scope=None)
+    claim = tool(s, "chatgpt_claim_request", project_id=14, request_id=identifier)["structuredContent"]
+    assert claim["mode"] == "contextual_read_only"
+    assert claim["page"] == "tab-flowcharts"
+    assert "MODO CONSULTA CONTEXTUAL" in claim["prompt"]
+    assert "Revise o fluxo" in claim["prompt"]
+    assert tool(s, "read_file", project_id=14, filepath=".documents/fluxogramas/sample.mmd")["structuredContent"]["content"] == "flowchart TB"
+    for name, args in (
+        ("read_file", {"project_id": 14, "filepath": "hello.txt"}),
+        ("read_file", {"project_id": 14, "filepath": ".documents/fluxogramas/../../hello.txt"}),
+        ("read_file", {"project_id": 14, "filepath": ".documents/fluxogramas/secret.json"}),
+        ("read_file", {"project_id": 15, "filepath": ".documents/fluxogramas/sample.mmd"}),
+        ("execute_command", {"project_id": 14, "command": "cd"}),
+        ("write_file", {"project_id": 14, "filepath": ".documents/fluxogramas/new.mmd", "expected_sha256": "missing", "content": "flowchart TB"}),
+        ("list_projects", {}),
+        ("git_status", {"project_id": 14}),
+    ):
+        assert tool(s, name, **args)["isError"], name
+    assert not (folder / "new.mmd").exists()
+    assert tool(s, "chatgpt_complete_request", project_id=14, request_id=identifier,
+                claim_token=claim["claim_token"], status="completed", result="Consulta concluída")["structuredContent"]["status"] == "completed"
+    assert tool(s, "read_file", project_id=14, filepath="hello.txt")["structuredContent"]["content"] == "before"
+    with pytest.raises(ValueError):
+        s.events.submit("1", 14, "teste", uuid.uuid4().hex, scope={**scope, "page": "unknown"})
 
 
 def test_revocation_and_callback_validation(setup,monkeypatch):

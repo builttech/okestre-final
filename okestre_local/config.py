@@ -94,8 +94,10 @@ class Config:
         self.save({"server": server, "token": value["token"], "device_id": value["device_id"],
                    "roots": {}, "paused": previous.get("paused", False)})
 
-    def add_root(self, path, name, writable=False):
+    def add_root(self, path, name, writable=False, *, expected_connection=None):
         data = self.load()
+        if expected_connection is not None and (data.get("paused") or any(data.get(key) != expected_connection.get(key) for key in ("server", "token", "device_id"))):
+            raise BridgeError("A conexão mudou durante a autorização. Tente novamente.")
         path = os.path.abspath(path)
         if Path(path) == Path(Path(path).anchor) or Path(path) == Path.home() or self.home.is_relative_to(Path(path)):
             raise BridgeError("Escolha uma pasta de projeto, sem incluir o diretório do agente ou todo o perfil.")

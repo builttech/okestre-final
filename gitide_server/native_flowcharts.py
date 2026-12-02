@@ -78,6 +78,15 @@ def validate_action(args):
     return action.model_copy(update={"title": title})
 
 
+def validate_canvas_action(args, canvas):
+    action = validate_action(args)
+    if action.operation == "replace" and (canvas.view != "editor" or not canvas.complete or action.title != canvas.name):
+        raise ValueError("Abra o fluxograma correto e forneça o contexto completo.")
+    if action.operation == "create" and canvas.dirty:
+        raise ValueError("Salve ou conclua o rascunho atual antes de criar outro fluxograma.")
+    return action
+
+
 # Pending acknowledgments are bound to the authenticated user/project and expire
 # with the streaming request. No filesystem or command access is granted.
 pending = {}
@@ -95,11 +104,7 @@ class LiveSession:
             if self.applied:
                 return {"error": "Uma alteração já foi aplicada neste turno."}
             try:
-                action = validate_action(args)
-                if action.operation == "replace" and (self.canvas.view != "editor" or not self.canvas.complete or action.title != self.canvas.name):
-                    raise ValueError("Abra o fluxograma correto e forneça o contexto completo.")
-                if action.operation == "create" and self.canvas.dirty:
-                    raise ValueError("Salve ou conclua o rascunho atual antes de criar outro fluxograma.")
+                action = validate_canvas_action(args, self.canvas)
             except ValueError as exc:
                 return {"error": str(exc)}
             key = secrets.token_urlsafe(24)

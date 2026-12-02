@@ -84,6 +84,20 @@ function startBackend() {
           clearTimeout(timeout);
           resolve(message.url);
         } catch (error) { reject(error); }
+      } else if (message.type === 'work-consent') {
+        let choice = 'cancel';
+        try {
+          if (window && !window.isDestroyed() && typeof message.path === 'string' && typeof message.name === 'string') {
+            const result = await dialog.showMessageBox(window, {
+              type: 'question', title: 'Autorizar projeto para ChatGPT Work',
+              message: 'Autorizar acesso ao projeto "' + message.name + '"?',
+              detail: message.path + '\n\nA autorização permanece até ser revogada no Okestre Local. Escolha leitura ou edição. As permissões OAuth e aprovações de comandos continuam válidas.',
+              buttons: ['Cancelar', 'Somente leitura', 'Permitir edição'], defaultId: 0, cancelId: 0, noLink: true,
+            });
+            choice = ['cancel', 'read', 'write'][result.response] || 'cancel';
+          }
+        } catch {}
+        send({ type: 'work-consent-result', id: message.id, choice });
       } else if (message.type === 'choose-agent') {
         try {
           const result = await dialog.showOpenDialog(window, { title: 'Selecionar OkestreLocal.exe', properties: ['openFile'], filters: [{ name: 'Aplicativo Windows', extensions: ['exe'] }] });

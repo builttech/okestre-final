@@ -3,6 +3,7 @@ import argparse
 import json
 import sys
 import threading
+import uuid
 from pathlib import Path
 
 from okestre_local.config import Config
@@ -35,12 +36,29 @@ def main():
         finally:
             pending.pop('dialog', None)
 
+    def confirm_work_share(path, name):
+        with lock:
+            if "work-consent" in pending:
+                return "cancel"
+            event = threading.Event()
+            identifier = uuid.uuid4().hex
+            pending["work-consent"] = [event, "cancel", identifier]
+        try:
+            send({"type": "work-consent", "id": identifier, "path": path, "name": name})
+            if not event.wait(180):
+                return "cancel"
+            return pending["work-consent"][1]
+        finally:
+            with lock:
+                pending.pop("work-consent", None)
+
     home = Path(args.home).resolve()
     home.mkdir(parents=True, exist_ok=True)
     with Config(home / 'instance').single_instance():
         from okestre_desktop.runtime import Runtime
         runtime = Runtime(home, args.agent_home)
         runtime.native._choose_file = choose_file
+        runtime.native._confirm_work_share = confirm_work_share
         try:
             send({'type': 'ready', 'url': runtime.start()})
             for line in sys.stdin:
@@ -50,7 +68,17 @@ def main():
                 if message.get('type') == 'dialog-result' and 'dialog' in pending:
                     pending['dialog'][1] = message.get('paths', [])
                     pending['dialog'][0].set()
+                if message.get("type") == "work-consent-result":
+                    with lock:
+                        item = pending.get("work-consent")
+                        if item and message.get("id") == item[2]:
+                            item[1] = message.get("choice", "cancel")
+                            item[0].set()
         finally:
+            with lock:
+                item = pending.get("work-consent")
+                if item:
+                    item[0].set()
             if 'dialog' in pending:
                 pending['dialog'][0].set()
             runtime.close()
