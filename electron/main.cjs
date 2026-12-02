@@ -98,6 +98,21 @@ function startBackend() {
           }
         } catch {}
         send({ type: 'work-consent-result', id: message.id, choice });
+      } else if (message.type === 'ops-consent') {
+        let approved = false;
+        try {
+          if (window && !window.isDestroyed() && typeof message.project === 'string'
+              && typeof message.tool === 'string' && typeof message.preview === 'string') {
+            const result = await dialog.showMessageBox(window, {
+              type: 'warning', title: 'Autorizar operação Shard Cloud',
+              message: 'Projeto: ' + message.project + '\nFerramenta: ' + message.tool,
+              detail: 'Esta operação usa a chave Shard Cloud deste projeto e pode atingir recursos da conta.\nConfira os parâmetros (segredos ocultos):\n' + message.preview + '\n\nAutorizar somente esta operação?',
+              buttons: ['Cancelar', 'Autorizar operação'], defaultId: 0, cancelId: 0, noLink: true,
+            });
+            approved = result.response === 1;
+          }
+        } catch {}
+        send({ type: 'ops-consent-result', id: message.id, approved });
       } else if (message.type === 'choose-agent') {
         try {
           const result = await dialog.showOpenDialog(window, { title: 'Selecionar OkestreLocal.exe', properties: ['openFile'], filters: [{ name: 'Aplicativo Windows', extensions: ['exe'] }] });

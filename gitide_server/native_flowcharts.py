@@ -93,6 +93,11 @@ pending = {}
 
 
 class LiveSession:
+    event_type = "flowchart_action"
+
+    def validate(self, args):
+        return validate_canvas_action(args, self.canvas)
+
     def __init__(self, user_id, project_id, queue, canvas):
         self.user_id, self.project_id = user_id, project_id
         self.queue, self.canvas = queue, canvas
@@ -104,14 +109,14 @@ class LiveSession:
             if self.applied:
                 return {"error": "Uma alteração já foi aplicada neste turno."}
             try:
-                action = validate_canvas_action(args, self.canvas)
+                action = self.validate(args)
             except ValueError as exc:
                 return {"error": str(exc)}
             key = secrets.token_urlsafe(24)
             future = asyncio.get_running_loop().create_future()
             pending[key] = (self.user_id, self.project_id, future)
             try:
-                await self.queue.put("data: " + json.dumps({"type": "flowchart_action", "id": key, **action.model_dump()}, ensure_ascii=False) + "\n\n")
+                await self.queue.put("data: " + json.dumps({"type": self.event_type, "id": key, **action.model_dump()}, ensure_ascii=False) + "\n\n")
                 result = await asyncio.wait_for(future, timeout=45)
                 self.applied = result.ok
                 return result.model_dump() if result.ok else {"error": result.message}

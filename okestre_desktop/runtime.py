@@ -46,6 +46,10 @@ class Runtime:
         if integrated_agent:
             from .local_engine import LocalEngine
             self.local_engine = LocalEngine(self.native._agent, self._workspace_catalog, desktop_home=self.home)
+            from .shard_relay import execute_ops
+            self.local_engine.ops_handler = lambda root_id, path, tool, arguments: execute_ops(
+                self.existing, self.native._agent, root_id, path, tool, arguments,
+                getattr(self.native, "_confirm_ops_infra", None))
         from .qa_bridge import QABridge
         self.qa_bridge=QABridge(self)
         root=Path(__file__).resolve().parent

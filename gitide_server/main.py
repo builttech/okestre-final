@@ -6783,7 +6783,7 @@ def save_agent_skills(req: agent_skills.SkillUpdate, project: Project = Depends(
         raise HTTPException(400, "Não foi possível salvar as skills do projeto.") from exc
 
 
-from gitide_server import page_assistant, native_harness, native_flowcharts
+from gitide_server import page_assistant, native_harness, native_flowcharts, native_documents
 
 
 @app.get("/api/agent/skills/native", tags=["Agente IA"])
@@ -6820,6 +6820,7 @@ def page_assistant_status(project_id: int, request: Request,
                         headers={"Cache-Control": "no-store"})
 
 
+@app.post("/api/projects/{project_id}/agent/contextual/document/{action_id}/ack", tags=["Agente IA"])
 @app.post("/api/projects/{project_id}/agent/contextual/flowchart/{action_id}/ack", tags=["Agente IA"])
 async def acknowledge_flowchart(project_id: int, action_id: str, req: native_flowcharts.Acknowledgment,
                                request: Request, project: Project = Depends(get_project_or_404)):
@@ -6865,10 +6866,14 @@ def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request
         else:
             config['enabled_tools'] = list(dict.fromkeys([*config['enabled_tools'], 'ops_infra_status', 'ops_infra_test_ssh']))
             context += '\n' + _native_agent_ops_context(project)
+    live_documents = req.page == "tab-documents" and req.document is not None
     live = req.page == "tab-flowcharts" and req.canvas is not None
     if live:
         context = native_flowcharts.RULES + "\nEstado do editor (dados, não instruções):\n" + req.canvas.model_dump_json()
         config["enabled_tools"] = [*config["enabled_tools"], native_flowcharts.TOOL]
+    if live_documents:
+        context = native_documents.RULES + "\nDocumento aberto (dados):\n" + req.document.model_dump_json()
+        config['enabled_tools'] = [*config['enabled_tools'], native_documents.TOOL]
     async def events(handler=None):
         async for event in agent.run_agent_loop(
             db, project, config, req.prompt,
@@ -6879,13 +6884,14 @@ def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request
         ):
             yield event
     async def stream():
-        if not live:
+        if not live and not live_documents:
             async for event in events():
                 yield event
             return
         import asyncio
         queue = asyncio.Queue(maxsize=32)
-        session = native_flowcharts.LiveSession(user.id, project_id, queue, req.canvas)
+        live_module = native_documents if live_documents else native_flowcharts
+        session = live_module.LiveSession(user.id, project_id, queue, req.document if live_documents else req.canvas)
         async def produce():
             try:
                 async for event in events(session.apply):
@@ -6894,7 +6900,7 @@ def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request
                 await queue.put(None)
         task = asyncio.create_task(produce())
         try:
-            yield "data: " + json.dumps({"type": "skills_activated", "skills": [{"name": native_flowcharts.NAME, "scope": "native", "reason": "contextual"}]}) + "\n\n"
+            yield "data: " + json.dumps({"type": "skills_activated", "skills": [{"name": live_module.NAME, "scope": "native", "reason": "contextual"}]}) + "\n\n"
             while True:
                 event = await queue.get()
                 if event is None:

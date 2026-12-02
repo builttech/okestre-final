@@ -551,8 +551,9 @@ async def run_agent_loop(db: Session, project: Project, config: dict, user_promp
             return execute_agent_tool(tool_db, tool_project, name, args)
 
     async def dispatch(name, args):
-        if name == 'flowchart_apply':
-            if live_action is None or contextual_page != 'tab-flowcharts' or name not in allowed:
+        if name in {'flowchart_apply', 'document_apply'}:
+            expected_page = 'tab-documents' if name == 'document_apply' else 'tab-flowcharts'
+            if live_action is None or contextual_page != expected_page or name not in allowed:
                 raise ValueError('Ferramenta contextual indisponível.')
             return await live_action(args)
         return await asyncio.to_thread(execute, name, args)

@@ -62,6 +62,8 @@ class LocalEngine:
 
     async def _serve(self):
         relay = self.relay_factory(self.config, self._status)
+        if getattr(self, 'ops_handler', None) is not None:
+            relay.executor.ops_handler = self.ops_handler
         task = asyncio.create_task(relay.run())
         sync = asyncio.create_task(self._sync_loop())
         try:

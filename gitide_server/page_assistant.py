@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from .workflow_execution import safe_path
 from .native_flowcharts import CanvasContext
+from .native_documents import DocumentContext
 
 from .page_profiles import PROFILES, TEXT_SUFFIXES, BLOCKED
 
@@ -16,6 +17,7 @@ class HistoryItem(BaseModel):
 class PageRequest(BaseModel):
     page: str = Field(max_length=60)
     canvas: CanvasContext | None = None
+    document: DocumentContext | None = None
     prompt: str = Field(min_length=1, max_length=12000)
     selection: str = Field(default="", max_length=300)
     history: list[HistoryItem] = Field(default_factory=list, max_length=16)

@@ -361,6 +361,12 @@
    if(controller.signal.aborted)throw new DOMException('Cancelado','AbortError');
    if(entry.page&&(String(entry.projectId)!==String(state.activeProjectId)||entry.page!==state.activeTab||entry.frame.hidden||entry.frame.closest('[hidden]')))throw Error('Abra a página correspondente antes de enviar.');
    const payload=entry.page?{page:entry.page,prompt:last.content,selection:entry.selection?.()||'',images,history:messages.filter(m=>['user','assistant'].includes(m.role)&&m.content.trim()).slice(-16).map(m=>({...m,content:m.content.slice(0,16000)})),provider:message.provider,model:message.model}:{prompt:last.content,images,history:messages,provider:message.provider,model:message.model,skill_values};
+   let documentSnapshot=null;
+   if(entry.page==='tab-documents'){
+    documentSnapshot=await window.okestreDocuments?.aiSnapshot?.();
+    if(!documentSnapshot||documentSnapshot.project!==String(entry.projectId))throw Error('Abra o documento correto antes de enviar.');
+    payload.document=documentSnapshot.context;
+   }
    let canvasSnapshot=null;
    if(entry.page==='tab-flowcharts'){
     canvasSnapshot=window.okestreFlowcharts?.snapshot?.();
@@ -372,6 +378,16 @@
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',call=0,active=new Map();
    while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let index;
     while((index=buffer.indexOf('\n\n'))>=0){const chunk=buffer.slice(0,index);buffer=buffer.slice(index+2);const line=chunk.split('\n').find(x=>x.startsWith('data:'));if(!line)continue;const item=JSON.parse(line.slice(5));
+     if(item.type==='document_action'&&entry.page==='tab-documents'&&documentSnapshot){
+      let result;
+      try{
+       if(controller.signal.aborted||entry.frame.hidden||entry.frame.closest('[hidden]'))throw Error('Painel fechado ou execução interrompida.');
+       result=await window.okestreDocuments.aiApply(item,documentSnapshot,controller.signal);
+      }catch(error){result={ok:false,message:String(error.message||error).slice(0,500)};}
+      const ack=await fetch('/api/projects/'+entry.projectId+'/agent/contextual/document/'+encodeURIComponent(item.id)+'/ack',{method:'POST',headers:getHeaders(),body:JSON.stringify(result)});
+      if(!ack.ok)throw Error('Não foi possível confirmar o resultado ao agente. Confira o documento antes de repetir.');
+      continue;
+     }
      if(item.type==='flowchart_action'&&entry.page==='tab-flowcharts'&&canvasSnapshot){
       let result;
       try{

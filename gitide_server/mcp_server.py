@@ -632,6 +632,10 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
         """
         return integration_query(project_id, integration_id, sql, approval_id)
 
+    if bridge is not None:
+        from gitide_server.shard_mcp_tools import register_shard_tools
+        register_shard_tools(mcp, session_factory, bridge)
+
     transport = mcp.streamable_http_app()
     if events is not None:
         from .mcp_events import EventTransport

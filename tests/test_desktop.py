@@ -47,6 +47,21 @@ if len(sys.argv)>5 and sys.argv[5]=='mock-agent':
   answer="Referência recebida" if "SKILL_REF_TEST_MARKER" in context else ("Contexto automático recebido" if "SKILL_AUTO_TEST_MARKER" in context else "Sem contexto automático")
   yield "data: "+json.dumps({"type":"final","content":answer})+"\\n\\n"
  agent.run_agent_loop=mock_run
+if len(sys.argv)>5 and sys.argv[5]=='mock-document':
+ from gitide_server import agent
+ from gitide_server.ai import runtime
+ from agents.testing import ModelStep, ScriptedModel, assistant_message, function_call
+ original=agent.run_agent_loop
+ async def mocked_document(*args, **kwargs):
+  config=dict(args[2],provider='openai')
+  context=json.loads(kwargs['system_context'].split('Documento aberto (dados):')[-1])
+  model=ScriptedModel([
+   ModelStep(output=[function_call('document_apply', {'kind':context['kind'],'markdown':'# TAP Prolance\\n\\n## Objetivo\\nConectar empresas e profissionais PJ.'},call_id='doc')]),
+   ModelStep(output=[assistant_message('Documento aplicado e salvo.')])
+  ])
+  runtime.model_client=lambda cfg:(model,None)
+  async for event in original(args[0],args[1],config,args[3],**kwargs):yield event
+ agent.run_agent_loop=mocked_document
 if len(sys.argv)>5 and sys.argv[5]=='mock-flowchart':
  from gitide_server import agent
  from gitide_server.ai import runtime

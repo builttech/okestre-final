@@ -232,4 +232,32 @@ function reset(){
  root.hidden=true;$('ok-doc-empty').hidden=false;$('ok-doc-selected').textContent='Documentos';$('ok-doc-source').textContent=''
  renderList();controls();say('')
 }
-window.okestreDocuments={load:()=>load().catch(report),reset,canLeaveProject,get editor(){return editor}}
+async function aiSnapshot(){
+ if(!active||loading)throw Error('Abra um documento antes de enviar a solicitação.')
+ await save()
+ if(!active||loading||saving)throw Error('Aguarde o documento terminar de salvar.')
+ const markdown=editor.getMarkdown()
+ if(markdown.length>60000)throw Error('O documento excede o limite de edição por IA.')
+ return {project:String(active.project),value:snapshot(),revision,context:{kind:active.kind,title:active.doc.title,markdown}}
+}
+async function aiApply(action,initial,signal){
+ const valid=()=>!signal?.aborted&&active&&String(active.project)===initial.project&&String(project())===initial.project&&active.kind===initial.context.kind&&action.kind===active.kind&&!loading&&!saving&&snapshot()===initial.value&&revision===initial.revision&&document.getElementById('tab-documents')?.classList.contains('active')
+ if(!valid())throw Error('O documento mudou ou foi fechado durante a geração. Envie novamente com o estado atualizado.')
+ if(typeof action.markdown!=='string'||!action.markdown.trim()||action.markdown.length>60000)throw Error('Conteúdo de documento inválido.')
+ const content=editor.markdown.parse(action.markdown)
+ const previous=editor.getJSON(),previousBaseline=baseline,previousRevision=revision
+ clearTimeout(timer)
+ // Apply without starting autosave; this transaction is saved once with the captured revision.
+ editor.commands.setContent(content,{emitUpdate:false,errorOnInvalidContent:true})
+ const value=snapshot(),ctx=active
+ loading=true;controls();say('Aplicando documento da IA…')
+ try{
+  const result=await json(base(ctx.project,ctx.kind),{method:'PUT',body:JSON.stringify({expected_revision:initial.revision,document:JSON.parse(value)})})
+  revision=result.revision;baseline=value;say('Documento atualizado pela IA e salvo no projeto')
+  return {ok:true,message:'Documento atualizado no editor e salvo no projeto.'}
+ }catch(error){
+  editor.commands.setContent(previous,{emitUpdate:false});baseline=previousBaseline;revision=previousRevision
+  report(error);throw error
+ }finally{loading=false;controls()}
+}
+window.okestreDocuments={load:()=>load().catch(report),reset,canLeaveProject,aiSnapshot,aiApply,get editor(){return editor}}

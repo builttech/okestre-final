@@ -39,6 +39,7 @@ class Executor:
         self.db_path = self.data_dir / "history.sqlite3"
         self.lock = threading.Lock()
         self.terminal = Terminal()
+        self.ops_handler = None
         with self.database() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS mutations (
@@ -287,6 +288,26 @@ class Executor:
     @checked
     def update_task(self, code: str, checked: bool, expected_sha256: str) -> dict:
         return self.change_task(code, expected_sha256, checked=checked)
+
+    def _ops(self, tool_name, arguments):
+        from gitide_server.shard_catalog import operation
+        try:
+            expected = operation(tool_name)
+        except ValueError:
+            raise BridgeError("invalid_arguments") from None
+        if expected != self.call.operation:
+            raise BridgeError("ops_infra_denied")
+        if self.ops_handler is None:
+            raise BridgeError("ops_infra_requires_updated_desktop")
+        return self.ops_handler(self.call.root_id, self.root.path, tool_name, arguments)
+
+    @checked
+    def ops_infra_read(self, tool_name: str, arguments: dict):
+        return self._ops(tool_name, arguments)
+
+    @checked
+    def ops_infra_write(self, tool_name: str, arguments: dict):
+        return self._ops(tool_name, arguments)
 
     @checked
     def execute_command(self, command: Annotated[str, Field(min_length=1, max_length=8000)], command_id: Positive | None = None):
