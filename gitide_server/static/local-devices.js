@@ -1,7 +1,7 @@
 /* Setup only. Device strings are rendered with textContent, never HTML. */
 (() => {
   const el = (id) => document.getElementById(id);
-  let csrf = '', devices = [], projects = [], selected = '', step = 1, busy = false;
+  let csrf = '', devices = [], projects = [], selected = '', step = 1, busy = false, automatic = false, legacyOpen = false;
   const drafts = new Map();
   const errors = { device_not_authorized: 'O computador não está autorizado. Atualize a conexão.', project_name_exists: 'Um dos nomes já está em uso. Altere o nome e tente novamente. Nenhum projeto do lote foi adicionado.', invalid_project: 'Confira as pastas e os nomes dos projetos.', root_session_required: 'Entre novamente com sua conta de administração.', csrf_invalid: 'Sua sessão mudou. Atualize a página.', invalid_request_or_duplicate_project: 'Confira os nomes: cada projeto deve ter um nome exclusivo.' };
   const usable = (d) => !d.revoked && !d.pending && !d.expired;
@@ -44,14 +44,50 @@
     if ((next > 1 && !current()) || (next === 3 && !linked().length)) return;
     step = next;
     for (let i = 1; i <= 3; i++) {
-      el('step-' + i).hidden = i !== step;
+      el('step-' + i).hidden = (automatic && !legacyOpen) || i !== step;
       const tab = document.querySelector('[data-step="' + i + '"]');
       if (i === step) tab.setAttribute('aria-current', 'step'); else tab.removeAttribute('aria-current');
     }
     controls();
-    if (focus) el(['', 'computer-title', 'projects-title', 'gpt-title'][step]).focus();
+    if (focus && (!automatic || legacyOpen)) el(['', 'computer-title', 'projects-title', 'gpt-title'][step]).focus();
+  }
+  function renderOverview() {
+    el('connect-overview').hidden = !automatic;
+    el('legacy-steps').hidden = automatic && !legacyOpen;
+    if (!automatic) return;
+    el('connect-title').textContent = 'Dispositivos e projetos';
+    el('connect-description').textContent = 'O Connect reconhece automaticamente os computadores autenticados e as pastas autorizadas no Okestre. Nenhum cadastro manual é necessário.';
+    el('legacy-toggle').textContent = legacyOpen ? 'Ocultar gerenciamento legado' : 'Gerenciamento legado';
+    const active = devices.filter(usable);
+    const online = active.filter(d => d.online);
+    const shared = active.reduce((n,d)=>n+d.roots.length,0);
+    const synchronized = projects.filter(p=>online.some(d=>d.id===p.device_id)).length;
+    const summary = el('overview-summary'); summary.replaceChildren();
+    for (const [label,value] of [['Computadores online',online.length+' / '+active.length],['Pastas autorizadas',shared],['Projetos registrados',projects.length],['Projetos online',synchronized]]) {
+      const metric=node('div',null,'overview-metric');metric.append(node('small',label),node('strong',String(value)));summary.append(metric);
+    }
+    const list = el('overview-devices');list.replaceChildren();
+    if (!active.length) list.append(node('p','Nenhum computador autenticado. Abra Configurações → Conexões e permissões no Okestre para conectar sua conta.','empty'));
+    for (const device of active) {
+      const group=node('article',null,'overview-device');
+      const head=node('div',null,'section-heading');
+      const title=node('div');title.append(node('strong',device.name),node('p',device.roots.length+' pasta(s) anunciada(s)'));
+      head.append(title,node('span',device.online?'Online':'Offline · aguardando reconexão','badge'+(device.online?'':' offline')));
+      group.append(head);
+      for (const root of device.roots) {
+        const project=projects.find(p=>p.device_id===device.id&&p.root_id===root.id);
+        const row=node('div',null,'overview-project');
+        const info=node('div');info.append(node('strong',project?.name||root.name),node('p',root.name===project?.name?'Projeto #'+project.id:project?'Pasta: '+root.name+' · Projeto #'+project.id:'Pasta: '+root.name));
+        row.append(info,node('span',root.writable?'Leitura e edição':'Somente leitura','root-permission'),
+          node('span',!project?'Registro pendente':device.online?'Sincronizado':'Registrado · offline','badge'+(!project||!device.online?' offline':'')));
+        group.append(row);
+      }
+      if(!device.roots.length)group.append(node('p','Nenhuma pasta autorizada anunciada.','hint'));
+      list.append(group);
+    }
   }
   function render() {
+    renderOverview();
     const active = devices.filter(usable);
     el('devices').replaceChildren();
     if (!active.length) el('devices').append(node('div', 'Nenhum computador pareado. Comece gerando um código abaixo.', 'empty'));
@@ -115,7 +151,7 @@
     go(step, false);
   }
   async function refresh() {
-    const data = await request('devices'); csrf = data.csrf_token; devices = data.devices; projects = data.projects;
+    const data = await request('devices'); csrf = data.csrf_token; devices = data.devices; projects = data.projects; automatic = data.auto_register === true;
     if (!current()) selected = devices.find(usable)?.id || '';
     render();
   }
@@ -147,6 +183,16 @@
     catch (_) { notice('Selecione o código para copiá-lo.'); }
   });
   el('mcp-url').value = location.origin + '/mcp/';
+  el('overview-mcp-url').value = el('mcp-url').value;
+  el('overview-copy-url').onclick = () => action(async () => {
+    try { await navigator.clipboard.writeText(el('overview-mcp-url').value); notice('URL MCP copiada.'); }
+    catch (_) { el('overview-mcp-url').select(); notice('Selecione e copie a URL acima.'); }
+  });
+  el('legacy-toggle').onclick = () => {legacyOpen = !legacyOpen;render();};
+  const inventoryTimer = setInterval(() => {
+    if (automatic && !legacyOpen && !busy && !document.hidden) action(refresh);
+  }, 10000);
+  window.addEventListener('pagehide',()=>clearInterval(inventoryTimer),{once:true});
   el('copy-url').onclick = () => action(async () => {
     try { await navigator.clipboard.writeText(el('mcp-url').value); notice('URL copiada.'); }
     catch (_) { el('mcp-url').focus(); el('mcp-url').select(); notice('Selecione e copie a URL acima.'); }

@@ -263,9 +263,58 @@ class Channel:
 
 
 class LocalBridge:
-    def __init__(self, store, sessions, oauth):
+    def __init__(self, store, sessions, oauth, *, auto_register=False):
         self.store, self.sessions, self.oauth = store, sessions, oauth
         self.channels = {}
+        self.auto_register = auto_register
+
+    def register_advertised(self, identifier):
+        """Register already authorized roots, never infer or replace a device binding."""
+        device = self.store.get(identifier)
+        if not self.active(device) or not self.online(identifier):
+            return
+        channel = self.channels[identifier]
+        roots = [r for r in self.store.visible_roots(device) if r["id"] in channel.roots]
+        if not roots:
+            return
+        with self.sessions() as db:
+            # Serialize against manual registration and concurrent device-resolve calls.
+            from sqlalchemy import text
+            db.execute(text("BEGIN IMMEDIATE"))
+            existing = {p.root_id for p in db.query(Project).filter_by(storage_kind="device", device_id=identifier)}
+            names = {name for (name,) in db.query(Project.name)}
+            for root in roots:
+                if root["id"] in existing:
+                    continue
+                base = root["name"].strip()
+                if not base:
+                    continue
+                name = base
+                if name in names:
+                    suffix = " · " + identifier[:8] + "/" + root["id"][:8]
+                    name = base[:100-len(suffix)] + suffix
+                    n = 2
+                    while name in names:
+                        extra = " (" + str(n) + ")"
+                        name = base[:100-len(suffix)-len(extra)] + suffix + extra
+                        n += 1
+                db.add(Project(name=name, path="", storage_kind="device", device_id=identifier, root_id=root["id"]))
+                names.add(name)
+                existing.add(root["id"])
+            db.commit()
+
+    def synchronize_device(self, identifier):
+        if not self.auto_register:
+            return True
+        try:
+            self.register_advertised(identifier)
+            return True
+        except (IntegrityError, OSError, ValueError):
+            # Preserve the relay even if registry synchronization is temporarily unavailable.
+            return False
+        except Exception:
+            # Never expose names, paths, tokens or database exception payloads.
+            return False
 
     def online(self, identifier):
         channel = self.channels.get(identifier)
@@ -314,6 +363,7 @@ class LocalBridge:
             channel = Channel(socket, {r["id"]: r for r in permitted_roots})
             self.channels[identifier] = channel
             self.store.roots(identifier, roots)
+            synchronized = self.synchronize_device(identifier)
             await socket.send_text(encode({"type": "ready", "version": 1}))
             while True:
                 message = decode(await asyncio.wait_for(socket.receive_text(), 45))
@@ -321,6 +371,8 @@ class LocalBridge:
                     break
                 channel.seen = time.monotonic()
                 if message.get("type") == "ping":
+                    if not synchronized:
+                        synchronized = self.synchronize_device(identifier)
                     async with channel.send_lock:
                         await socket.send_text(encode({"type": "pong"}))
                     continue
@@ -413,7 +465,8 @@ class LocalBridge:
                     projects = [{"id": p.id, "name": p.name, "device_id": p.device_id, "root_id": p.root_id}
                                 for p in db.query(Project).filter(Project.storage_kind == "device", Project.device_id.in_(ids))
                                 if (p.device_id, p.root_id) in allowed]
-                return JSONResponse({"devices": items, "projects": projects, "csrf_token": csrf}, headers=headers)
+                return JSONResponse({"devices": items, "projects": projects, "csrf_token": csrf,
+                                     "auto_register": self.auto_register}, headers=headers)
             if not hmac.compare_digest(request.headers.get("x-csrf-token", ""), csrf):
                 return JSONResponse({"detail": "csrf_invalid"}, 403, headers=headers)
             body = await self.body(request)

@@ -40,7 +40,7 @@ mcp_oauth = MCPOAuth(os.getenv("GITIDE_PUBLIC_URL", "https://ide.builtt.com.br")
     os.path.join(auth.CONFIG_DIR, "mcp_oauth.db"), auth.SESSION_SECRET,
     auth.get_current_user_from_request, active_subject, consent_projects, subject_name)
 local_bridge = LocalBridge(DeviceStore(os.path.join(auth.CONFIG_DIR, "local_devices.db")),
-                           SessionLocal, mcp_oauth)
+                           SessionLocal, mcp_oauth, auto_register=True)
 
 
 async def validate_bearer(request):
@@ -68,9 +68,9 @@ def panel_page():
     css = (static / "local-devices.css").read_text(encoding="utf-8")
     script = (static / "local-devices.js").read_text(encoding="utf-8")
     # Package assets together so proxy/browser caches cannot leave a bare panel.
-    html = html.replace('<link rel="stylesheet" href="/static/local-devices.css?v=3">',
+    html = html.replace('<link rel="stylesheet" href="/static/local-devices.css?v=4">',
                         "<style>" + css + "</style>")
-    html = html.replace('<script src="/static/local-devices.js?v=3" defer></script>', "")
+    html = html.replace('<script src="/static/local-devices.js?v=4" defer></script>', "")
     html = html.replace("</body>", "<script>" + script + "</script></body>")
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 

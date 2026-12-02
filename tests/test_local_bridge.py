@@ -44,7 +44,7 @@ def live(tmp_path, request):
         current_user=lambda request: SimpleNamespace(id=1, role="root") if request.cookies.get("session") == "owner" else None,
         management_csrf=lambda request, user: "test-csrf",
     )
-    bridge = LocalBridge(DeviceStore(tmp_path / "devices.db"), sessions, oauth)
+    bridge = LocalBridge(DeviceStore(tmp_path / "devices.db"), sessions, oauth, auto_register=getattr(request, "param", None) == "auto-register")
     events = None
     if getattr(request, "param", False) == "events":
         from gitide_server.mcp_events import Events
@@ -124,6 +124,59 @@ def live(tmp_path, request):
     assert not thread.is_alive()
     sock.close()
     engine.dispose()
+
+
+@pytest.mark.parametrize("live", ["auto-register"], indirect=True)
+def test_connect_automatically_registers_all_announced_projects(live):
+    first, folder, marker, _ = live.enroll(bind=False)
+    settings = first.load()
+    device_id = settings["device_id"]
+    def registry():
+        return live.client.get("/api/local/devices").json()
+    def projects():
+        return registry()["projects"]
+    eventually(lambda: len(projects()) == 1)
+    original = projects()[0]
+    assert original["device_id"] == device_id
+    # Future folders are registered without opening AgentChat or calling bind.
+    future = folder.parent / ("future-" + uuid.uuid4().hex)
+    future.mkdir()
+    root = first.add_root(future, "Projeto futuro", False)
+    eventually(lambda: len(projects()) == 2, seconds=15)
+    future_id = next(p["id"] for p in projects() if p["root_id"] == root)
+    # A second authenticated device with an identical display name stays independent.
+    second, other, _, _ = live.enroll(bind=False)
+    eventually(lambda: len(projects()) == 3, seconds=15)
+    second_id = second.load()["device_id"]
+    assert len({p["name"] for p in projects()}) == 3
+    assert {p["device_id"] for p in projects()} == {device_id, second_id}
+    assert original in projects()
+    # Existing identities survive reconnect; revocation must never auto-register again.
+    assert live.client.post("/api/local/remove-root", json={"device_id":device_id,"root_id":root}).status_code == 200
+    eventually(lambda: len(projects()) == 2)
+    data = first.load()
+    data["roots"][root]["writable"] = True
+    first.save(data)
+    eventually(lambda: live.bridge.online(device_id) and root not in live.bridge.channels[device_id].roots, seconds=15)
+    assert len(projects()) == 2
+    with live.sessions() as db:
+        assert db.get(Project, future_id) is not None
+        assert db.query(Project).count() == 3
+    from playwright.sync_api import sync_playwright, expect
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel="msedge", headless=True)
+        try:
+            page=browser.new_page()
+            page.context.add_cookies([{"name":"session","value":"owner","url":live.url}])
+            page.goto(live.url+"/connect-device")
+            expect(page.locator("#connect-overview")).to_be_visible()
+            expect(page.locator(".overview-device")).to_have_count(2)
+            expect(page.locator(".overview-project")).to_have_count(2)
+            expect(page.locator("#legacy-steps")).not_to_be_visible()
+            page.get_by_role("button",name="Gerenciamento legado",exact=True).click()
+            expect(page.locator("#legacy-steps")).to_be_visible()
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize("live", ["events"], indirect=True)
