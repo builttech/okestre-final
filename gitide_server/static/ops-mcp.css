@@ -1,0 +1,6 @@
+.ops-hosting-mcp .ops-flow-tabs [data-ops-flow-tab]:not([data-ops-flow-tab="vm"]),
+.ops-hosting-mcp .ops-infra-side { display: none; }
+.ops-infra-layout.ops-hosting-mcp { grid-template-columns: minmax(0, 1fr); }
+#ops-mcp-tools { max-height: 420px; overflow: auto; padding-left: 24px; overflow-wrap: anywhere; }
+#ops-mcp-tools li { margin-bottom: 12px; }
+#ops-mcp-status { margin-top: 16px; }
