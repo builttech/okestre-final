@@ -371,7 +371,65 @@ class Events:
                 return JSONResponse({"detail": str(exc)}, 403, headers=headers)
             except (ValueError, TypeError, AttributeError) as exc:
                 return JSONResponse({"detail": str(exc)}, 422, headers=headers)
-        return [Route("/api/chatgpt/requests", requests, methods=["GET", "POST"])]
+        routes = [Route("/api/chatgpt/requests", requests, methods=["GET", "POST"])]
+        if self.remote_only and self.bridge is not None:
+            routes.append(Route("/api/chatgpt/device-request", self.device_request, methods=["POST"]))
+        return routes
+
+    async def device_request(self, request):
+        """Submit/status via the existing paired device, restricted to its exact shared root."""
+        from .database import Project
+        headers = {"Cache-Control": "no-store"}
+        try:
+            auth = request.headers.get("authorization", "")
+            device = self.bridge.store.authenticate(auth[7:]) if auth.startswith("Bearer ") else None
+            if not self.bridge.active(device):
+                return JSONResponse({"detail": "Dispositivo não autorizado."}, 401, headers=headers)
+            if len(await request.body()) > 64000:
+                raise ValueError("Solicitação muito grande.")
+            body = await request.json()
+            root = body.get("root_id")
+            if not isinstance(root, str) or not any(r["id"] == root for r in self.bridge.store.visible_roots(device)):
+                raise PermissionError("Pasta não autorizada.")
+            owner = str(device["owner"])
+            with self.sessions() as db:
+                project = db.query(Project).filter_by(storage_kind="device", device_id=device["id"], root_id=root).one_or_none()
+                if project is None:
+                    raise PermissionError("Vincule a pasta a um projeto no Connect.")
+                project_id, project_name = project.id, project.name
+            if not self.project_allowed(owner, project_id):
+                raise PermissionError("Projeto indisponível.")
+            action = body.get("action")
+            if action == "status":
+                return JSONResponse({"project_id": project_id, "project_name": project_name,
+                    "subscribed": bool(self.subscriptions(owner, project_id)),
+                    "online": self.bridge.online(device["id"])}, headers=headers)
+            identifier = body.get("id")
+            if not isinstance(identifier, str) or uuid.UUID(identifier).hex != identifier:
+                raise ValueError("Identificador inválido.")
+            if action == "submit":
+                if not self.bridge.online(device["id"]):
+                    raise ValueError("Okestre Local desconectado.")
+                if not self.subscriptions(owner, project_id):
+                    raise ValueError("Configure a inscrição ChatGPT Work para este projeto no Connect.")
+                self.submit(owner, project_id, body.get("prompt"), identifier)
+                result = await self.dispatch(owner, project_id, identifier)
+            elif action == "get":
+                with self.store.connect() as db:
+                    row = db.execute("SELECT * FROM event_requests WHERE id=? AND owner=? AND project=?",
+                        (identifier, owner, project_id)).fetchone()
+                if not row:
+                    raise ValueError("Solicitação não encontrada.")
+                result = self.public(row)
+            else:
+                raise ValueError("Ação inválida.")
+            # No claim tokens, credentials or other requests leave this endpoint.
+            return JSONResponse({k: result[k] for k in ("id", "project_id", "status", "result", "delivery_error")}, headers=headers)
+        except PermissionError as exc:
+            return JSONResponse({"detail": str(exc)}, 403, headers=headers)
+        except (ValueError, TypeError, AttributeError) as exc:
+            return JSONResponse({"detail": str(exc)}, 422, headers=headers)
+
 
 
 class CallbackError(Exception):

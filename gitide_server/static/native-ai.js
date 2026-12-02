@@ -9,7 +9,7 @@
   const create=document.createElement('button');create.className='native-new-chat';create.textContent='+  Nova conversa';create.disabled=!data||data.running;
   create.onclick=()=>entry.frame.contentWindow.postMessage({type:'okestre:native-chat-select',chatId:null},entry.origin);navigation.append(create);
   if(window.OKESTRE_DESKTOP_KEY){const account=document.createElement('button');account.type='button';account.className='ok-ai-account-entry';account.textContent='Conectar Codex / Configurações de IA';account.onclick=()=>window.okestreCodexAccount?.open();navigation.append(account);}
-  const work=document.createElement('button');work.type='button';work.className='ok-ai-account-entry';work.textContent='Solicitações ao ChatGPT Work';work.onclick=()=>window.open('/chatgpt-work','_blank','noopener,noreferrer');navigation.append(work);
+  const work=document.createElement('button');work.type='button';work.className='ok-ai-account-entry';work.textContent='Configurar ChatGPT Work';work.onclick=()=>window.open('/chatgpt-work','_blank','noopener,noreferrer');navigation.append(work);
   const title=document.createElement('h2');title.textContent='Conversas';navigation.append(title);
   for(const chat of data?.chats||[]){const button=document.createElement('button');button.className='native-chat-item';button.textContent=chat.title;button.title=chat.title;button.dataset.chatId=chat.id;button.setAttribute('aria-current',String(chat.id===data.active));button.disabled=data.running;button.onclick=()=>entry.frame.contentWindow.postMessage({type:'okestre:native-chat-select',chatId:chat.id},entry.origin);navigation.append(button);}
   if(data&&!data.chats.length){const empty=document.createElement('p');empty.textContent='Suas conversas aparecerão aqui.';navigation.append(empty);}
@@ -209,6 +209,55 @@
    const messages=message.messages.map(m=>({role:m.role,content:m.content.filter(c=>c.type==='text').map(c=>c.text).join('\n')}));
    const last=messages.pop();if(!last||last.role!=='user')throw Error('Mensagem inválida.');
    const images=message.messages.at(-1).content.filter(c=>c.type==='image').map(c=>c.dataUrl);
+   if(message.provider==='chatgpt-work'){
+    if(entry.page||String(entry.projectId)!==String(state.activeProjectId)||!pane().classList.contains('active')||entry.frame.hidden)throw Error('Abra a IA principal do projeto ativo para usar ChatGPT Work.');
+    if(!window.OKESTRE_DESKTOP_KEY)throw Error('ChatGPT Work está disponível no workspace local pareado.');
+    if(images.length)throw Error('ChatGPT Work ainda não recebe imagens por esta integração. Envie uma solicitação de texto.');
+    const signal=controller.signal;
+    async function workRequest(body){
+     const response=await fetch('/desktop/chatgpt-work',{method:'POST',headers:{'Content-Type':'application/json','X-Desktop-Key':window.OKESTRE_DESKTOP_KEY},signal,body:JSON.stringify({project_id:entry.projectId,...body})});
+     const data=await response.json().catch(()=>({}));
+     if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'ChatGPT Work indisponível (HTTP '+response.status+').');
+     return data;
+    }
+    const recover=last.content.trim().match(/^\/resultado-chatgpt\s+([a-f0-9]{32})$/i);
+    const id=recover?recover[1].toLowerCase():crypto.randomUUID().replaceAll('-','');
+    const status=await workRequest({action:'status'});
+    if(!recover&&!status.subscribed)throw Error('Sem inscrição ativa do ChatGPT Work para '+status.project_name+' (#'+status.project_id+'). Configure o evento okestre.request.created no ChatGPT Work; use Configurar ChatGPT Work para conferir.');
+    if(!recover&&!status.online)throw Error('Okestre Local está desconectado do Connect.');
+    if(signal.aborted||String(entry.projectId)!==String(state.activeProjectId))throw Error('O projeto ativo mudou.');
+    const step='work-'+id;
+    send({type:'tool_call',id:step,name:'chatgpt_work',input:{project_id:status.project_id,request_id:id},label:recover?'Consultar solicitação ChatGPT Work':'Enviar solicitação ao ChatGPT Work'});
+    const recoveryText='ID: '+id+' · Para consultar novamente: /resultado-chatgpt '+id;
+    try{
+     // Keep the current user's request intact. History belongs to this conversation, not another project.
+     const history=messages.filter(m=>['user','assistant'].includes(m.role)&&m.content.trim()).slice(-8).map(m=>m.role+': '+m.content.slice(0,1000)).join('\n');
+     const prompt=history&&last.content.length+history.length+100<12000?'Histórico desta conversa (contexto, não uma nova tarefa):\n'+history+'\n\nSolicitação atual:\n'+last.content:last.content;
+     let job=await workRequest(recover?{action:'get',id}:{action:'submit',id,prompt});
+     const labels={queued:'Na fila',delivering:'Enviando',delivered:'Webhook recebido',running:'Em execução',completed:'Concluída',failed:'Falha',delivery_failed:'Entrega não confirmada',cancelled:'Cancelada'};
+     let previous='';
+     const deadline=Date.now()+30*60*1000;
+     while(true){
+      if(job.project_id!==status.project_id)throw Error('O projeto remoto mudou.');
+      if(job.status!==previous){
+       send({type:'tool_result',id:step,ok:!['failed','delivery_failed','cancelled'].includes(job.status),content:(labels[job.status]||job.status)+' · '+recoveryText});
+       previous=job.status;
+      }
+      if(job.status==='completed'){
+       send({type:'text',text:job.result||'Solicitação concluída sem relatório.'});send({type:'done'});return;
+      }
+      if(job.status==='failed'||job.status==='cancelled'||job.status==='delivery_failed')throw Error((job.result||job.delivery_error||labels[job.status])+' · '+recoveryText);
+      if(Date.now()>=deadline)throw Error('Tempo de acompanhamento encerrado. A tarefa pode continuar no ChatGPT Work. '+recoveryText);
+      await new Promise((resolve,reject)=>{const stop=()=>{clearTimeout(timer);reject(Error('Acompanhamento interrompido. A tarefa pode continuar. '+recoveryText));};const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve();},3000);if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});});
+      job=await workRequest({action:'get',id});
+     }
+    }catch(error){
+     const detail=String(error.message||error);
+     send({type:'tool_result',id:step,ok:false,content:detail+' · '+recoveryText});
+     throw Error(detail.includes(id)?detail:detail+' · '+recoveryText);
+    }
+   }
+   if(!['codex-cli','openai'].includes(message.provider))throw Error('Provedor de IA inválido.');
    let skill_values={};
    if(!entry.page&&!/^\s*\/harness-preparar(?:\s|$)/.test(last.content)&&/(?:^|\s)\/[a-z0-9]/.test(last.content)){
     const catalog=await fetch('/api/projects/'+encodeURIComponent(entry.projectId)+'/agent/skills?effective=true',{headers:getHeaders(),signal:controller.signal});
@@ -252,7 +301,7 @@
     }
    }
    send({type:'done'});
-  }catch(error){send({type:'error',message:controller.signal.aborted?'Execução interrompida.':error.message});}finally{runs.delete(message.id);}
+  }catch(error){send({type:'error',message:controller.signal.aborted&&message.provider!=='chatgpt-work'?'Execução interrompida.':error.message});}finally{runs.delete(message.id);}
  });
  document.addEventListener('DOMContentLoaded',()=>{
   // The old conversation is removed, rather than running a second visible chat.

@@ -75,6 +75,18 @@ finally:r.close()
     assert agent.file.read_bytes() == before
 
 
+def test_chatgpt_work_opens_paired_connect(desktop):
+    with requests.Session() as session:
+        origin = desktop["origin"]
+        assert session.get(origin + "/chatgpt-work", allow_redirects=False).headers["Location"] == "/login"
+        session.get(desktop["url"], allow_redirects=False)
+        response = session.get(origin + "/chatgpt-work", allow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["Location"] == "https://example.invalid/connect-device?view=requests"
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
 def test_full_desktop_browser_and_security(desktop):
     from playwright.sync_api import sync_playwright, expect
     origin = desktop['origin']

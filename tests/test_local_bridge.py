@@ -125,6 +125,49 @@ def live(tmp_path, request):
 
 
 @pytest.mark.parametrize("live", ["events"], indirect=True)
+def test_chatgpt_work_provider_through_paired_device(live):
+    import base64
+    from okestre_desktop.chatgpt_work import request_work
+    config, folder, marker, project = live.enroll()
+    settings = config.load()
+    status = request_work(settings, folder, {"action":"status"})
+    assert status["project_id"] == project and status["online"] and not status["subscribed"]
+    root = next(iter(settings["roots"]))
+    endpoint = "/api/chatgpt/device-request"
+    assert live.client.post(endpoint,json={"root_id":root,"action":"status"}).status_code==401
+    assert live.client.post(endpoint,headers={"Authorization":"Bearer "+settings["token"]},
+        json={"root_id":"unknown","action":"status"}).status_code==403
+    identifier = uuid.uuid4().hex
+    with pytest.raises(ValueError,match="inscrição"):
+        request_work(settings,folder,{"action":"submit","id":identifier,"prompt":"Atualize README"})
+    headers={"Authorization":"Bearer test","Accept":"application/json, text/event-stream"}
+    response=live.client.post("/mcp/",headers=headers,json={"jsonrpc":"2.0","id":1,"method":"events/subscribe",
+        "params":{"name":"okestre.request.created","arguments":{"project_id":project},
+        "delivery":{"mode":"webhook","url":"https://receiver.example.com/callback",
+        "secret":"whsec_"+base64.b64encode(b"k"*32).decode()}}})
+    assert "result" in response.json(),response.text
+    assert request_work(settings,folder,{"action":"status"})["subscribed"]
+    job=request_work(settings,folder,{"action":"submit","id":identifier,"prompt":"Atualize README"})
+    assert job["status"]=="delivered"
+    assert live.webhooks[-1]["data"]=={"project_id":project,"request_id":identifier}
+    claim=live.tool("chatgpt_claim_request",project_id=project,request_id=identifier)["structuredContent"]
+    assert claim["prompt"]=="Atualize README"
+    read=live.tool("read_file",project_id=project,filepath="README.md")["structuredContent"]
+    result=live.tool("patch_file",project_id=project,filepath="README.md",expected_sha256=read["sha256"],
+        target_content=marker,replacement_content=marker+" updated")
+    assert not result.get("isError"),result
+    assert (folder/"README.md").read_text()==marker+" updated"
+    live.tool("chatgpt_complete_request",project_id=project,request_id=identifier,
+        claim_token=claim["claim_token"],status="completed",result="README atualizado")
+    job=request_work(settings,folder,{"action":"get","id":identifier})
+    assert job["status"]=="completed" and job["result"]=="README atualizado"
+    assert set(job)=={"id","project_id","status","result","delivery_error"}
+    # A different folder may never use this project's paired device authorization.
+    with pytest.raises(ValueError,match="exatamente"):
+        request_work(settings,folder.parent,{"action":"status"})
+
+
+@pytest.mark.parametrize("live", ["events"], indirect=True)
 def test_chatgpt_work_ui_to_local_device_and_back(live):
     import base64
     from playwright.sync_api import sync_playwright, expect

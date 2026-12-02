@@ -75,9 +75,41 @@ class Runtime:
                 for url,local in self.assets.items(): html=html.replace(url,local)
                 html=html.replace('</body>',f'<script>window.OKESTRE_DESKTOP_KEY={json.dumps(self.secret)};</script><script src="/desktop/assets/full.js"></script><link rel="stylesheet" href="/desktop/assets/ai-account.css"><script defer src="/desktop/assets/ai-account.js"></script></body>')
                 return HTMLResponse(html,headers={'Cache-Control':'no-store'})
+            # Work subscriptions live on the paired Connect, not on loopback.
+            if path=='/chatgpt-work' and request.method=='GET':
+                from okestre_local.config import server_url
+                try:
+                    config=self.native._agent.load()
+                    if not config.get('token') or not config.get('server'):
+                        raise ValueError('Pareie o Okestre Local com o Connect antes de abrir o ChatGPT Work.')
+                    target=server_url(config['server'])
+                    if target==self.origin:
+                        raise ValueError('Configure o endereço do Connect, não o servidor local do workspace.')
+                    return RedirectResponse(target+'/connect-device?view=requests', status_code=303,
+                                            headers={'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer'})
+                except Exception:
+                    return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>ChatGPT Work — Okestre</title><body><h1>Connect indisponível</h1><p>Confira o pareamento e o endereço do servidor Connect no Okestre Local.</p><a href="/local-devices">Configurar conexão</a></body></html>', status_code=409,
+                                        headers={'Cache-Control':'no-store'})
             if path=='/local-devices':
                 html=(root/'ui'/'connection.html').read_text(encoding='utf-8').replace('__DESKTOP_KEY__',self.secret)
                 return HTMLResponse(html,headers={'Cache-Control':'no-store'})
+            if path=='/desktop/chatgpt-work' and request.method=='POST':
+                if request.headers.get('x-desktop-key')!=self.secret:
+                    return JSONResponse({'detail':'desktop_key_required'},403)
+                try:
+                    body=await request.body()
+                    if len(body)>64000:raise ValueError('Solicitação muito grande.')
+                    data=json.loads(body)
+                    with existing.SessionLocal() as db:
+                        project=db.get(existing.Project,int(data['project_id']))
+                        if project is None or project.storage_kind=='device':
+                            raise ValueError('Projeto indisponível.')
+                        project_path=project.path
+                    from .chatgpt_work import request_work
+                    output=await run_in_threadpool(request_work,self.native._agent.load(),project_path,data)
+                    return JSONResponse(output,headers={'Cache-Control':'no-store'})
+                except (ValueError,KeyError,TypeError,OSError) as exc:
+                    return JSONResponse({'detail':str(exc)[:500]},422,headers={'Cache-Control':'no-store'})
             if path=='/desktop/action' and request.method=='POST':
                 if request.headers.get('x-desktop-key')!=self.secret:
                     return JSONResponse({'detail':'desktop_key_required'},403)
