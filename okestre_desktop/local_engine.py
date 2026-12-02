@@ -254,6 +254,8 @@ class LocalEngine:
             self._require_owner()
             if verb == "begin":
                 return self.enrollment.begin(server)
+            if verb == "reconnect":
+                return self.enrollment.begin(self.config.load().get("server"), reconnect=True)
             if verb == "poll":
                 return self.enrollment.poll()
             if verb == "cancel":
@@ -287,5 +289,5 @@ class LocalEngine:
                     "paired": bool(data.get("token")), "paused": bool(data.get("paused")),
                     "server": data.get("server", ""), "policy": data.get("desktop_auto_share", "off"),
                     "sync_status": self.sync_status, "device_id": data.get("device_id"),
-                    "enrollment": None if data.get("token") else self.enrollment.public(),
+                    "enrollment": self.enrollment.public(),
                     "projects": projects}

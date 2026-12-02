@@ -156,7 +156,7 @@ class Runtime:
                         elif name=='engine_permission': output=await run_in_threadpool(engine.permission,int(data['project_id']),data.get('mode'))
                         elif name=='engine_pause': output=await run_in_threadpool(engine.pause,data.get('paused'))
                         elif name=='engine_pair': output=await run_in_threadpool(engine.pair,data['server'],data['code'])
-                        elif name in ('engine_enroll_begin','engine_enroll_poll','engine_enroll_cancel'):
+                        elif name in ('engine_enroll_begin','engine_enroll_poll','engine_enroll_cancel','engine_enroll_reconnect'):
                             output=await run_in_threadpool(engine.enrollment_action,name.rsplit('_',1)[1],data.get('server'))
                         else: raise ValueError('unsupported_action')
                         return JSONResponse({'ok':True,'data':output})

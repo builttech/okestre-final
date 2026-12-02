@@ -3,12 +3,30 @@ import asyncio
 import random
 import threading
 import time
+import ssl
+import socket
 
 from websockets.asyncio.client import connect
 
 from .config import server_url
 from .executor import Executor
 from .protocol import BridgeError, MAX_MESSAGE, encode, decode
+
+
+def connection_failure(error):
+    """Only fixed, credential-free diagnostics may reach the renderer."""
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    if status in (401, 403):
+        return "Conexão recusada pelo Connect. Verifique a autorização ou conecte novamente sua conta."
+    if isinstance(error, ssl.SSLError):
+        return "Não foi possível validar o certificado do Connect. Confira o endereço e o relógio do computador."
+    if isinstance(error, socket.gaierror):
+        return "Servidor Connect não encontrado. Confira a internet e o endereço configurado."
+    if isinstance(error, TimeoutError):
+        return "O Connect não respondeu a tempo. Tentando reconectar automaticamente."
+    if status in (502, 503, 504):
+        return "Connect temporariamente indisponível. Tentando reconectar automaticamente."
+    return "Conexão interrompida. Tentando reconectar automaticamente."
 
 
 class Agent:
@@ -92,8 +110,8 @@ class Agent:
                 await self.session(settings, version)
                 if time.monotonic() - started > 30:
                     delay = 1
-            except Exception:
-                self.status("Desconectado — tentando reconectar; confira a VM e a autorização")
+            except Exception as exc:
+                self.status(connection_failure(exc))
             for _ in range(int((delay + random.random()) * 5)):
                 if self.stopping.is_set():
                     break

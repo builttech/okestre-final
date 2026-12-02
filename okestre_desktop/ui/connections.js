@@ -24,7 +24,9 @@
   text('oc-server',model.server||'Ainda não conectado');
   text('oc-count',model.projects.filter(p=>p.permission!=='off').length+' de '+model.projects.length+' projetos autorizados');
   q('oc-legacy').hidden=model.owned;
-  q('oc-pair').hidden=model.paired;
+  q('oc-pair').hidden=model.paired&&!model.enrollment;
+  q('oc-reconnect').hidden=!model.paired;
+  q('oc-reconnect').disabled=!model.owned||busy||!!model.enrollment;
   const enrollment=model.enrollment;
   q('oc-pair-submit').disabled=!model.owned||busy||!!enrollment;
   q('oc-pair-server').disabled=busy||!!enrollment;
@@ -89,7 +91,7 @@
    <dl class="oc-summary"><div><dt>Serviço</dt><dd id="oc-engine">—</dd></div><div><dt>Servidor</dt><dd id="oc-server">—</dd></div><div><dt>Projetos</dt><dd id="oc-count">—</dd></div></dl>
    <p id="oc-legacy" class="oc-note" hidden>Se o Okestre Local anterior estiver aberto, encerre-o uma única vez pelo ícone da bandeja. O Desktop assume a conexão sem refazer o pareamento.</p>
    <div class="oc-actions"><button class="btn btn-secondary" id="oc-refresh" type="button">Atualizar</button><button class="btn btn-secondary" id="oc-pause" type="button" disabled>Pausar conexão</button><a id="oc-work" class="btn btn-secondary" href="/chatgpt-work" target="_blank" rel="noopener" hidden>Gerenciar ChatGPT Work</a></div>
-   <form id="oc-pair" hidden><h3>Conectar pela primeira vez</h3><p>Entre na sua conta do Connect pelo navegador e autorize este computador. O Desktop reconhece a autorização automaticamente, sem copiar ou digitar códigos.</p><label class="oc-field">Servidor<input class="text-input" id="oc-pair-server" type="url" value="https://connect.okestre.com.br" required></label><button class="btn btn-primary" id="oc-pair-submit" type="submit" disabled>Conectar com minha conta</button><div id="oc-enroll-pending" class="oc-note" hidden><p>Confirme no navegador o identificador <strong id="oc-enroll-verification"></strong>. A solicitação é válida por 10 minutos.</p><div class="oc-actions"><a id="oc-enroll-link" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Abrir autorização no navegador</a><button id="oc-enroll-cancel" class="btn btn-secondary" type="button">Cancelar</button></div></div><details><summary>Conexão legada por código</summary><p class="oc-muted">Use apenas se o Connect ainda não oferecer autenticação integrada.</p><label class="oc-field">Código de conexão<input class="text-input" id="oc-pair-code" type="password" autocomplete="off"></label><button class="btn btn-secondary" id="oc-legacy-pair" type="button" disabled>Conectar por código</button></details></form></section>
+   <button class="btn btn-secondary" id="oc-reconnect" type="button" hidden>Reconectar minha conta</button><form id="oc-pair" hidden><h3>Autorizar computador</h3><p>Entre na sua conta do Connect pelo navegador e autorize este computador. O Desktop reconhece a autorização automaticamente, sem copiar ou digitar códigos.</p><label class="oc-field">Servidor<input class="text-input" id="oc-pair-server" type="url" value="https://connect.okestre.com.br" required></label><button class="btn btn-primary" id="oc-pair-submit" type="submit" disabled>Conectar com minha conta</button><div id="oc-enroll-pending" class="oc-note" hidden><p>Confirme no navegador o identificador <strong id="oc-enroll-verification"></strong>. A solicitação é válida por 10 minutos.</p><div class="oc-actions"><a id="oc-enroll-link" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">Abrir autorização no navegador</a><button id="oc-enroll-cancel" class="btn btn-secondary" type="button">Cancelar</button></div></div><details><summary>Conexão legada por código</summary><p class="oc-muted">Use apenas se o Connect ainda não oferecer autenticação integrada.</p><label class="oc-field">Código de conexão<input class="text-input" id="oc-pair-code" type="password" autocomplete="off"></label><button class="btn btn-secondary" id="oc-legacy-pair" type="button" disabled>Conectar por código</button></details></form></section>
    <section class="oc-card" id="oc-central" hidden><div class="oc-heading"><div><h2>ChatGPT Work · Inscrição central</h2><p>Uma única automação para os projetos autorizados deste dispositivo.</p></div></div><p id="oc-central-state" role="status"></p><p id="oc-central-expiry" class="oc-muted"></p><dl class="oc-summary"><div><dt>Identificador do dispositivo</dt><dd id="oc-device-id">—</dd></div><div><dt>Evento MCP</dt><dd>okestre.device.request.created</dd></div></dl><p class="oc-muted">Na primeira configuração, autorize explicitamente projetos atuais e futuros no OAuth do plugin. Copie as instruções e use uma automação Work. O Connect deve estar atualizado; não é necessário cadastrar cada projeto na automação.</p><div class="oc-actions"><button id="oc-copy-setup" class="btn btn-secondary" type="button" disabled>Copiar instruções de conexão</button></div></section>
    <section class="oc-card"><div class="oc-heading"><div><h2>Política de compartilhamento</h2><p>Autorize automaticamente projetos cadastrados e futuros, sem repetir o pareamento.</p></div></div><div class="oc-policy"><label class="oc-field">Novos projetos<select id="oc-policy" class="text-input" disabled><option value="off">Não compartilhar automaticamente</option><option value="read">Somente leitura</option><option value="write">Leitura e edição</option></select></label><button class="btn btn-primary" id="oc-policy-save" type="button" disabled>Aplicar política</button></div><p class="oc-muted">A política não altera permissões já definidas, não restaura acessos removidos e não substitui as autorizações OAuth ou de terminal. Desativar impede novos compartilhamentos; para interromper o acesso existente, altere a permissão do projeto ou pause a conexão.</p></section>
    <section class="oc-card"><div class="oc-heading"><div><h2>Permissões por projeto</h2><p>Controle o acesso de cada pasta do workspace.</p></div><input id="oc-search" class="text-input" type="search" placeholder="Pesquisar projetos" aria-label="Pesquisar projetos"></div><div class="oc-table-head"><span>Projeto</span><span>Sincronização / Work</span><span>Permissão</span></div><div id="oc-rows"><p class="oc-muted">Consultando projetos…</p></div></section>
@@ -122,13 +124,21 @@
    }catch(error){text('oc-error',error.message);}
    finally{busy=false;render();}
   };
+  q('oc-reconnect').onclick=async()=>{
+   if(busy||!model?.paired||model.enrollment)return;
+   if(!confirm('Reconectar uma credencial recusada? Após autorizar sua conta, será necessário escolher novamente os projetos compartilhados. Os arquivos locais serão preservados.'))return;
+   busy=true;render();
+   try{model.enrollment=await action('engine_enroll_reconnect');render();q('oc-enroll-link').click();}
+   catch(error){text('oc-error',error.message);}
+   finally{busy=false;render();}
+  };
   q('oc-enroll-cancel').onclick=()=>mutate('engine_enroll_cancel',{});
   q('oc-legacy-pair').onclick=()=>{
    const code=q('oc-pair-code').value;const server=q('oc-pair-server').value;q('oc-pair-code').value='';
    if(code&&model&&confirm('Conectar este computador ao servidor '+server+'?'))mutate('engine_pair',{server,code});
   };
   async function pollEnrollment(){
-   if(busy||!model?.enrollment||model.paired||!model.owned)return;
+   if(busy||!model?.enrollment||!model.owned)return;
    busy=true;
    try{
     const result=await action('engine_enroll_poll');

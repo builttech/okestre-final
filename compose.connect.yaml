@@ -1,0 +1,19 @@
+services:
+  connect:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      GITIDE_DATA_DIR: /root/.gitide
+      GITIDE_PUBLIC_URL: ${GITIDE_PUBLIC_URL:-https://connect.okestre.com.br}
+      GITIDE_ROOT_EMAIL: ${GITIDE_ROOT_EMAIL:?Defina o email da conta administrativa}
+      GITIDE_ROOT_PASSWORD: ${GITIDE_ROOT_PASSWORD:?Defina a senha inicial no ambiente do servidor}
+    volumes:
+      - connect-data:/root/.gitide
+
+volumes:
+  connect-data:
+    # External: refuse to deploy with an accidentally empty, newly named volume.
+    external: true
+    name: ${OKESTRE_CONNECT_VOLUME:-okestre-connect-data}

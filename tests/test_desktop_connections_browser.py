@@ -41,3 +41,40 @@ def test_connections_in_native_settings_and_persistent_permissions(desktop):
             assert (desktop["project"]/"sample.txt").read_text()=="Desktop file"
         finally:
             browser.close()
+
+@pytest.mark.parametrize("desktop", ["integrated-engine"], indirect=True)
+def test_reconnect_panel_polls_even_with_previous_credential(desktop):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge", headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 950})
+        calls = []
+        page.on("dialog", lambda dialog: dialog.accept())
+        def intercept(route):
+            name = route.request.post_data_json.get('action')
+            if name == 'engine_enroll_reconnect':
+                calls.append(name)
+                route.fulfill(json={'ok': True, 'data': {
+                    'url': 'about:blank', 'verification': 'TEST1234', 'expires_at': 9999999999}})
+            elif name == 'engine_enroll_poll':
+                calls.append(name)
+                route.fulfill(json={'ok': True, 'data': {'state': 'pending'}})
+            else:
+                route.continue_()
+        page.route('**/desktop/action', intercept)
+        try:
+            page.goto(desktop['url'])
+            page.wait_for_function('!!window.okestreSettings')
+            page.evaluate("window.okestreSettings.openSection('desktop-connections')")
+            expect(page.locator('#oc-status')).to_have_text('Conectado', timeout=20000)
+            with page.expect_popup() as popup:
+                page.get_by_role('button', name='Reconectar minha conta', exact=True).click()
+            popup.value.close()
+            expect(page.locator('#oc-enroll-pending')).to_be_visible()
+            expect(page.locator('#oc-enroll-verification')).to_have_text('TEST1234')
+            import time
+            deadline = time.monotonic() + 5
+            while 'engine_enroll_poll' not in calls and time.monotonic() < deadline:
+                page.wait_for_timeout(100)
+            assert 'engine_enroll_poll' in calls
+        finally:
+            browser.close()
