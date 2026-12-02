@@ -127,6 +127,82 @@ def live(tmp_path, request):
 
 
 @pytest.mark.parametrize("live", ["events"], indirect=True)
+def test_one_device_subscription_covers_future_roots_and_isolates_claims(live):
+    import base64
+    from gitide_server.mcp_events import DEVICE_EVENT, EVENT
+    from okestre_desktop.chatgpt_work import request_work
+    config, folder, marker, project = live.enroll()
+    settings = config.load()
+    device_id = settings["device_id"]
+    headers = {"Authorization":"Bearer test","Accept":"application/json, text/event-stream"}
+    def rpc(method, params=None):
+        return live.client.post("/mcp/", headers=headers, json={"jsonrpc":"2.0","id":1,
+            "method":method,"params":params or {}}).json()
+    delivery = {"mode":"webhook","url":"https://receiver.example.com/callback",
+                "secret":"whsec_"+base64.b64encode(b"k"*32).decode()}
+    central = {"name":DEVICE_EVENT,"arguments":{"device_id":device_id},"delivery":delivery}
+    legacy = {"name":EVENT,"arguments":{"project_id":project},"delivery":delivery}
+    assert DEVICE_EVENT in {e["name"] for e in rpc("events/list")["result"]["events"]}
+    live.grant.project_ids = [project]
+    assert "error" in rpc("events/subscribe", central)
+    assert DEVICE_EVENT not in {e["name"] for e in rpc("events/list")["result"]["events"]}
+    live.grant.project_ids = None
+    assert "error" in rpc("events/subscribe", {**central,"arguments":{"device_id":uuid.uuid4().hex}})
+    assert "result" in rpc("events/subscribe", legacy)
+    subscription = rpc("events/subscribe", central)["result"]
+    assert rpc("events/subscribe", central)["result"]["id"] == subscription["id"]
+    assert "error" in rpc("events/subscribe", {**central,"delivery":{**delivery,"url":"https://other.example.com/callback"}})
+    assert request_work(settings,folder,{"action":"status"})["subscription_scope"]=="device"
+    # Add a new read-only project AFTER creating the subscription.
+    future = folder.parent / ("future-"+uuid.uuid4().hex)
+    future.mkdir()
+    (future/"README.md").write_text("future",encoding="utf-8")
+    root = config.add_root(future,"Future project",False)
+    eventually(lambda: live.bridge.online(device_id) and root in live.bridge.channels[device_id].roots, seconds=15)
+    settings = config.load()
+    status = request_work(settings,future,{"action":"status"})
+    other_project = status["project_id"]
+    assert status["subscription_scope"]=="device" and status["device_id"]==device_id
+    # A different device of the same account is NOT covered.
+    other_config, other_folder, _, third = live.enroll()
+    assert not request_work(other_config.load(),other_folder,{"action":"status"})["subscribed"]
+    identifier=uuid.uuid4().hex
+    before=len([e for e in live.webhooks if e.get("name") in (DEVICE_EVENT,EVENT)])
+    job=request_work(settings,folder,{"action":"submit","id":identifier,"prompt":"Read project"})
+    assert job["status"]=="delivered"
+    assert live.webhooks[-1]["name"]==DEVICE_EVENT
+    assert live.webhooks[-1]["data"]=={"device_id":device_id,"project_id":project,"request_id":identifier}
+    assert request_work(settings,folder,{"action":"submit","id":identifier,"prompt":"Read project"})["status"]=="delivered"
+    assert len([e for e in live.webhooks if e.get("name") in (DEVICE_EVENT,EVENT)])==before+1
+    assert live.tool("chatgpt_claim_request",project_id=other_project,request_id=identifier)["isError"]
+    claim=live.tool("chatgpt_claim_request",project_id=project,request_id=identifier)["structuredContent"]
+    assert claim["device_id"]==device_id and claim["mode"]=="device_project"
+    assert live.tool("read_file",project_id=project,filepath="README.md")["structuredContent"]["content"]==marker
+    assert live.tool("read_file",project_id=other_project,filepath="README.md")["isError"]
+    assert live.tool("read_file",project_id=third,filepath="README.md")["isError"]
+    with pytest.raises(ValueError,match="executor central"):
+        request_work(settings,future,{"action":"submit","id":uuid.uuid4().hex,"prompt":"Read future"})
+    assert live.tool("chatgpt_claim_request",project_id=project,request_id=identifier)["isError"]
+    assert live.tool("chatgpt_complete_request",project_id=project,request_id=identifier,
+        claim_token=claim["claim_token"],status="completed",result="Read complete")["structuredContent"]["status"]=="completed"
+    future_id=uuid.uuid4().hex
+    assert request_work(settings,future,{"action":"submit","id":future_id,"prompt":"Read future"})["status"]=="delivered"
+    claim=live.tool("chatgpt_claim_request",project_id=other_project,request_id=future_id)["structuredContent"]
+    assert live.tool("read_file",project_id=other_project,filepath="README.md")["structuredContent"]["content"]=="future"
+    assert live.tool("write_file",project_id=other_project,filepath="blocked.txt",content="blocked",expected_sha256="missing")["isError"]
+    assert not (future/"blocked.txt").exists()
+    assert live.tool("chatgpt_complete_request",project_id=other_project,request_id=future_id,
+        claim_token=claim["claim_token"],status="completed",result="Read complete")["structuredContent"]["status"]=="completed"
+    # Root revocation takes precedence over the central OAuth grant.
+    removed=live.client.post("/api/local/remove-root",json={"device_id":device_id,"root_id":root})
+    assert removed.status_code==200
+    with pytest.raises(ValueError):
+        request_work(settings,future,{"action":"status"})
+    assert "result" in rpc("events/unsubscribe",central)
+    assert request_work(settings,folder,{"action":"status"})["subscription_scope"]=="project"
+
+
+@pytest.mark.parametrize("live", ["events"], indirect=True)
 def test_work_recognizes_shared_project_without_manual_binding(live):
     from okestre_desktop.chatgpt_work import request_work, WorkConnectionError
     config, folder, marker, project = live.enroll(bind=False)
@@ -274,7 +350,7 @@ def test_chatgpt_work_ui_to_local_device_and_back(live):
             selector = page.locator("#chatgpt-project")
             expect(selector).to_be_visible()
             selector.select_option(str(project))
-            expect(page.locator("#chatgpt-subscription")).to_have_text("Assinatura Work ativa.")
+            expect(page.locator("#chatgpt-subscription")).to_have_text("Assinatura Work individual ativa.")
             page.locator("#chatgpt-prompt").fill("Atualize o README deste projeto.")
             page.locator("#chatgpt-send").click()
             expect(page.locator("#chatgpt-history")).to_contain_text("Recebido pelo ChatGPT")

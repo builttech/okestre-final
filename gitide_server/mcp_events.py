@@ -97,6 +97,18 @@ DEFINITION = {
 }
 
 
+DEVICE_EVENT = "okestre.device.request.created"
+DEVICE_DEFINITION = {
+    "name": DEVICE_EVENT,
+    "description": "A development request for an authorized project on one paired Okestre device. Use the project_id from each event; future projects require explicit OAuth authorization.",
+    "delivery": ["webhook"],
+    "inputSchema": {"type": "object", "properties": {"device_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
+                    "required": ["device_id"], "additionalProperties": False},
+    "payloadSchema": {"type": "object", "properties": {"device_id": {"type": "string"}, "project_id": {"type": "integer"},
+                      "request_id": {"type": "string"}}, "required": ["device_id", "project_id", "request_id"], "additionalProperties": False},
+}
+
+
 def iso(value):
     return datetime.fromtimestamp(value, timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -169,6 +181,10 @@ class Events:
                 attempts INTEGER NOT NULL DEFAULT 0);
             CREATE INDEX IF NOT EXISTS event_requests_owner ON event_requests(owner,project,created);
             """)
+            # Preserve legacy subscription IDs and existing request references.
+            if "device_id" not in {row[1] for row in db.execute("PRAGMA table_info(event_subscriptions)")}:
+                db.execute("ALTER TABLE event_subscriptions ADD COLUMN device_id TEXT")
+            db.execute("CREATE INDEX IF NOT EXISTS event_subscriptions_device ON event_subscriptions(owner,device_id)")
 
     def encrypt(self, data):
         return self.store.cipher.encrypt(json.dumps(data, ensure_ascii=False).encode())
@@ -200,27 +216,84 @@ class Events:
             raise PermissionError("OAuth project authorization required.")
         return str(owner), connection
 
-    def subscription_valid(self, row):
-        return (row and row[5] > time.time() and self.oauth.connections.allowed(row[2]) and
-                self.project_allowed(row[1], row[3]))
+    def device_allowed(self, owner, device_id):
+        if not self.remote_only or self.bridge is None or not isinstance(device_id, str):
+            return False
+        device = self.bridge.store.get(device_id)
+        return bool(device and device["owner"] == str(owner) and self.bridge.active(device))
+
+    def project_device(self, project):
+        from .database import Project
+        with self.sessions() as db:
+            row = db.get(Project, project)
+            return row.device_id if row and row.storage_kind == "device" else None
+
+    def device_principal(self, grant, device_id):
+        owner, connection = getattr(grant, "subject", None), getattr(grant, "connection_id", None)
+        if (not owner or not connection or getattr(grant, "project_ids", []) is not None
+                or not self.oauth.connections.allowed(connection)
+                or not self.device_allowed(owner, device_id)):
+            raise PermissionError("Device and explicit current/future project OAuth authorization required.")
+        return str(owner), connection
+
+    def subscription_valid(self, row, project=None):
+        if not row or row[5] <= time.time() or not self.oauth.connections.allowed(row[2]):
+            return False
+        # Recheck persisted OAuth scope at routing time, not just at subscription.
+        items = self.oauth.connections.page(0, 1, identifier=row[2])["items"]
+        if not items or str(items[0].get("subject")) != row[1]:
+            return False
+        projects = items[0].get("project_ids", [])
+        if row[6] is not None:
+            if projects is not None or not self.device_allowed(row[1], row[6]):
+                return False
+            return project is None or (self.project_device(project) == row[6] and self.project_allowed(row[1], project))
+        return ((project is None or project == row[3]) and (projects is None or row[3] in projects)
+                and self.project_allowed(row[1], row[3]))
+
+    def exact_subscriptions(self, owner, project, device_id=None):
+        with self.store.connect() as db:
+            return db.execute("SELECT * FROM event_subscriptions WHERE owner=? AND project=? AND device_id IS ?",
+                              (owner, project, device_id)).fetchall()
 
     def subscriptions(self, owner, project):
-        with self.store.connect() as db:
-            rows = db.execute("SELECT * FROM event_subscriptions WHERE owner=? AND project=?", (owner, project)).fetchall()
-        return [r for r in rows if self.subscription_valid(r)]
+        # A central subscription takes precedence, with legacy as fallback.
+        device_id = self.project_device(project)
+        if device_id:
+            rows = [r for r in self.exact_subscriptions(owner, 0, device_id) if self.subscription_valid(r, project)]
+            if rows:
+                return rows
+        return [r for r in self.exact_subscriptions(owner, project) if self.subscription_valid(r, project)]
+
+    def subscription_status(self, owner, project):
+        rows = self.subscriptions(owner, project)
+        return {"subscribed": len(rows) == 1,
+                "subscription_scope": ("device" if rows[0][6] else "project") if len(rows) == 1 else "none",
+                "subscription_expires_at": iso(rows[0][5]) if len(rows) == 1 else None,
+                "device_id": self.project_device(project), "device_events_version": 1 if self.remote_only else 0}
 
     def params(self, params, grant):
-        if params.get("name") != EVENT or not isinstance(params.get("arguments"), dict) or set(params["arguments"]) != {"project_id"}:
+        event, arguments = params.get("name"), params.get("arguments")
+        device_id = None
+        if event == EVENT and isinstance(arguments, dict) and set(arguments) == {"project_id"}:
+            project = arguments["project_id"]
+            owner, connection = self.principal(grant, project)
+            target = project
+        elif event == DEVICE_EVENT and isinstance(arguments, dict) and set(arguments) == {"device_id"}:
+            device_id = arguments["device_id"]
+            if not isinstance(device_id, str) or uuid.UUID(device_id).hex != device_id:
+                raise ValueError("Invalid device identifier.")
+            owner, connection = self.device_principal(grant, device_id)
+            project, target = 0, device_id
+        else:
             raise ValueError("Invalid event filter.")
-        project = params["arguments"]["project_id"]
-        owner, connection = self.principal(grant, project)
         delivery = params.get("delivery")
         if not isinstance(delivery, dict) or delivery.get("mode") != "webhook":
             raise ValueError("Webhook delivery required.")
         url = delivery.get("url")
         callback_parts(url)
-        identifier = hashlib.sha256(json.dumps([owner, connection, project, EVENT, url]).encode()).hexdigest()
-        return owner, connection, project, delivery, identifier
+        identifier = hashlib.sha256(json.dumps([owner, connection, target, event, url]).encode()).hexdigest()
+        return owner, connection, project, device_id, delivery, identifier
 
     async def rpc(self, method, params, grant):
         if method == "events/list":
@@ -228,9 +301,12 @@ class Events:
                 return {"events": []}
             projects = getattr(grant, "project_ids", None)
             available = self.oauth.list_projects()
-            return {"events": [DEFINITION] if any((projects is None or row["id"] in projects) and
-                    self.project_allowed(grant.subject, row["id"]) for row in available) else []}
-        owner, connection, project, delivery, identifier = self.params(params, grant)
+            definitions = [DEFINITION] if any((projects is None or row["id"] in projects) and
+                    self.project_allowed(grant.subject, row["id"]) for row in available) else []
+            if self.remote_only and self.bridge is not None and projects is None and self.oauth.active_subject(grant.subject):
+                definitions.append(DEVICE_DEFINITION)
+            return {"events": definitions}
+        owner, connection, project, device_id, delivery, identifier = self.params(params, grant)
         if method == "events/unsubscribe":
             with self.store.connect() as db:
                 db.execute("DELETE FROM event_subscriptions WHERE id=? AND owner=? AND connection=?", (identifier, owner, connection))
@@ -241,8 +317,8 @@ class Events:
         if ttl is not None and (type(ttl) is not int or ttl <= 0):
             raise ValueError("Invalid ttlMs.")
         expires = time.time() + min(86400, ttl / 1000 if ttl is not None else 86400)
-        if any(r[0] != identifier for r in self.subscriptions(owner, project)):
-            raise ValueError("Stop the previous Work subscription for this project first.")
+        if any(r[0] != identifier and self.subscription_valid(r) for r in self.exact_subscriptions(owner, project, device_id)):
+            raise ValueError("Stop the previous Work subscription for this scope first.")
         challenge = secrets.token_urlsafe(32)
         body = json.dumps({"type": "verification", "challenge": challenge}).encode()
         try:
@@ -253,20 +329,22 @@ class Events:
                 raise ValueError()
         except Exception:
             raise CallbackError("challenge_failed") from None
-        self.principal(grant, project)
-        with self.store.connect() as db:
-            old_rows = db.execute("SELECT * FROM event_subscriptions WHERE owner=? AND project=?", (owner, project)).fetchall()
+        if device_id:
+            self.device_principal(grant, device_id)
+        else:
+            self.principal(grant, project)
+        old_rows = self.exact_subscriptions(owner, project, device_id)
         stale = [(row[0], row[5]) for row in old_rows if not self.subscription_valid(row)]
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             for old_id, old_expiry in stale:
                 db.execute("DELETE FROM event_subscriptions WHERE id=? AND expires=?", (old_id, old_expiry))
-            rows = db.execute("SELECT id FROM event_subscriptions WHERE owner=? AND project=? AND expires>?",
-                              (owner, project, time.time())).fetchall()
+            rows = db.execute("SELECT id FROM event_subscriptions WHERE owner=? AND project=? AND device_id IS ? AND expires>?",
+                              (owner, project, device_id, time.time())).fetchall()
             if any(r[0] != identifier for r in rows):
                 raise ValueError("Another subscription exists; unsubscribe it first.")
-            db.execute("INSERT OR REPLACE INTO event_subscriptions VALUES (?,?,?,?,?,?)",
-                       (identifier, owner, connection, project, self.encrypt({"url": delivery["url"], "secret": secret}), expires))
+            db.execute("INSERT OR REPLACE INTO event_subscriptions (id,owner,connection,project,encrypted,expires,device_id) VALUES (?,?,?,?,?,?,?)",
+                       (identifier, owner, connection, project, self.encrypt({"url": delivery["url"], "secret": secret}), expires, device_id))
         return {"id": identifier, "refreshBefore": iso(expires), "cursor": None, "truncated": False}
 
     def rows(self, owner, project):
@@ -298,15 +376,16 @@ class Events:
                 return self.public(old)
             if db.execute("SELECT 1 FROM event_requests WHERE owner=? AND project=? AND status NOT IN ('completed','failed','cancelled')", (owner, project)).fetchone():
                 raise ValueError("Já existe uma solicitação aberta neste projeto.")
-            rows = db.execute("SELECT * FROM event_subscriptions WHERE owner=? AND project=?", (owner, project)).fetchall()
-            # Connection and folder permissions are rechecked outside the database transaction by dispatch.
-            rows = [r for r in rows if r[5] > time.time()]
+            rows = self.subscriptions(owner, project)
             if len(rows) != 1:
-                raise ValueError("Configure uma assinatura ChatGPT Work para este projeto.")
+                raise ValueError("Configure uma assinatura ChatGPT Work para o dispositivo ou projeto.")
             sub = rows[0]
+            active = db.execute("SELECT encrypted FROM event_requests WHERE owner=? AND connection=? AND status NOT IN ('completed','failed','cancelled')", (owner, sub[2])).fetchall()
+            if active and (sub[6] or any(self.decrypt(item[0]).get("device_id") for item in active)):
+                raise ValueError("O executor central já possui uma solicitação aberta. Conclua-a antes de enviar outra.")
             now = time.time()
             db.execute("INSERT INTO event_requests VALUES (?,?,?,?,?,?,?,?,?,0)",
-                       (request_id, owner, project, sub[0], sub[2], self.encrypt({"prompt": prompt, "scope": scope}), "queued", now, now))
+                       (request_id, owner, project, sub[0], sub[2], self.encrypt({"prompt": prompt, "scope": scope, "device_id": sub[6]}), "queued", now, now))
             return self.public(db.execute("SELECT * FROM event_requests WHERE id=?", (request_id,)).fetchone())
 
     async def dispatch(self, owner, project, identifier):
@@ -326,12 +405,14 @@ class Events:
             sub = db.execute("SELECT * FROM event_subscriptions WHERE id=?", (row[3],)).fetchone()
             db.execute("UPDATE event_requests SET status='delivering',updated=?,attempts=attempts+1 WHERE id=?", (time.time(), identifier))
         error = None
-        if not self.subscription_valid(sub):
+        if not self.subscription_valid(sub, project):
             error = "Assinatura revogada, expirada ou projeto indisponível."
         else:
             value = self.decrypt(sub[4])
-            event = {"eventId": "evt_" + identifier, "name": EVENT, "timestamp": iso(row[7]),
+            event = {"eventId": "evt_" + identifier, "name": DEVICE_EVENT if sub[6] else EVENT, "timestamp": iso(row[7]),
                      "data": {"project_id": project, "request_id": identifier}, "cursor": None}
+            if sub[6]:
+                event["data"]["device_id"] = sub[6]
             body = json.dumps(event, separators=(",", ":")).encode()
             try:
                 code, _ = await asyncio.to_thread(self.transport, value["url"],
@@ -360,14 +441,14 @@ class Events:
                              (identifier, owner, project, connection)).fetchone()
             if not row or row[6] not in {"delivering", "delivered", "delivery_failed"}:
                 raise ValueError("Request unavailable or already claimed. Do not execute it again.")
-            sub = db.execute("SELECT expires FROM event_subscriptions WHERE id=?", (row[3],)).fetchone()
-            if not sub or sub[0] <= time.time():
+            sub = db.execute("SELECT * FROM event_subscriptions WHERE id=?", (row[3],)).fetchone()
+            if not self.subscription_valid(sub, project) or sub[2] != connection:
                 raise PermissionError("Subscription inactive.")
             data = self.decrypt(row[5])
             scope = data.get("scope")
             other = db.execute("SELECT encrypted FROM event_requests WHERE owner=? AND connection=? AND status='running'",
                                (owner, connection)).fetchall()
-            if other and (scope or any(self.decrypt(item[0]).get("scope") for item in other)):
+            if other and (scope or data.get("device_id") or any(self.decrypt(item[0]).get("scope") or self.decrypt(item[0]).get("device_id") for item in other)):
                 raise ValueError("A conexão possui uma execução incompatível em andamento.")
             token = secrets.token_urlsafe(24)
             data["claim"] = token
@@ -377,6 +458,10 @@ class Events:
             if scope:
                 result.update(mode="contextual_flowchart" if "canvas" in scope else "contextual_read_only", page=scope["page"],
                               prompt=contextual_prompt(data["prompt"], scope))
+            elif data.get("device_id"):
+                result.update(mode="device_project", prompt="Execute somente no projeto identificado pelo project_id desta reivindicação. As permissões originais continuam válidas. Não opere outros projetos.\n\nSolicitação:\n" + data["prompt"])
+            if data.get("device_id"):
+                result["device_id"] = data["device_id"]
             return result
 
     def check_tool_scope(self, grant, name, arguments):
@@ -385,14 +470,20 @@ class Events:
         if not owner or not connection or name in WORK_CONTROL_TOOLS:
             return
         with self.store.connect() as db:
-            rows = db.execute("SELECT project, encrypted FROM event_requests WHERE owner=? AND connection=? AND status='running'",
+            rows = db.execute("SELECT project, encrypted, subscription FROM event_requests WHERE owner=? AND connection=? AND status='running'",
                               (str(owner), connection)).fetchall()
-        for project, encrypted in rows:
-            scope = self.decrypt(encrypted).get("scope")
+        for project, encrypted, subscription in rows:
+            data = self.decrypt(encrypted)
+            scope = data.get("scope")
+            args = arguments if isinstance(arguments, dict) else {}
+            if data.get("device_id"):
+                with self.store.connect() as db:
+                    sub = db.execute("SELECT * FROM event_subscriptions WHERE id=?", (subscription,)).fetchone()
+                if not self.subscription_valid(sub, project) or args.get("project_id") != project:
+                    raise PermissionError("Execução central restrita ao projeto reivindicado e à inscrição ativa.")
             if not scope:
                 continue
             page = scope["page"]
-            args = arguments if isinstance(arguments, dict) else {}
             if args.get("project_id") != project:
                 raise PermissionError("Consulta contextual restrita ao projeto reivindicado.")
             if name == "git_status" and name in PROFILES[page][3]:
@@ -434,6 +525,10 @@ class Events:
                 raise PermissionError("Ação fora da reivindicação operacional.")
             if args is None:
                 return self.canvas_status(data)
+            if data.get("device_id"):
+                sub = db.execute("SELECT * FROM event_subscriptions WHERE id=?", (row[3],)).fetchone()
+                if not self.subscription_valid(sub, project):
+                    raise PermissionError("Inscrição do dispositivo indisponível.")
             if row[6] != "running":
                 raise ValueError("Solicitação encerrada.")
             action = validate_canvas_action(args, CanvasContext.model_validate(scope["canvas"])).model_dump()
@@ -467,6 +562,10 @@ class Events:
                     raise ValueError("Ação indisponível; não reaplique.")
                 if not self.oauth.connections.allowed(row[4]):
                     raise PermissionError("Conexão revogada.")
+                if data.get("device_id"):
+                    sub = db.execute("SELECT * FROM event_subscriptions WHERE id=?", (row[3],)).fetchone()
+                    if not self.subscription_valid(sub, project):
+                        raise PermissionError("Inscrição do dispositivo indisponível.")
                 action["state"] = "taken"
                 result = {"id": identifier, "project_id": project, "canvas_action": {"id": action["id"], **action["action"]}}
             else:
@@ -554,7 +653,7 @@ class Events:
                 if not self.project_allowed(owner, project):
                     raise PermissionError("Projeto indisponível.")
                 if request.method == "GET":
-                    return JSONResponse({"subscribed": bool(self.subscriptions(owner, project)),
+                    return JSONResponse({**self.subscription_status(owner, project),
                                          "requests": [self.public(r) for r in self.rows(owner, project)],
                                          "csrf_token": self.oauth.management_csrf(request, user)}, headers=headers)
                 if not hmac.compare_digest(request.headers.get("x-csrf-token", ""), self.oauth.management_csrf(request, user)):
@@ -648,7 +747,7 @@ class Events:
                 raise ValueError("Use o endpoint contextual.")
             if action == "status":
                 return JSONResponse({"project_id": project_id, "project_name": project_name,
-                    "subscribed": bool(self.subscriptions(owner, project_id)),
+                    **self.subscription_status(owner, project_id),
                     "online": self.bridge.online(device["id"]), "contextual_version": CONTEXTUAL_VERSION, "flowchart_version": FLOWCHART_VERSION}, headers=headers)
             identifier = body.get("id")
             if not isinstance(identifier, str) or uuid.UUID(identifier).hex != identifier:
@@ -657,7 +756,7 @@ class Events:
                 if not self.bridge.online(device["id"]):
                     raise ValueError("Okestre Local desconectado.")
                 if not self.subscriptions(owner, project_id):
-                    raise ValueError("Configure a inscrição ChatGPT Work para este projeto no Connect.")
+                    raise ValueError("Configure a inscrição ChatGPT Work para este dispositivo ou projeto no Connect.")
                 self.submit(owner, project_id, body.get("prompt"), identifier, scope=body.get("context"))
                 result = await self.dispatch(owner, project_id, identifier)
             elif action in {"take_canvas", "ack_canvas"}:

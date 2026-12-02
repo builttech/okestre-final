@@ -1,6 +1,9 @@
 """Single-worker authenticated relay. Payloads and pending calls are memory-only."""
 import asyncio
 import hashlib
+import html
+import re
+from urllib.parse import urlencode
 import hmac
 import json
 import secrets
@@ -14,7 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from pydantic import ValidationError
-from starlette.responses import JSONResponse, FileResponse
+from starlette.responses import JSONResponse, FileResponse, HTMLResponse, RedirectResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocketDisconnect
 from sqlalchemy.exc import IntegrityError
@@ -36,6 +39,9 @@ class DeviceStore:
                     created REAL NOT NULL, revoked REAL);
                 CREATE TABLE IF NOT EXISTS pairing (
                     code_hash TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, expires REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS desktop_enrollment (
+                    ticket TEXT PRIMARY KEY, proof_hash TEXT NOT NULL, name TEXT NOT NULL,
+                    expires REAL NOT NULL, owner TEXT, state TEXT NOT NULL DEFAULT 'pending');
             """)
             # Additive SQLite migration: older tokens remain valid with no automatic expiry.
             self._add_columns(db, "devices", {
@@ -120,6 +126,57 @@ class DeviceStore:
                 (identifier, row["owner"], row["name"], self.digest(token),
                  created, expires_at))
         return {"device_id": identifier, "token": token}
+
+    def begin_enrollment(self, name):
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100:
+            raise BridgeError("invalid_name")
+        ticket, proof = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
+        expires = time.time() + 600
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM desktop_enrollment WHERE expires<=?", (time.time(),))
+            if db.execute("SELECT COUNT(*) FROM desktop_enrollment").fetchone()[0] >= 256:
+                raise BridgeError("enrollment_busy")
+            db.execute("INSERT INTO desktop_enrollment(ticket,proof_hash,name,expires) VALUES (?,?,?,?)",
+                       (ticket, self.digest(proof), name.strip(), expires))
+        return {"ticket": ticket, "proof": proof, "expires_in": 600, "interval": 3}
+
+    def enrollment(self, ticket):
+        if not isinstance(ticket, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", ticket):
+            return None
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM desktop_enrollment WHERE ticket=? AND expires>?",
+                             (ticket, time.time())).fetchone()
+        return dict(row) if row else None
+
+    def approve_enrollment(self, ticket, owner, decision):
+        if decision not in ("allow", "deny"):
+            raise BridgeError("invalid_decision")
+        with self.connect() as db:
+            changed = db.execute("UPDATE desktop_enrollment SET owner=?,state=? WHERE ticket=? AND state='pending' AND expires>?",
+                                 (str(owner), "approved" if decision == "allow" else "denied", ticket, time.time()))
+            return changed.rowcount == 1
+
+    def poll_enrollment(self, ticket, proof, active_subject, *, cancel=False):
+        if not isinstance(ticket, str) or not isinstance(proof, str) or len(proof) != 64 or len(ticket) != 43:
+            raise BridgeError("enrollment_invalid")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM desktop_enrollment WHERE ticket=? AND expires>?", (ticket,time.time())).fetchone()
+            if not row or not hmac.compare_digest(row["proof_hash"], self.digest(proof)):
+                raise BridgeError("enrollment_invalid")
+            if cancel:
+                db.execute("DELETE FROM desktop_enrollment WHERE ticket=?", (ticket,))
+                return {"state": "cancelled"}
+            if row["state"] == "pending":
+                return {"state": "pending"}
+            db.execute("DELETE FROM desktop_enrollment WHERE ticket=?", (ticket,))
+            if row["state"] != "approved" or not active_subject(row["owner"]):
+                return {"state": "denied"}
+            token, identifier = secrets.token_urlsafe(48), uuid.uuid4().hex
+            db.execute("INSERT INTO devices(id,owner,name,token_hash,created,expires_at) VALUES (?,?,?,?,?,NULL)",
+                       (identifier,row["owner"],row["name"],self.digest(token),time.time()))
+            return {"state": "connected", "device_id": identifier, "token": token}
 
     def authenticate(self, token):
         with self.connect() as db:
@@ -457,6 +514,72 @@ class LocalBridge:
             return JSONResponse({"detail": "device_not_authorized"}, 401, headers={"Cache-Control": "no-store"})
         return JSONResponse({"online": self.online(device["id"])}, headers={"Cache-Control": "no-store"})
 
+    async def enrollment_api(self, request):
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+        try:
+            raw = bytearray()
+            async for chunk in request.stream():
+                raw.extend(chunk)
+                if len(raw) > 4096:
+                    raise BridgeError("invalid_request")
+            body = json.loads(raw)
+            if not isinstance(body, dict):
+                raise BridgeError("invalid_request")
+            if request.url.path.endswith("/begin") and set(body) == {"name"}:
+                return JSONResponse(self.store.begin_enrollment(body["name"]), headers=headers)
+            if request.url.path.endswith(("/poll", "/cancel")) and set(body) == {"ticket", "proof"}:
+                result = self.store.poll_enrollment(body["ticket"], body["proof"], self.oauth.active_subject,
+                                                    cancel=request.url.path.endswith("/cancel"))
+                return JSONResponse(result, headers=headers)
+            raise BridgeError("invalid_request")
+        except (ValueError, TypeError, BridgeError):
+            return JSONResponse({"detail": "enrollment_unavailable"}, 400, headers=headers)
+
+    async def enrollment_consent(self, request):
+        headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+                   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+                   "X-Frame-Options": "DENY"}
+        ticket = request.query_params.get("ticket", "")
+        pending = self.store.enrollment(ticket)
+        if not pending or pending["state"] != "pending":
+            return HTMLResponse("Solicitação indisponível. Retorne ao Okestre Desktop.", 400, headers=headers)
+        user = self.oauth.current_user(request)
+        if not user:
+            return RedirectResponse("/login?" + urlencode({"next": "/device-enrollment?" + urlencode({"ticket": ticket})}), 303, headers=headers)
+        if user.role != "root" or not self.oauth.active_subject(str(user.id)):
+            return HTMLResponse("Conta sem autorização.", 403, headers=headers)
+        csrf = self.oauth.management_csrf(request, user)
+        # Bind the form to this exact enrollment, not just the browser session.
+        signature = hmac.new(csrf.encode(), ticket.encode(), hashlib.sha256).hexdigest()
+        if request.method == "POST":
+            raw = bytearray()
+            async for chunk in request.stream():
+                raw.extend(chunk)
+                if len(raw) > 4096:
+                    return HTMLResponse("Solicitação inválida.", 400, headers=headers)
+            from urllib.parse import parse_qs
+            try:
+                form = parse_qs(raw.decode("utf-8"), max_num_fields=4)
+            except (ValueError, UnicodeError):
+                return HTMLResponse("Solicitação inválida.", 400, headers=headers)
+            if not hmac.compare_digest(form.get("csrf", [""])[0], signature):
+                return HTMLResponse("Autorização inválida.", 403, headers=headers)
+            decision = form.get("decision", [""])[0]
+            if decision not in ("allow", "deny") or not self.store.approve_enrollment(ticket, user.id, decision):
+                return HTMLResponse("Solicitação indisponível.", 400, headers=headers)
+            return HTMLResponse("<!doctype html><html lang='pt-BR'><meta charset='utf-8'><title>Okestre Connect</title><h1>" +
+                                ("Computador autorizado" if decision == "allow" else "Conexão cancelada") +
+                                "</h1><p>Retorne ao Okestre Desktop. Você pode fechar esta aba.</p></html>", headers=headers)
+        name = html.escape(pending["name"])
+        account = html.escape(getattr(user, "email", str(user.id)))
+        verification = ticket[-8:].upper()
+        return HTMLResponse(f"""<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Autorizar computador · Okestre</title>
+<style>body{{font:15px system-ui;background:#111;color:#eee;margin:0;padding:24px}}main{{max-width:480px;margin:8vh auto;border:1px solid #444;padding:28px;border-radius:16px}}p{{line-height:1.6;overflow-wrap:anywhere}}button{{padding:12px 20px;margin:8px 8px 0 0;cursor:pointer}}code{{font-size:20px;letter-spacing:2px}}</style>
+<main><small>OKESTRE CONNECT</small><h1>Autorizar este computador</h1><p>Conta: <strong>{account}</strong><br>Computador: <strong>{name}</strong></p>
+<p>Confira se o identificador abaixo coincide com o exibido no Okestre Desktop que você acabou de abrir.</p><p><code>{verification}</code></p>
+<p>O dispositivo permanece conectado até ser revogado. Nenhum projeto é compartilhado automaticamente por esta autorização; configure as permissões no Desktop. Não autorize uma solicitação que você não iniciou.</p>
+<form method="post"><input type="hidden" name="csrf" value="{signature}"><button name="decision" value="deny">Cancelar</button><button name="decision" value="allow">Autorizar computador</button></form></main></html>""", headers=headers)
+
     def routes(self, page_response=None):
         async def page(request):
             user = self.oauth.current_user(request)
@@ -465,7 +588,11 @@ class LocalBridge:
             if page_response is not None:
                 return page_response()
             return FileResponse(Path(__file__).parent / "static" / "local-devices.html", headers={"Cache-Control": "no-store"})
-        return [Route("/api/local/status", self.device_status), Route("/connect-device", page), Route("/local-devices", page), Route("/api/local/devices", self.manage),
+        return [Route("/device-enrollment", self.enrollment_consent, methods=["GET", "POST"]),
+                Route("/api/local/enrollment/begin", self.enrollment_api, methods=["POST"]),
+                Route("/api/local/enrollment/poll", self.enrollment_api, methods=["POST"]),
+                Route("/api/local/enrollment/cancel", self.enrollment_api, methods=["POST"]),
+                Route("/api/local/status", self.device_status), Route("/connect-device", page), Route("/local-devices", page), Route("/api/local/devices", self.manage),
                 Route("/api/local/claim", self.manage, methods=["POST"]),
                 Route("/api/local/{action}", self.manage, methods=["POST"]),
                 WebSocketRoute("/api/local/connect", self.websocket)]

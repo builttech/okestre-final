@@ -182,7 +182,11 @@ def request_work(config, project_path, body, transport=requests.post):
 def status_fields(data):
     return {**{key: data[key] for key in ("project_id", "project_name", "subscribed", "online")},
             "contextual_version": data.get("contextual_version", 0),
-            "flowchart_version": data.get("flowchart_version", 0)}
+            "flowchart_version": data.get("flowchart_version", 0),
+            "device_events_version": data.get("device_events_version", 0),
+            "device_id": data.get("device_id"),
+            "subscription_scope": data.get("subscription_scope", "project" if data["subscribed"] else "none"),
+            "subscription_expires_at": data.get("subscription_expires_at")}
 
 
 def parse_status(response):

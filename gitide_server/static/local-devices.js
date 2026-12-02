@@ -177,12 +177,14 @@
     clearTimeout(retryTimer);
     const seq=++chatgptSeq, project=chatgptProject.value;
     el('chatgpt-send').disabled=true;
+    const deviceId=projects.find(p=>String(p.id)===project)?.device_id;
+    el('chatgpt-device-id').textContent=deviceId?'device_id: '+deviceId:'Selecione um projeto para identificar seu computador.';
     if(!project){el('chatgpt-subscription').textContent='Selecione o projeto que será utilizado pelo ChatGPT.';el('chatgpt-history').replaceChildren();return;}
     try{
       const data=await requestJob(project);
       if(seq!==chatgptSeq)return;
       requestCsrf=data.csrf_token;
-      el('chatgpt-subscription').textContent=data.subscribed?'Assinatura Work ativa.':'Sem assinatura ativa. Configure a conexão inicial.';
+      el('chatgpt-subscription').textContent=data.subscribed?(data.subscription_scope==='device'?'Assinatura Work central ativa para este dispositivo.':'Assinatura Work individual ativa.'):'Sem assinatura ativa. Configure a conexão inicial.';
       const history=el('chatgpt-history');history.replaceChildren();
       let active=false;
       for(const job of data.requests){

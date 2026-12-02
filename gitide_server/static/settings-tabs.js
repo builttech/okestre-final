@@ -314,6 +314,7 @@
     {id:'security-rules', icon:'lock-keyhole', title:'Security Rules', description:'Revise as diretrizes e os prompts de segurança do projeto.', group:'Qualidade e segurança'},
     {id:'project-delete', icon:'trash-2', title:'Excluir projeto', description:'Remova permanentemente o projeto ativo e seus arquivos.', group:'Zona de risco'}
   ];
+  if (window.OKESTRE_INTEGRATED_ENGINE) settingsSections.splice(settingsSections.findIndex(s=>s.id==='mcp-connections'),0,{id:'desktop-connections',icon:'monitor',title:'Conexões e permissões',description:'Gerencie a conexão persistente do computador e as permissões dos projetos.',group:'Conexões'});
   let activeSettingsSection = null;
   function setActiveTab(tabName, focus = true) {
     if (tabName === 'project-delete') { openProjectDeletion(); return; }
@@ -353,6 +354,7 @@
     if (tabName === 'skills') window.okestreSkills?.load();
     if (tabName === 'prompt-copy') refreshPromptCopyFromProject();
 
+    if (tabName === 'desktop-connections') window.okestreDesktopConnections?.load();
     if (tabName === 'mcp-connections') window.mcpConnectionsPanel?.load();
     if (tabName === 'mcp-audit') window.mcpAuditPanel?.load();
     if (tabName === 'integrations') window.integrationsPanel?.load();
@@ -1118,6 +1120,11 @@
     content.appendChild(skillsPanel);
     content.appendChild(agentPanel);
     content.appendChild(gptPanel);
+    if (window.OKESTRE_INTEGRATED_ENGINE) {
+      const connections=createPanel('desktop-connections',false);
+      connections.id='desktop-connections-panel';
+      content.appendChild(connections);
+    }
     content.appendChild(mcpPanel);
     content.appendChild(auditPanel);
     content.appendChild(integrationsPanel);
@@ -1135,6 +1142,10 @@
       }
     };
     setActiveTab(null, false);
+    if(window.OKESTRE_INTEGRATED_ENGINE && new URL(location.href).searchParams.get('settings')==='connections') {
+      if(typeof window.switchTab==='function') window.switchTab('tab-settings');
+      setActiveTab('desktop-connections',false);
+    }
     if (new URL(location.href).searchParams.get('supabase') === 'connected') setActiveTab('integrations', false);
 
     

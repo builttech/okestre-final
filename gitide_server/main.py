@@ -287,7 +287,7 @@ async def require_authenticated_session(request: Request, call_next):
         return await call_next(request)
     if path in oauth_public_paths:
         return await call_next(request)
-    public_paths = {"/login", "/api/auth/login", "/favicon.ico", "/api/local/claim", "/api/local/status"}
+    public_paths = {"/login", "/api/auth/login", "/favicon.ico", "/api/local/claim", "/api/local/status", "/device-enrollment", "/api/local/enrollment/begin", "/api/local/enrollment/poll", "/api/local/enrollment/cancel"}
     if request.method == "OPTIONS":
         return await call_next(request)
     if path in public_paths:
@@ -608,7 +608,7 @@ def resolve_project_delete_path(project_path: str) -> str:
 def get_login_page(request: Request):
     """Tela de autenticação do Act IA."""
     next_path = request.query_params.get("next", "")
-    if not re.fullmatch(r"/oauth/consent\?ticket=[A-Za-z0-9_-]+", next_path):
+    if not re.fullmatch(r"/(?:oauth/consent|device-enrollment)\?ticket=[A-Za-z0-9_-]+", next_path):
         next_path = "/"
     if get_current_user_from_request(request):
         return RedirectResponse(url=next_path, status_code=status.HTTP_303_SEE_OTHER)

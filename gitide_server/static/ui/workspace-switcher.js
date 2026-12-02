@@ -310,7 +310,8 @@
 
         if (action === 'local-devices') {
           closeMenu(root);
-          window.location.assign('/connect-device');
+          if (window.OKESTRE_INTEGRATED_ENGINE && window.okestreSettings) window.okestreSettings.openSection('desktop-connections');
+          else window.location.assign(window.OKESTRE_DESKTOP_KEY ? '/local-devices' : '/connect-device');
           return;
         }
 

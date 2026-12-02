@@ -70,7 +70,7 @@ def panel_page():
     # Package assets together so proxy/browser caches cannot leave a bare panel.
     html = html.replace('<link rel="stylesheet" href="/static/local-devices.css?v=3">',
                         "<style>" + css + "</style>")
-    html = html.replace('<script src="/static/local-devices.js?v=2" defer></script>', "")
+    html = html.replace('<script src="/static/local-devices.js?v=3" defer></script>', "")
     html = html.replace("</body>", "<script>" + script + "</script></body>")
     return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 

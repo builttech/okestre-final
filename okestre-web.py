@@ -25,7 +25,7 @@ def main():
         parser.exit(1, 'Perfil em uso. Feche o Okestre Desktop ou o servidor Web antes de iniciar.\n')
     try:
         from okestre_desktop.runtime import Runtime
-        runtime = Runtime(home, args.agent_home, port=args.port)
+        runtime = Runtime(home, args.agent_home, port=args.port, integrated_agent=True)
 
         def choose_agent():
             import tkinter as tk

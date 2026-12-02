@@ -26,7 +26,20 @@ def desktop(tmp_path, request):
     script = '''import sys,time,json
 from pathlib import Path
 from okestre_desktop.runtime import Runtime
-r=Runtime(sys.argv[1],sys.argv[2])
+integrated=len(sys.argv)>5 and sys.argv[5]=='integrated-engine'
+r=Runtime(sys.argv[1],sys.argv[2],integrated_agent=integrated)
+if integrated:
+ import asyncio,threading
+ class Relay:
+  def __init__(self,config,status):
+   self.stopping=threading.Event()
+   self.status=status
+  async def run(self):
+   self.status("Conectado")
+   while not self.stopping.is_set():await asyncio.sleep(.05)
+ r.local_engine.relay_factory=Relay
+ r.local_engine.resolve=lambda data,path,body:{"project_id":71,"subscribed":True}
+
 if len(sys.argv)>5 and sys.argv[5]=='mock-agent':
  from gitide_server import agent
  async def mock_run(*args, **kwargs):
@@ -72,7 +85,8 @@ finally:r.close()
             stop.touch()
             try: process.wait(15)
             except subprocess.TimeoutExpired: process.kill(); process.wait()
-    assert agent.file.read_bytes() == before
+    if getattr(request, 'param', '') != 'integrated-engine':
+        assert agent.file.read_bytes() == before
 
 
 def test_chatgpt_work_opens_paired_connect(desktop):

@@ -4,7 +4,7 @@
 
 No diretório do projeto, execute `npm run dev:web`. O navegador padrão abre automaticamente o Okestre em `http://127.0.0.1:8765/`, utilizando o backend Python e os arquivos estáticos diretamente do código-fonte. A sessão inicial é autenticada por um endereço de uso único; não compartilhe esse endereço. O listener é restrito ao loopback e conserva os controles de origem e autenticação do Desktop.
 
-O modo Web utiliza o mesmo perfil `%LOCALAPPDATA%/OkestreDesktop` e a mesma trava de instância do Desktop. Feche o aplicativo instalado antes de iniciar; não utilize os dois simultaneamente. Para perfil separado ou outra porta, execute `npm run dev:web -- --home outputs/web-dev-home --port 8766`.
+O modo Web também inicia o Local Engine integrado e disponibiliza Configurações → Conexões e permissões. O modo Web utiliza o mesmo perfil `%LOCALAPPDATA%/OkestreDesktop` e a mesma trava de instância do Desktop. Feche o aplicativo instalado antes de iniciar; não utilize os dois simultaneamente. Para perfil separado ou outra porta, execute `npm run dev:web -- --home outputs/web-dev-home --port 8766`.
 
 Alterações em CSS/JS/HTML da aplicação principal: salve e recarregue o navegador. Alterações Python: salve os projetos, encerre o servidor com Ctrl+C e execute novamente. Alterações no Builder: salve e feche o servidor, execute `npm run dev:builder` (compila somente o Builder e executa seus testes específicos) e reinicie o modo Web. Para o editor de documentos, execute `npm run build:documents` e recarregue a página. Não é necessário gerar o instalador em nenhuma dessas etapas. O navegador não possui a integração de janela/atualizações automáticas do Electron. Salve o trabalho antes de recarregar ou encerrar o servidor.
 
@@ -61,7 +61,7 @@ Extraia a pasta inteira do ZIP e abra `OkestreDesktop.exe`. Mantenha `_internal`
 
 ## Projetos e operação
 
-Use o cadastro e o seletor de projetos da interface original. As pastas já registradas no agente são importadas no primeiro carregamento do aplicativo. Projetos adicionados no Desktop não são compartilhados silenciosamente. Ao enviar a primeira solicitação pelo ChatGPT Work em uma pasta ainda não autorizada, o Desktop instalado exibe uma confirmação nativa com o caminho exato e opções de leitura ou edição. O pareamento do agente é reutilizado e o Connect reconhece o vínculo automaticamente. A autorização é persistente; não se repete a cada solicitação. No modo Web de desenvolvimento, use o agente existente para autorizar novas pastas. A inscrição Work permanece específica por projeto e respeita as permissões OAuth existentes.
+Use o cadastro e o seletor de projetos da interface original. As pastas já registradas no agente são importadas no primeiro carregamento do aplicativo. No Desktop Electron e no Web local, use Configurações → Conexões e permissões para definir uma política persistente (desativada por padrão, leitura ou leitura e edição) e permissões individuais. A política se aplica aos projetos cadastrados sem decisão de acesso e aos futuros, nunca amplia permissões existentes nem restaura compartilhamentos removidos. O vínculo remoto é resolvido automaticamente quando o Connect suporta device-resolve. A inscrição Work pode ser central por dispositivo mediante autorização OAuth explícita para projetos atuais e futuros; inscrições individuais continuam compatíveis. Em Conexões e permissões, copie as instruções da automação central e acompanhe o status e o prazo de renovação. O Desktop não cria a inscrição no cliente ChatGPT por conta própria.
 
 Arquivos, documentos e Git usam as operações da aplicação original, executadas no computador. O terminal abre comandos na pasta do projeto, usando o usuário Windows e suas credenciais. A interface acompanha processos longos e permite encerrá-los, sem o limite de 30 segundos. A saída conserva os últimos 64 KB. Ao fechar o Desktop, os processos iniciados por esse terminal são encerrados.
 
@@ -69,7 +69,7 @@ Os módulos de IA, banco de dados e integrações continuam com seus formulário
 
 ## Agente e VM
 
-A página de dispositivos abre o painel de conexão do Desktop: consulte o status, selecione e abra o `OkestreLocal.exe` existente ou acesse a VM. O agente continua separado, com seu mesmo pareamento e configuração. Se já estiver em execução, use seu ícone na bandeja.
+No Desktop Electron e no Web local, a página de dispositivos abre a seção nativa Conexões e permissões. O motor local é executado no backend do Desktop, reutilizando o arquivo protegido por DPAPI e o bloqueio exclusivo do agente antigo. Encerre o Okestre Local anterior pela bandeja uma única vez para que o motor integrado assuma a conexão. Na primeira conexão, use Conectar com minha conta e autorize o computador no navegador; o Connect atualizado entrega automaticamente a credencial persistente. O código legado continua disponível para servidores anteriores. Não é necessário abrir o agente separado. Pausar impede novas operações; operações já iniciadas devem ser conferidas. O modo legado permanece disponível para execução não integrada.
 
 O status usa o endpoint autenticado `GET /api/local/status` da VM. Uma versão antiga do servidor pode mostrar status indisponível. O token do agente é somente lido para essa consulta e não é enviado à interface.
 
@@ -79,7 +79,7 @@ O status usa o endpoint autenticado `GET /api/local/status` da VM. Uma versão a
 - Agente: `%LOCALAPPDATA%\OkestreLocal`, preservado.
 - Projetos: suas pastas originais no computador.
 
-O servidor embutido escuta somente em `127.0.0.1`, numa porta livre. A janela recebe uma sessão por endereço de uso único. O HOME do Windows não é substituído, preservando os locais das credenciais Git. Fechar o Desktop não encerra o agente separado. A VM continua responsável pela conexão com o ChatGPT.
+O servidor embutido escuta somente em `127.0.0.1`, numa porta livre. A janela recebe uma sessão por endereço de uso único. O HOME do Windows não é substituído, preservando os locais das credenciais Git. Fechar o Desktop encerra o motor local integrado; se estiver usando o modo legado, o agente separado continua com seu ciclo de vida próprio. A VM continua responsável pela conexão com o ChatGPT.
 
 ## Desenvolvimento
 

@@ -4,12 +4,18 @@
 
 O Okestre Connect utiliza o mesmo endpoint OAuth /mcp/ e o mesmo relay do
 Okestre Local. Após atualizar o Connect, reescaneie o plugin no ChatGPT.
-O novo evento `okestre.request.created` aceita o filtro obrigatório
-`project_id`. Uma inscrição Work ativa por conta/projeto é permitida.
-Não há envio a conversas comuns nem login automatizado no ChatGPT.
+O evento legado `okestre.request.created` aceita o filtro obrigatório
+`project_id`. O evento central `okestre.device.request.created` aceita
+`device_id` e cobre os projetos atuais e futuros autorizados desse computador.
+Uma inscrição ativa por conta e escopo é permitida. O Connect prioriza a
+inscrição do dispositivo; a individual continua como fallback, sem duplicar
+a entrega. Não há envio a conversas comuns nem login automatizado no ChatGPT.
 
-1. Em ChatGPT Work (Web ou Desktop Cloud), abra uma conversa com o plugin
-   Okestre e peça para monitorar o evento para o ID exato do projeto.
+1. Em ChatGPT Work, use o plugin Okestre atualizado. Em Configurações →
+   Conexões e permissões, copie as instruções de inscrição central do Desktop
+   para uma automação Work com o device_id exato. A autorização OAuth deve
+   incluir explicitamente projetos atuais e futuros; autorizações limitadas
+   continuam usando o evento individual por project_id.
 2. Configure a conversa para, ao receber o evento, chamar
    `chatgpt_claim_request` com project_id e request_id; se a chamada falhar,
    não executar novamente. Trabalhar apenas no projeto retornado, validar
@@ -52,8 +58,38 @@ pastas, mediante confirmação explícita de leitura/edição; o modo Web
 requer autorização pelo agente. O agente sincroniza a configuração
 persistente. Servidores antigos mantêm compatibilidade para vínculos
 existentes, mas precisam de atualização para novos vínculos automáticos.
-A inscrição MCP Events e o escopo OAuth continuam específicos por projeto;
-a autorização da pasta não cria uma assinatura Work nem amplia OAuth.
+A autorização de uma pasta não cria uma inscrição Work nem amplia OAuth.
+Com uma inscrição central existente, o vínculo de um projeto novo já autorizado
+passa a ser elegível automaticamente. O dispositivo é identificado pelo ID
+persistente, nunca pelo IP. O Desktop apresenta status e prazo da última
+consulta ao Connect.
+
+### Inscrição central por dispositivo
+
+A inscrição central exige uma conexão OAuth do mesmo titular com autorização
+explícita para projetos atuais e futuros. Cada solicitação mantém seu
+project_id real, request_id e vínculo à inscrição selecionada. O evento
+transporta também device_id. Não há fan-out: se ambos os escopos estiverem
+ativos, o central é selecionado uma única vez; se não estiver disponível,
+o legado pode atender novas solicitações elegíveis. Retentativas de uma
+solicitação existente mantêm sua inscrição original.
+
+O Connect verifica titular, dispositivo, pasta anunciada, revogação, validade
+da inscrição e escopo OAuth antes da entrega e da reivindicação. Durante a
+execução central, as ferramentas comuns da conexão reivindicante exigem o
+project_id do pedido; não se deve usar list_projects nem operar outro projeto.
+Os contratos contextuais continuam mais restritivos. Apenas uma solicitação
+central pode ficar aberta por conexão OAuth; não são enfileiradas outras
+execuções nessa conexão. Controles de conclusão mantêm a validação do token
+de reivindicação. A restrição não substitui as aprovações de terminal e não
+isola operações já iniciadas nem outras conexões OAuth.
+
+A identidade do computador pode ser permanente, mas a inscrição MCP mantém
+o contrato de renovação existente, com validade máxima de 24 horas e
+refreshBefore. O cliente Work precisa renovar a inscrição; não se fabricam
+assinaturas locais. A criação inicial da automação e sua renovação em produção
+dependem do cliente ChatGPT. Uma inscrição expirada/revogada não pode liberar
+novas operações centrais. A execução abandonada deve ser reconciliada.
 
 ### Consulta contextual pelo ChatGPT Work
 

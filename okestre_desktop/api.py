@@ -46,6 +46,8 @@ class DesktopAPI:
         items = [dict(p, shared=False) for p in self._settings['projects']]
         settings = self._agent.load()
         for root in settings.get('roots', {}).values():
+            if root.get('desktop_managed'):
+                continue  # Managed shares never recreate deleted workspace records.
             path = os.path.abspath(root['path'])
             existing = next((p for p in items if os.path.normcase(p['path']) == os.path.normcase(path)), None)
             if existing:

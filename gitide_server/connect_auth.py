@@ -158,7 +158,7 @@ class LoginRequest(BaseModel):
 def get_login_page(request: Request):
     """Tela de autenticação do Act IA."""
     next_path = request.query_params.get("next", "")
-    if not re.fullmatch(r"/oauth/consent\?ticket=[A-Za-z0-9_-]+", next_path):
+    if not re.fullmatch(r"/(?:oauth/consent|device-enrollment)\?ticket=[A-Za-z0-9_-]+", next_path):
         next_path = "/connect-device"
     if get_current_user_from_request(request):
         return RedirectResponse(url=next_path, status_code=status.HTTP_303_SEE_OTHER)

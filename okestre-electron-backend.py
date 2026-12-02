@@ -56,7 +56,7 @@ def main():
     home.mkdir(parents=True, exist_ok=True)
     with Config(home / 'instance').single_instance():
         from okestre_desktop.runtime import Runtime
-        runtime = Runtime(home, args.agent_home)
+        runtime = Runtime(home, args.agent_home, integrated_agent=True)
         runtime.native._choose_file = choose_file
         runtime.native._confirm_work_share = confirm_work_share
         try:

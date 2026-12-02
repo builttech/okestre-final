@@ -261,7 +261,7 @@
     }
     entry.workStatus={message:'Connect: '+status.project_name+' (#'+status.project_id+') · '+(!status.online?'Offline':status.subscribed?'Conectado':'Inscrição Work pendente')};
     if(!entry.page&&String(entry.projectId)===String(state.activeProjectId))renderChats();
-    if(!recover&&!status.subscribed)throw Error('Sem inscrição ativa do ChatGPT Work para '+status.project_name+' (#'+status.project_id+'). Configure o evento okestre.request.created no ChatGPT Work; use Configurar ChatGPT Work para conferir.');
+    if(!recover&&!status.subscribed)throw Error('Sem inscrição ativa do ChatGPT Work para '+status.project_name+' (#'+status.project_id+'). '+(status.device_events_version===1?'Configure a inscrição central okestre.device.request.created em Conexões e permissões.':'Configure o evento okestre.request.created no ChatGPT Work; use Configurar ChatGPT Work para conferir.')+'');
     if(!recover&&!status.online)throw Error('Okestre Local está desconectado do Connect.');
     if(signal.aborted||!activeWork())throw Error('O contexto ativo mudou.');
     if(entry.page&&!recover&&status.contextual_version!==1)throw Error('Atualize o Connect para habilitar a consulta contextual ChatGPT Work.');

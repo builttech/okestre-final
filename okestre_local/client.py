@@ -18,12 +18,14 @@ class Agent:
         self.status = status or (lambda message: None)
         self.executor = Executor({}, config.home)
 
-    async def session(self, settings):
+    async def session(self, settings, version=None):
         base = server_url(settings["server"])
         url = ("wss" if base.startswith("https:") else "ws") + base[base.index(":"):] + "/api/local/connect"
         roots = settings.get("roots", {})
         self.executor.roots = roots
-        version = self.config.file.stat().st_mtime_ns
+        version = self.config.file.stat().st_mtime_ns if version is None else version
+        if self.config.file.stat().st_mtime_ns != version:
+            return
         async with connect(url, additional_headers={"Authorization": "Bearer " + settings["token"]},
                            max_size=MAX_MESSAGE, max_queue=8, open_timeout=15, close_timeout=3,
                            ping_interval=15, ping_timeout=20, compression=None) as socket:
@@ -77,13 +79,17 @@ class Agent:
         delay = 1
         while not self.stopping.is_set():
             try:
+                version = self.config.file.stat().st_mtime_ns if self.config.file.exists() else None
                 settings = self.config.load()
+                latest = self.config.file.stat().st_mtime_ns if self.config.file.exists() else None
+                if latest != version:
+                    continue
                 if not settings.get("token") or settings.get("paused"):
                     self.status("Pausado" if settings.get("paused") else "Configure o pareamento")
                     await asyncio.sleep(1)
                     continue
                 started = time.monotonic()
-                await self.session(settings)
+                await self.session(settings, version)
                 if time.monotonic() - started > 30:
                     delay = 1
             except Exception:

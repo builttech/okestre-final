@@ -15,7 +15,7 @@ from okestre_local.terminal import Terminal
 
 
 class Runtime:
-    def __init__(self, home, agent_home=None, *, port=0):
+    def __init__(self, home, agent_home=None, *, port=0, integrated_agent=False):
         self.home=Path(home).resolve()
         self.home.mkdir(parents=True,exist_ok=True)
         self.sock=socket.socket()
@@ -42,6 +42,10 @@ class Runtime:
         from .builder import BuilderManager
         self.builder=BuilderManager(self.home,self.origin)
         self._import_projects()
+        self.local_engine = None
+        if integrated_agent:
+            from .local_engine import LocalEngine
+            self.local_engine = LocalEngine(self.native._agent, self._workspace_catalog, desktop_home=self.home)
         from .qa_bridge import QABridge
         self.qa_bridge=QABridge(self)
         root=Path(__file__).resolve().parent
@@ -66,14 +70,14 @@ class Runtime:
                 response.set_cookie('gitide_session',cookie,httponly=True,samesite='strict')
                 return response
             if not existing.get_current_user_from_request(request):
-                if path=='/desktop/action':
+                if path in ('/desktop/action','/desktop/chatgpt-work'):
                     return JSONResponse({'detail':'desktop_session_required'},401)
                 return await call_next(request)
             if path in ('/','/design-canvas') and request.method=='GET':
                 name='index.html' if path=='/' else 'konva-designer.html'
                 html=(Path(existing.STATIC_DIR)/name).read_text(encoding='utf-8')
                 for url,local in self.assets.items(): html=html.replace(url,local)
-                html=html.replace('</body>',f'<script>window.OKESTRE_DESKTOP_KEY={json.dumps(self.secret)};</script><script src="/desktop/assets/full.js"></script><link rel="stylesheet" href="/desktop/assets/ai-account.css"><script defer src="/desktop/assets/ai-account.js"></script></body>')
+                html=html.replace('</body>',f'<script>window.OKESTRE_DESKTOP_KEY={json.dumps(self.secret)};window.OKESTRE_INTEGRATED_ENGINE={json.dumps(self.local_engine is not None)};</script><link rel="stylesheet" href="/desktop/assets/connections.css"><script defer src="/desktop/assets/connections.js"></script><script src="/desktop/assets/full.js"></script><link rel="stylesheet" href="/desktop/assets/ai-account.css"><script defer src="/desktop/assets/ai-account.js"></script></body>')
                 return HTMLResponse(html,headers={'Cache-Control':'no-store'})
             # Work subscriptions live on the paired Connect, not on loopback.
             if path=='/chatgpt-work' and request.method=='GET':
@@ -90,6 +94,8 @@ class Runtime:
                 except Exception:
                     return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>ChatGPT Work — Okestre</title><body><h1>Connect indisponível</h1><p>Confira o pareamento e o endereço do servidor Connect no Okestre Local.</p><a href="/local-devices">Configurar conexão</a></body></html>', status_code=409,
                                         headers={'Cache-Control':'no-store'})
+            if path=='/local-devices' and self.local_engine:
+                return RedirectResponse('/?settings=connections',303,headers={'Cache-Control':'no-store'})
             if path=='/local-devices':
                 html=(root/'ui'/'connection.html').read_text(encoding='utf-8').replace('__DESKTOP_KEY__',self.secret)
                 return HTMLResponse(html,headers={'Cache-Control':'no-store'})
@@ -110,9 +116,13 @@ class Runtime:
                         if data.get("action") == "authorize":
                             if set(data) != {"action", "project_id"}:
                                 raise ValueError("Autorização inválida.")
+                            if self.local_engine:
+                                raise WorkConnectionError('settings_permission_required','Autorize o projeto em Configurações → Conexões e permissões. A autorização é persistente.')
                             output=await run_in_threadpool(authorize_project,self.native._agent,project_path,project_name,
                                                           getattr(self.native,"_confirm_work_share",None))
                         else:
+                            if self.local_engine and data.get('action')=='status':
+                                await run_in_threadpool(self.local_engine.reconcile)
                             output=await run_in_threadpool(request_work,self.native._agent.load(),project_path,data)
                     except WorkConnectionError as exc:
                         return JSONResponse({'detail':str(exc),'code':exc.code,'local_project_name':project_name},422,
@@ -138,6 +148,18 @@ class Runtime:
                         return JSONResponse({'ok':True,'data':await run_in_threadpool(getattr(self.codex_account,account_actions[name]))})
                     if name=='qa_pair':return JSONResponse(self.qa_bridge.issue())
                     if name=='qa_revoke':return JSONResponse(self.qa_bridge.revoke())
+                    if name.startswith('engine_'):
+                        engine = self.local_engine
+                        if engine is None: raise ValueError('Serviço integrado disponível no Desktop instalado.')
+                        if name=='engine_state': output=await run_in_threadpool(engine.snapshot)
+                        elif name=='engine_policy': output=await run_in_threadpool(engine.policy,data.get('mode'))
+                        elif name=='engine_permission': output=await run_in_threadpool(engine.permission,int(data['project_id']),data.get('mode'))
+                        elif name=='engine_pause': output=await run_in_threadpool(engine.pause,data.get('paused'))
+                        elif name=='engine_pair': output=await run_in_threadpool(engine.pair,data['server'],data['code'])
+                        elif name in ('engine_enroll_begin','engine_enroll_poll','engine_enroll_cancel'):
+                            output=await run_in_threadpool(engine.enrollment_action,name.rsplit('_',1)[1],data.get('server'))
+                        else: raise ValueError('unsupported_action')
+                        return JSONResponse({'ok':True,'data':output})
                     if name in ('state','connection','choose_agent','open_agent','open_vm'):
                         return JSONResponse(await run_in_threadpool(getattr(self.native,name)))
                     if name in ('execute','poll','stop'):
@@ -164,6 +186,10 @@ class Runtime:
                 db.add(existing.Project(name=name,path=item['path'],storage_kind='server'))
             db.commit()
 
+    def _workspace_catalog(self):
+        with self.existing.SessionLocal() as db:
+            return [{"id": p.id, "name": p.name, "path": p.path} for p in db.query(self.existing.Project).filter_by(storage_kind="server").all()]
+
     def _terminal(self,data):
         with self.lock:
             with self.existing.SessionLocal() as db:
@@ -177,6 +203,7 @@ class Runtime:
 
     def start(self):
         self.thread.start()
+        if self.local_engine: self.local_engine.start()
         for _ in range(200):
             if self.server.started:return self.origin+'/desktop-launch/'+self.secret
             if not self.thread.is_alive():break
@@ -184,6 +211,7 @@ class Runtime:
         raise RuntimeError('O servidor local não iniciou. Consulte startup-error.txt.')
 
     def close(self):
+        if self.local_engine: self.local_engine.close()
         self.codex_account.close()
         self.builder.close()
         with self.lock:self.terminal.close()
