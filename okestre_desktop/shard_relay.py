@@ -35,6 +35,15 @@ def sanitize(value):
         return _ASSIGN.sub(r"\1[redacted]", value)
     return value
 
+def relay_error(error, write=False):
+    if write:
+        return BridgeError('ops_infra_call_failed_result_unknown')
+    known = {'ops_infra_rate_limited', 'ops_infra_auth_failed', 'ops_infra_timeout',
+             'ops_infra_busy', 'ops_infra_denied', 'ops_infra_unknown_tool',
+             'ops_infra_catalog_invalid', 'invalid_arguments', 'ops_infra_connection_failed'}
+    return BridgeError(error.detail if isinstance(error.detail, str) and error.detail in known else 'ops_infra_call_failed')
+
+
 def _key(path):
     return os.path.normcase(os.path.abspath(path))
 
@@ -68,8 +77,8 @@ def execute_ops(existing, agent_config, root_id, root_path, tool, arguments, con
         if tool in META_TOOLS:
             try:
                 discovered = asyncio.run(manager.test(project))
-            except HTTPException:
-                raise BridgeError("ops_infra_connection_failed") from None
+            except HTTPException as error:
+                raise relay_error(error) from None
             if tool == "ops_infra_test_mcp":
                 return {"connected": bool(discovered.get("connected")), "count": discovered.get("count"), **settings}
             name = arguments.get("tool_name")
@@ -96,9 +105,9 @@ def execute_ops(existing, agent_config, root_id, root_path, tool, arguments, con
                 raise BridgeError("ops_infra_denied")
         try:
             result = asyncio.run(manager.call(project, tool, arguments))
-        except HTTPException:
+        except HTTPException as error:
             # Do not forward provider exception bodies or retry a potentially executed write.
-            raise BridgeError("ops_infra_call_failed_result_unknown" if write else "ops_infra_call_failed") from None
+            raise relay_error(error, write) from None
         if tool in PRIVATE_RESULTS:
             return {"isError": bool(result.get("isError")), "tool": tool, "result_withheld": True,
                     "message": "Provider result may contain credentials or signed commands. Inspect the operation in the authorized local provider console; no secret is relayed."}

@@ -752,3 +752,20 @@ def test_new_pairing_code_replaces_previous_without_affecting_other_computer(tmp
         store.claim(first)
     assert store.claim(replacement)["device_id"]
     assert store.claim(other)["device_id"]
+
+
+def test_ops_error_codes_survive_connect(live):
+    _, _, _, project = live.enroll()
+    agent = live.agents[0][0]
+    for code in ('ops_infra_rate_limited', 'ops_infra_auth_failed', 'ops_infra_timeout', 'ops_infra_busy'):
+        def fail(message, code=code):
+            raise BridgeError(code)
+        agent.executor.dispatch = fail
+        result = live.tool('read_file', project_id=project, filepath='README.md')
+        assert result.get('isError') and code in json.dumps(result)
+    def unknown(message):
+        raise BridgeError('private-provider-message')
+    agent.executor.dispatch = unknown
+    result = live.tool('read_file', project_id=project, filepath='README.md')
+    assert 'private-provider-message' not in json.dumps(result)
+    assert 'local_operation_failed' in json.dumps(result)

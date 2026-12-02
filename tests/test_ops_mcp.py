@@ -150,3 +150,84 @@ assert 'Shard Cloud via MCP' in captured['kwargs']['system_context']
     env=dict(os.environ,GITIDE_DATA_DIR=str(tmp_path/'profile'),GITIDE_ROOT_PASSWORD='test-only')
     result=subprocess.run([sys.executable,'-c','PROFILE='+repr(str(tmp_path))+'\n'+script],env=env,capture_output=True,text=True,timeout=45)
     assert result.returncode==0,result.stderr
+
+
+def test_cache_cooldown_and_key_rotation(connection, project, monkeypatch):
+    import httpx
+    connection.request_interval = 0
+    connection.save(project, ConnectionRequest(api_key='secret', connection_type='mcp', allow_ai=True))
+    calls = []
+    fail = [False]
+    @asynccontextmanager
+    async def transport(url, http_client):
+        calls.append('connect')
+        if fail[0]:
+            response = httpx.Response(429, headers={'Retry-After': '120'}, request=httpx.Request('POST', url))
+            await http_client.event_hooks['response'][0](response)
+            raise ExceptionGroup('wrapped', [httpx.HTTPStatusError('private', request=response.request, response=response)])
+        yield None, None, None
+    class Session:
+        def __init__(self, *args): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def initialize(self): pass
+        async def list_tools(self, cursor=None):
+            calls.append('catalog')
+            return SimpleNamespace(tools=[SimpleNamespace(name='list_apps', description='', inputSchema={'type':'object'})], nextCursor=None)
+        async def call_tool(self, *args):
+            calls.append('call')
+            return SimpleNamespace(isError=False, model_dump_json=lambda:'{"content":[],"isError":false}')
+    monkeypatch.setattr('gitide_server.ops_mcp.streamable_http_client', transport)
+    monkeypatch.setattr('gitide_server.ops_mcp.ClientSession', Session)
+    assert not asyncio.run(connection.test(project))['cached']
+    assert asyncio.run(connection.test(project))['cached']
+    assert asyncio.run(connection.call(project, 'list_apps', {}))['content'] == []
+    assert calls.count('catalog') == 1 and calls.count('connect') == 2
+    fail[0] = True
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(connection.call(project, 'list_apps', {}))
+    assert error.value.status_code == 429 and int(error.value.headers['Retry-After']) >= 119
+    count = len(calls)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(connection.call(project, 'list_apps', {}))
+    assert error.value.detail == 'ops_infra_rate_limited' and len(calls) == count
+    fail[0] = False
+    connection.save(project, ConnectionRequest(api_key='new-secret'))
+    assert not asyncio.run(connection.test(project))['cached']
+    assert calls.count('catalog') == 2
+
+
+def test_http_spacing_and_serial_requests(connection, project, monkeypatch):
+    import httpx
+    import time
+    connection.request_interval = .02
+    connection.save(project, ConnectionRequest(api_key='secret', connection_type='mcp', allow_ai=True))
+    starts = []
+    active = [0]
+    @asynccontextmanager
+    async def transport(url, http_client):
+        active[0] += 1
+        assert active[0] == 1
+        try:
+            for _ in range(2):
+                await http_client.event_hooks['request'][0](httpx.Request('POST', url))
+                starts.append(time.monotonic())
+            yield None, None, None
+        finally:
+            active[0] -= 1
+    class Session:
+        def __init__(self, *args): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def initialize(self): pass
+        async def list_tools(self, cursor=None):
+            return SimpleNamespace(tools=[SimpleNamespace(name='list_apps', description='', inputSchema={'type':'object'})], nextCursor=None)
+        async def call_tool(self, *args):
+            return SimpleNamespace(isError=False, model_dump_json=lambda:'{"content":[]}')
+    monkeypatch.setattr('gitide_server.ops_mcp.streamable_http_client', transport)
+    monkeypatch.setattr('gitide_server.ops_mcp.ClientSession', Session)
+    async def run():
+        await asyncio.gather(*(connection.call(project, 'list_apps', {}) for _ in range(3)))
+    asyncio.run(run())
+    assert len(starts) == 6
+    assert all(b-a >= .015 for a,b in zip(starts, starts[1:]))

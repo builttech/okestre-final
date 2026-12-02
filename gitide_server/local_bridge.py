@@ -386,6 +386,12 @@ class LocalBridge:
                     else:
                         error = message.get("error")
                         allowed = {"device_busy", "local_operation_failed", "conflict", "read_only", "root_unavailable", "path_blocked", "invalid_path", "unsafe_path", "unsupported_file", "local_access_failed", "invalid_arguments", "request_expired", "mutation_indeterminate", "request_id_conflict", "ambiguous_patch", "inventory_limit", "unsupported_operation", "invalid_task", "ignore_policy_unavailable"}
+                        allowed.update({"ops_infra_rate_limited", "ops_infra_auth_failed", "ops_infra_timeout",
+                                        "ops_infra_busy", "ops_infra_denied", "ops_infra_unknown_tool",
+                                        "ops_infra_catalog_invalid", "ops_infra_connection_failed", "ops_infra_call_failed",
+                                        "ops_infra_call_failed_result_unknown", "ops_infra_project_not_found",
+                                        "ops_infra_approval_unavailable", "ops_infra_approval_payload_too_large",
+                                        "ops_infra_requires_updated_desktop"})
                         future.set_exception(BridgeError(error if error in allowed else "local_operation_failed"))
         except Exception:
             # Never log frames, arguments, file contents, tokens, or exception bodies.

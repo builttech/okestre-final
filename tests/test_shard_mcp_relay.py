@@ -137,3 +137,15 @@ def test_executor_does_not_allow_write_via_read_operation(tmp_path):
 def test_nested_secret_fields_are_scrubbed():
     raw = {"content": [{"type": "text", "text": '{"api_key":"secret-value","name":"app"}'}]}
     assert "secret-value" not in str(sanitize(raw))
+
+
+def test_safe_provider_errors_preserved(local):
+    from fastapi import HTTPException
+    existing, config, root, calls, manager, data = local
+    async def fail(*args):
+        raise HTTPException(429, 'ops_infra_rate_limited')
+    manager.call = fail
+    manager.test = fail
+    for tool in ['list_databases', 'list_vms', 'list_custom_images', 'ops_infra_test_mcp']:
+        with pytest.raises(BridgeError, match='ops_infra_rate_limited'):
+            execute_ops(existing, config, 'root', root, tool, {})
