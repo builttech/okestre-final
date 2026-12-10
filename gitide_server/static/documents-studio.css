@@ -13,40 +13,40 @@ html[data-ui="okestre"] #tab-documents.active {
 #ok-doc-editor{position:relative;min-height:55vh;width:100%}
 #ok-doc-empty{padding:48px 0;font-size:14px;color:var(--shell-muted)}
 .ok-doc-prose{outline:none!important;min-height:55vh;overflow-wrap:anywhere;line-height:1.65;font-size:15px;color:var(--shell-text);font-family:var(--shell-font);white-space:pre-wrap}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose :is(h1,h2,h3,h4,h5,h6,p,li,td,th,blockquote,pre){color:inherit!important;text-transform:none!important;letter-spacing:normal!important;font-family:inherit}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose h1{font-size:36px;line-height:1.2;font-weight:750;margin:28px 0 18px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose h1:first-child{margin-top:0;font-size:42px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose h2{font-size:25px;line-height:1.3;font-weight:680;margin:32px 0 12px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose h3{font-size:19px;line-height:1.4;font-weight:650;margin:24px 0 8px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose :is(h4,h5,h6){font-size:16px;line-height:1.5;font-weight:650;margin:20px 0 8px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose p{margin:5px 0;line-height:1.65;font-size:15px;font-weight:400}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose strong{font-weight:700}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose a{color:inherit;text-decoration:underline;text-underline-offset:3px;opacity:.88}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose :is(ul,ol){padding-left:26px;margin:5px 0;list-style-position:outside}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose ul{list-style-type:disc}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose ol{list-style-type:decimal}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose li{display:list-item;margin:3px 0;padding:0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose ul[data-type="taskList"]{list-style:none;padding-left:0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose li[data-type="taskItem"]>label{flex:none;margin:3px 0 0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose li[data-type="taskItem"]>div{flex:1;min-width:0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose input[type="checkbox"]{accent-color:var(--shell-text);width:15px;height:15px;margin:4px;cursor:pointer}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose blockquote{border-left:3px solid var(--shell-muted);padding:4px 16px;margin:16px 0;background:var(--shell-hover);border-radius:0 5px 5px 0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose :is(pre,code){font-family:Consolas,monospace!important;font-size:13px;background:var(--shell-hover);border-radius:4px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose code{padding:2px 4px;white-space:pre-wrap}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose pre{padding:18px;margin:14px 0;overflow:auto;white-space:pre-wrap;border:1px solid var(--shell-border)}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose pre code{padding:0;background:transparent}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose mark{background:#e8bd5f;color:#171717;padding:1px 2px;border-radius:2px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose hr{border:0;border-top:1px solid var(--shell-border);margin:28px 0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .tableWrapper{overflow-x:auto;margin:14px 0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose table{border-collapse:collapse;table-layout:fixed;min-width:100%;width:100%;margin:0}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose :is(td,th){position:relative;min-width:80px;vertical-align:top;border:1px solid var(--shell-border);padding:9px 12px;box-sizing:border-box;font-size:14px}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose th{background:var(--shell-hover);font-weight:650;text-align:left}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .selectedCell:after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--shell-text) 13%,transparent);pointer-events:none}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .column-resize-handle{position:absolute;right:-2px;top:0;bottom:0;width:4px;background:var(--shell-muted);pointer-events:none}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .resize-cursor{cursor:col-resize}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .is-empty:before{content:attr(data-placeholder);color:var(--shell-muted);opacity:.6;float:left;height:0;pointer-events:none}
-:is(#ok-doc-studio,.harness-document) .ok-doc-prose .ProseMirror-selectednode{outline:2px solid var(--shell-muted);outline-offset:2px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose :is(h1,h2,h3,h4,h5,h6,p,li,td,th,blockquote,pre){color:inherit!important;text-transform:none!important;letter-spacing:normal!important;font-family:inherit}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose h1{font-size:36px;line-height:1.2;font-weight:750;margin:28px 0 18px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose h1:first-child{margin-top:0;font-size:42px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose h2{font-size:25px;line-height:1.3;font-weight:680;margin:32px 0 12px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose h3{font-size:19px;line-height:1.4;font-weight:650;margin:24px 0 8px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose :is(h4,h5,h6){font-size:16px;line-height:1.5;font-weight:650;margin:20px 0 8px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose p{margin:5px 0;line-height:1.65;font-size:15px;font-weight:400}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose strong{font-weight:700}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose a{color:inherit;text-decoration:underline;text-underline-offset:3px;opacity:.88}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose :is(ul,ol){padding-left:26px;margin:5px 0;list-style-position:outside}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose ul{list-style-type:disc}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose ol{list-style-type:decimal}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose li{display:list-item;margin:3px 0;padding:0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose ul[data-type="taskList"]{list-style:none;padding-left:0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:8px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose li[data-type="taskItem"]>label{flex:none;margin:3px 0 0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose li[data-type="taskItem"]>div{flex:1;min-width:0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose input[type="checkbox"]{accent-color:var(--shell-text);width:15px;height:15px;margin:4px;cursor:pointer}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose blockquote{border-left:3px solid var(--shell-muted);padding:4px 16px;margin:16px 0;background:var(--shell-hover);border-radius:0 5px 5px 0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose :is(pre,code){font-family:Consolas,monospace!important;font-size:13px;background:var(--shell-hover);border-radius:4px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose code{padding:2px 4px;white-space:pre-wrap}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose pre{padding:18px;margin:14px 0;overflow:auto;white-space:pre-wrap;border:1px solid var(--shell-border)}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose pre code{padding:0;background:transparent}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose mark{background:#e8bd5f;color:#171717;padding:1px 2px;border-radius:2px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose hr{border:0;border-top:1px solid var(--shell-border);margin:28px 0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .tableWrapper{overflow-x:auto;margin:14px 0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose table{border-collapse:collapse;table-layout:fixed;min-width:100%;width:100%;margin:0}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose :is(td,th){position:relative;min-width:80px;vertical-align:top;border:1px solid var(--shell-border);padding:9px 12px;box-sizing:border-box;font-size:14px}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose th{background:var(--shell-hover);font-weight:650;text-align:left}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .selectedCell:after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--shell-text) 13%,transparent);pointer-events:none}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .column-resize-handle{position:absolute;right:-2px;top:0;bottom:0;width:4px;background:var(--shell-muted);pointer-events:none}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .resize-cursor{cursor:col-resize}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .is-empty:before{content:attr(data-placeholder);color:var(--shell-muted);opacity:.6;float:left;height:0;pointer-events:none}
+:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose .ProseMirror-selectednode{outline:2px solid var(--shell-muted);outline-offset:2px}
 .ok-doc-drag{width:22px;height:25px;display:grid;place-items:center;border-radius:4px;cursor:grab;color:var(--shell-muted);font-size:19px;line-height:1;user-select:none}
 .ok-doc-drag:hover{background:var(--shell-hover);color:var(--shell-text)}
 .ok-doc-dock{position:absolute;z-index:20;top:14px;right:16px;left:auto;max-width:calc(100% - 32px);display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:5px;background:var(--shell-panel);border:1px solid var(--shell-border);border-radius:10px;box-shadow:0 5px 24px #0002;font-size:12px}
@@ -84,7 +84,7 @@ html[data-ui="okestre"] #tab-documents.active {
 .ok-doc-status:empty{display:none}
 .ok-doc-status[data-error="true"]{color:var(--shell-text);border-color:#c86c66;pointer-events:auto}
 @media(max-width:1100px){.ok-doc-page{padding-top:125px}.ok-doc-dock{left:12px;right:12px;max-width:unset}.ok-doc-dock-divider{display:none}#ok-doc-selected{max-width:200px}}
-@media(max-width:760px){.ok-doc-page{padding:150px 36px 85px}:is(#ok-doc-studio,.harness-document) .ok-doc-prose h1:first-child{font-size:32px}.ok-doc-dock{left:8px;right:8px}.ok-doc-popover{max-height:52vh}#ok-doc-selector .ok-doc-popover{min-width:245px}}
+@media(max-width:760px){.ok-doc-page{padding:150px 36px 85px}:is(#ok-doc-studio,.harness-document,.ok-harness-review) .ok-doc-prose h1:first-child{font-size:32px}.ok-doc-dock{left:8px;right:8px}.ok-doc-popover{max-height:52vh}#ok-doc-selector .ok-doc-popover{min-width:245px}}
 
 /* Native document surfaces inside Harness, sharing the studio prose styles. */
 .harness-document {display:flex;flex-direction:column;min-height:320px;flex:1;min-width:0;border:1px solid var(--shell-border);border-radius:8px;background:var(--shell-bg);color:var(--shell-text);overflow:hidden;}
@@ -97,3 +97,196 @@ html[data-ui="okestre"] #tab-documents.active {
 .harness-document .ok-doc-prose {min-height:240px;outline:none;}
 #tab-sdd .harness-document-source:not([hidden]) {min-height:300px!important;}
 @media(max-width:1100px){.harness-document {min-height:420px;}}
+/* Docmost writing resources, scoped to the Okestre document surface. */
+#ok-doc-studio .ok-docmost-tools{position:absolute;top:64px;left:12px;right:12px;z-index:12;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px;background:var(--shell-bg);border:1px solid var(--shell-border);border-radius:8px;max-height:100px;overflow:auto}
+#ok-doc-studio .ok-docmost-tools button,#ok-doc-studio .ok-docmost-tools input,#ok-doc-studio .ok-docmost-tools summary{font:inherit;font-size:11px;color:var(--shell-text);background:var(--shell-panel,var(--shell-bg));border:1px solid var(--shell-border);border-radius:5px;padding:5px 7px;cursor:pointer}
+#ok-doc-studio .ok-docmost-tools input[type=color]{width:30px;height:26px;padding:2px}
+#ok-doc-studio .ok-docmost-tools details[open]{flex-basis:100%}
+#ok-doc-studio .ok-doc-page{padding-top:185px}
+#ok-doc-studio .ok-doc-prose [data-type=callout]{border:1px solid var(--shell-border);border-left:4px solid #5088df;border-radius:7px;background:color-mix(in srgb,#5088df 9%,transparent);padding:12px 18px;margin:16px 0}
+#ok-doc-studio .ok-doc-prose [data-callout-type=warning]{border-left-color:#bd8a24;background:color-mix(in srgb,#bd8a24 9%,transparent)}
+#ok-doc-studio .ok-doc-prose [data-callout-type=success]{border-left-color:#309973;background:color-mix(in srgb,#309973 9%,transparent)}
+#ok-doc-studio .ok-doc-prose [data-type=details]{position:relative;border:1px solid var(--shell-border);border-radius:7px;margin:12px 0;padding:8px 12px 8px 35px}
+#ok-doc-studio .ok-doc-prose [data-type=detailsButton]{position:absolute;left:5px;top:10px;width:25px;height:25px;border:0;background:transparent;color:inherit;cursor:pointer}
+#ok-doc-studio .ok-doc-prose [data-type=detailsButton] svg{width:18px;height:18px;fill:currentColor}
+#ok-doc-studio .ok-doc-prose [data-type=details][open] [data-type=detailsButton]{transform:rotate(90deg)}
+#ok-doc-studio .ok-doc-prose [data-type=details]:not([open])>[data-type=detailsContainer]>[data-type=detailsContent]{display:none}
+#ok-doc-studio .ok-doc-prose [data-type=detailsSummary]{font-weight:600;min-height:1.6em}
+#ok-doc-studio .ok-doc-prose [data-type=columns]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:18px 0}
+#ok-doc-studio .ok-doc-prose [data-layout=three_equal]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#ok-doc-studio .ok-doc-prose [data-type=column]{min-width:0;padding:8px;border:1px dashed var(--shell-border);border-radius:5px}
+#ok-doc-studio .ok-doc-prose [data-type=pageBreak]{border-top:2px dashed var(--shell-border);margin:28px 0;break-after:page}
+#ok-doc-studio .ok-doc-prose [data-type=status]{border-radius:5px;padding:2px 7px;background:color-mix(in srgb,#5088df 18%,transparent);font-size:.85em}
+#ok-doc-studio .ok-doc-prose [data-type=attachment]{padding:12px;border:1px solid var(--shell-border);border-radius:7px;margin:12px 0}
+#ok-doc-studio .ok-doc-prose img{max-width:100%;height:auto}
+#ok-doc-studio .ok-doc-prose [data-type=mathBlock]{padding:14px;overflow-x:auto;border:1px solid var(--shell-border);border-radius:6px}
+#ok-doc-studio .search-result{background:#e8be4c55}#ok-doc-studio .search-result-current{background:#e8be4c99}
+@media(max-width:720px){#ok-doc-studio .ok-doc-prose [data-type=columns]{grid-template-columns:1fr}#ok-doc-studio .ok-doc-page{padding-top:185px}}
+
+/* Docmost-style writing layout within the Okestre shell. */
+#ok-doc-studio .ok-doc-dock{top:0;left:0;right:0;max-width:none;min-height:48px;border:0;border-bottom:1px solid var(--shell-border);border-radius:0;box-shadow:none;padding:6px 16px;flex-wrap:nowrap;background:var(--shell-bg)}
+#ok-doc-studio #ok-doc-selector{margin-right:auto}
+#ok-doc-studio .ok-docmost-tools{top:61px;left:0;right:0;min-height:40px;max-height:none;overflow:visible;justify-content:center;flex-wrap:nowrap;gap:3px;padding:5px 12px;border:0;border-bottom:1px solid var(--shell-border);border-radius:0;background:var(--shell-bg)}
+#ok-doc-studio .ok-docmost-tools>button{border:0;background:transparent;width:30px;height:30px;padding:3px;font-size:16px;flex-shrink:0}
+#ok-doc-studio .ok-docmost-tools>button:hover,#ok-doc-studio .ok-docmost-tools>button[aria-pressed=true]{background:var(--shell-hover)}
+#ok-doc-studio .ok-docmost-tools select{width:auto;max-width:110px;min-height:30px;background:transparent;border:0;color:var(--shell-text);font:12px var(--shell-font);padding:4px}
+#ok-doc-studio .ok-docmost-tools input[type=color]{border:0;background:transparent;width:25px;height:25px}
+#ok-doc-studio .ok-writing-separator{width:1px;height:20px;background:var(--shell-border);margin:0 6px;flex-shrink:0}
+#ok-doc-studio .ok-docmost-tools details[open]{flex-basis:auto}
+#ok-doc-studio .ok-writing-more>summary{border:0;background:transparent;font-size:16px}
+#ok-doc-studio .ok-writing-more .ok-doc-popover{min-width:270px}
+#ok-doc-studio .ok-writing-more input:not([type=color]){width:100%;box-sizing:border-box;margin:4px 0;cursor:text}
+#ok-doc-studio .ok-writing-more a{display:block;padding:10px;color:var(--shell-muted);font-size:11px}
+#ok-doc-studio .ok-doc-scroll{top:112px;scroll-padding-top:30px}
+#ok-doc-studio .ok-doc-page{max-width:860px;margin:0 auto;padding:32px 30px 112px}
+#ok-doc-studio .ok-doc-meta{margin-bottom:22px;font-size:11px;opacity:.75}
+#ok-doc-studio .ok-doc-kicker{display:none}
+#ok-doc-studio .ok-doc-prose h1:first-child{font-size:40px;line-height:1.2;margin-bottom:30px}
+#ok-doc-studio .ok-doc-prose [data-type=detailsButton] .ProseMirror-icon::before{content:'▸';font-size:18px}
+#ok-doc-studio .media-alt-badge{display:none}
+#ok-doc-studio .ok-doc-prose [data-type=column]{border-color:transparent;padding:0}
+#ok-doc-studio .ok-doc-prose [data-type=column]:hover{border-color:var(--shell-border)}
+@media(max-width:850px){#ok-doc-studio .ok-docmost-tools{justify-content:flex-start;gap:1px}#ok-doc-studio .ok-writing-separator{margin:0 2px}#ok-doc-studio .ok-doc-page{padding:28px 24px 100px}#ok-doc-studio .ok-doc-dock{overflow:visible}#ok-doc-studio #ok-doc-selected{max-width:140px}}
+/* Original Docmost React controls; isolate them from the legacy form skin. */
+#ok-doc-studio .ok-docmost-original{display:flex;min-width:0;--mantine-color-body:var(--shell-bg);--mantine-color-text:var(--shell-text)}
+#ok-doc-studio .ok-docmost-original button{font-family:var(--shell-font);font-size:12px;color:var(--shell-text);background:transparent;border:0;padding:0 5px;height:30px;min-height:30px;box-shadow:none}
+#ok-doc-studio .ok-docmost-original button:hover{background:var(--shell-hover)}
+#ok-doc-studio .ok-docmost-original button[aria-pressed=true]{background:var(--shell-active)}
+#ok-doc-studio .ok-docmost-original svg{width:16px;height:16px;flex-shrink:0}
+#ok-doc-studio .ok-docmost-original button:disabled{opacity:.35}
+[data-mantine-color-scheme] .mantine-Menu-dropdown,[data-mantine-color-scheme] .mantine-Popover-dropdown{z-index:10020!important}
+#ok-doc-studio .ok-doc-prose [data-layout=four_equal]{grid-template-columns:repeat(4,minmax(0,1fr))}
+#ok-doc-studio .ok-doc-prose [data-layout=five_equal]{grid-template-columns:repeat(5,minmax(0,1fr))}
+#ok-doc-studio .ok-media-wrapper{position:relative;max-width:100%}
+#ok-doc-studio .ok-media-resize{width:10px;height:10px;background:var(--shell-text);border:2px solid var(--shell-bg);border-radius:2px}
+#ok-doc-studio .ok-doc-prose [data-type=status][data-color=green]{background:#29956b44}
+#ok-doc-studio .ok-doc-prose [data-type=status][data-color=red]{background:#d8525244}
+#ok-doc-studio .ok-doc-prose [data-type=status][data-color=yellow]{background:#d6aa3244}
+#ok-doc-studio .ok-doc-prose [data-type=status][data-color=purple]{background:#a373d644}
+#ok-doc-studio .ok-doc-prose [data-type=status],#ok-doc-studio .ok-doc-prose [data-type=date]{cursor:pointer}
+#ok-doc-studio .ok-doc-prose [data-callout-type=danger]{border-left-color:#cb5353;background:#cb535312}
+#ok-doc-studio .ok-doc-prose [data-callout-type=note]{border-left-color:#9d71cf;background:#9d71cf12}
+#ok-doc-studio .ok-doc-prose :is(video,audio){max-width:100%;width:100%}
+#ok-doc-studio .ok-doc-prose [data-type=pdf] iframe{width:100%;height:480px;border:1px solid var(--shell-border);border-radius:8px}
+#ok-doc-studio .ok-document-tabs{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--shell-border);padding:5px}
+#ok-doc-studio .ok-document-tabs button{border:0;background:transparent;color:var(--shell-text);padding:8px 12px;cursor:pointer}
+#ok-doc-studio .ok-document-tabs button[aria-selected=true]{background:var(--shell-active);border-radius:6px}
+#ok-doc-studio .ok-doc-prose [data-type=tabs]{border:1px solid var(--shell-border);border-radius:8px;margin:16px 0}
+#ok-doc-studio .ok-doc-prose [data-type=tabLabel]{display:none}
+#ok-doc-studio .ok-doc-prose [data-type=tabPanel]{padding:14px}
+#ok-doc-studio .ok-doc-prose .dm-tab-hidden{display:none}
+#ok-doc-studio.is-reading .ok-docmost-tools{display:none}
+#ok-doc-studio.is-reading .ok-doc-scroll{top:61px}
+#ok-doc-studio .ok-doc-prose .footnotes{border-top:1px solid var(--shell-border);padding-top:15px;margin-top:32px;font-size:13px}
+#ok-doc-studio .ok-doc-prose .footnote-ref{font-size:.75em;cursor:pointer;color:#578be2}
+#ok-doc-studio .ok-doc-prose [data-type=detailsButton]{padding:0}
+@media(max-width:1050px){#ok-doc-studio .ok-docmost-tools{overflow-x:auto;justify-content:flex-start}#ok-doc-studio .ok-docmost-original{flex:none}}
+#ok-doc-studio .ok-doc-prose [data-callout-icon]:not([data-callout-icon=""])::before{content:attr(data-callout-icon);float:left;margin-right:10px;font-size:20px}
+#ok-doc-studio .ok-doc-prose [data-layout=two_left_sidebar]{grid-template-columns:1fr 2fr}
+#ok-doc-studio .ok-doc-prose [data-layout=two_right_sidebar]{grid-template-columns:2fr 1fr}
+#ok-doc-studio .ok-doc-prose [data-layout=three_with_sidebars]{grid-template-columns:1fr 2fr 1fr}
+#ok-doc-studio .ok-doc-prose [data-layout=three_left_wide]{grid-template-columns:2fr 1fr 1fr}
+#ok-doc-studio .ok-doc-prose [data-layout=three_right_wide]{grid-template-columns:1fr 1fr 2fr}
+/* Writing menus are rendered in portals: scope their skin explicitly so the
+   global application button rules cannot expand or restyle them. */
+html[data-ui="okestre"] .ok-writing-menu{
+ width:244px!important;min-width:220px!important;max-width:calc(100vw - 24px)!important;
+ max-height:min(560px,calc(100vh - 140px));overflow-y:auto;padding:6px!important;
+ border:1px solid var(--shell-border)!important;border-radius:10px!important;
+ background:var(--shell-panel,var(--shell-bg))!important;color:var(--shell-text)!important;
+ box-shadow:0 8px 28px #0002!important;box-sizing:border-box;z-index:10020!important;
+}
+html[data-ui="okestre"] .ok-writing-menu :is(button,a,[role=menuitem]){
+ display:flex!important;align-items:center!important;gap:9px;width:100%!important;min-width:0!important;
+ min-height:34px;height:auto!important;padding:7px 10px!important;margin:0!important;
+ border:0!important;border-radius:6px!important;box-shadow:none!important;
+ background:transparent!important;color:var(--shell-text)!important;
+ font:400 13px/1.45 var(--shell-font)!important;letter-spacing:0!important;text-transform:none!important;
+ white-space:normal!important;text-align:left!important;
+}
+html[data-ui="okestre"] .ok-writing-menu :is(button,a,[role=menuitem]):hover,
+html[data-ui="okestre"] .ok-writing-menu [data-hovered]{background:var(--shell-hover)!important}
+html[data-ui="okestre"] .ok-writing-menu :is(button,a,[role=menuitem]):is(:disabled,[data-disabled]){opacity:.4;cursor:not-allowed;background:transparent!important}
+html[data-ui="okestre"] .ok-writing-menu :is(span,div){font-family:var(--shell-font);letter-spacing:0;text-transform:none}
+html[data-ui="okestre"] .ok-writing-menu-label{padding:8px 10px 5px!important;font:500 11px/1.4 var(--shell-font)!important;color:var(--shell-muted)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-ui="okestre"] .ok-writing-menu svg{width:16px;height:16px;flex-shrink:0}
+html[data-ui="okestre"] .ok-writing-popover{
+ width:230px!important;min-width:0!important;max-width:calc(100vw - 24px)!important;
+ padding:12px!important;box-sizing:border-box;border:1px solid var(--shell-border)!important;border-radius:10px!important;
+ background:var(--shell-panel,var(--shell-bg))!important;color:var(--shell-text)!important;box-shadow:0 8px 28px #0002!important;
+ font:400 13px/1.45 var(--shell-font)!important;z-index:10020!important;
+}
+html[data-ui="okestre"] .ok-writing-popover :is(button,[role=button]){text-transform:none!important;letter-spacing:0!important;font-family:var(--shell-font)!important;min-width:0!important;box-shadow:none!important}
+html[data-ui="okestre"] .ok-writing-popover [data-color-grid]:not([data-color-grid=remove]){width:30px!important;height:30px!important;padding:0!important;border-radius:5px!important;font-size:15px!important;display:grid;place-items:center;cursor:pointer}
+html[data-ui="okestre"] .ok-writing-popover [data-color-grid=remove]{width:100%!important;min-height:32px!important;padding:6px 8px!important;font-size:12px!important}
+#ok-doc-studio .ok-docmost-original button{border-radius:5px!important;font:400 12px/1.3 var(--shell-font)!important;text-transform:none!important;letter-spacing:0!important}
+#ok-doc-studio .ok-docmost-original button[aria-haspopup]{gap:5px}
+#ok-doc-studio .ok-doc-bubble{width:max-content;max-width:calc(100vw - 24px);gap:2px;padding:5px;border-radius:8px;box-shadow:0 5px 20px #0002}
+#ok-doc-studio .ok-doc-bubble button{display:grid;place-items:center;width:30px;height:30px;min-width:30px;padding:6px!important}
+#ok-doc-studio .ok-doc-bubble svg{width:16px;height:16px;display:block}
+html[data-ui="okestre"] .ok-writing-popover div:has(> [data-color-grid=text]),
+html[data-ui="okestre"] .ok-writing-popover div:has(> [data-color-grid=highlight]){display:grid!important;grid-template-columns:repeat(5,30px)!important;gap:8px!important;margin:8px 0 14px!important;justify-content:space-between}
+
+/* Shared Docmost writing surface in Harness. */
+.harness-document .ok-doc-prose [data-type=callout]{border:1px solid var(--shell-border);border-left:4px solid #5088df;border-radius:7px;background:color-mix(in srgb,#5088df 9%,transparent);padding:12px 18px;margin:16px 0}
+.harness-document .ok-doc-prose [data-callout-type=warning]{border-left-color:#bd8a24;background:color-mix(in srgb,#bd8a24 9%,transparent)}
+.harness-document .ok-doc-prose [data-callout-type=success]{border-left-color:#309973;background:color-mix(in srgb,#309973 9%,transparent)}
+.harness-document .ok-doc-prose [data-type=details]{position:relative;border:1px solid var(--shell-border);border-radius:7px;margin:12px 0;padding:8px 12px 8px 35px}
+.harness-document .ok-doc-prose [data-type=detailsButton]{position:absolute;left:5px;top:10px;width:25px;height:25px;border:0;background:transparent;color:inherit;cursor:pointer}
+.harness-document .ok-doc-prose [data-type=detailsButton] svg{width:18px;height:18px;fill:currentColor}
+.harness-document .ok-doc-prose [data-type=details][open] [data-type=detailsButton]{transform:rotate(90deg)}
+.harness-document .ok-doc-prose [data-type=details]:not([open])>[data-type=detailsContainer]>[data-type=detailsContent]{display:none}
+.harness-document .ok-doc-prose [data-type=detailsSummary]{font-weight:600;min-height:1.6em}
+.harness-document .ok-doc-prose [data-type=columns]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:18px 0}
+.harness-document .ok-doc-prose [data-layout=three_equal]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.harness-document .ok-doc-prose [data-type=column]{min-width:0;padding:8px;border:1px dashed var(--shell-border);border-radius:5px}
+.harness-document .ok-doc-prose [data-type=pageBreak]{border-top:2px dashed var(--shell-border);margin:28px 0;break-after:page}
+.harness-document .ok-doc-prose [data-type=status]{border-radius:5px;padding:2px 7px;background:color-mix(in srgb,#5088df 18%,transparent);font-size:.85em}
+.harness-document .ok-doc-prose [data-type=attachment]{padding:12px;border:1px solid var(--shell-border);border-radius:7px;margin:12px 0}
+.harness-document .ok-doc-prose img{max-width:100%;height:auto}
+.harness-document .ok-doc-prose [data-type=mathBlock]{padding:14px;overflow-x:auto;border:1px solid var(--shell-border);border-radius:6px}
+@media(max-width:720px){.harness-document .ok-doc-prose [data-type=columns]{grid-template-columns:1fr}.harness-document .ok-doc-page{padding-top:185px}}
+.harness-document .ok-doc-prose h1:first-child{font-size:40px;line-height:1.2;margin-bottom:30px}
+.harness-document .ok-doc-prose [data-type=detailsButton] .ProseMirror-icon::before{content:'▸';font-size:18px}
+.harness-document .ok-doc-prose [data-type=column]{border-color:transparent;padding:0}
+.harness-document .ok-doc-prose [data-type=column]:hover{border-color:var(--shell-border)}
+.harness-document .ok-docmost-original{display:flex;min-width:0;--mantine-color-body:var(--shell-bg);--mantine-color-text:var(--shell-text)}
+.harness-document .ok-docmost-original button{font-family:var(--shell-font);font-size:12px;color:var(--shell-text);background:transparent;border:0;padding:0 5px;height:30px;min-height:30px;box-shadow:none}
+.harness-document .ok-docmost-original button:hover{background:var(--shell-hover)}
+.harness-document .ok-docmost-original button[aria-pressed=true]{background:var(--shell-active)}
+.harness-document .ok-docmost-original svg{width:16px;height:16px;flex-shrink:0}
+.harness-document .ok-docmost-original button:disabled{opacity:.35}
+.harness-document .ok-doc-prose [data-layout=four_equal]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.harness-document .ok-doc-prose [data-layout=five_equal]{grid-template-columns:repeat(5,minmax(0,1fr))}
+.harness-document .ok-doc-prose [data-type=status][data-color=green]{background:#29956b44}
+.harness-document .ok-doc-prose [data-type=status][data-color=red]{background:#d8525244}
+.harness-document .ok-doc-prose [data-type=status][data-color=yellow]{background:#d6aa3244}
+.harness-document .ok-doc-prose [data-type=status][data-color=purple]{background:#a373d644}
+.harness-document .ok-doc-prose [data-type=status],.harness-document .ok-doc-prose [data-type=date]{cursor:pointer}
+.harness-document .ok-doc-prose [data-callout-type=danger]{border-left-color:#cb5353;background:#cb535312}
+.harness-document .ok-doc-prose [data-callout-type=note]{border-left-color:#9d71cf;background:#9d71cf12}
+.harness-document .ok-doc-prose :is(video,audio){max-width:100%;width:100%}
+.harness-document .ok-doc-prose [data-type=pdf] iframe{width:100%;height:480px;border:1px solid var(--shell-border);border-radius:8px}
+.harness-document .ok-doc-prose [data-type=tabs]{border:1px solid var(--shell-border);border-radius:8px;margin:16px 0}
+.harness-document .ok-doc-prose [data-type=tabLabel]{display:none}
+.harness-document .ok-doc-prose [data-type=tabPanel]{padding:14px}
+.harness-document .ok-doc-prose .dm-tab-hidden{display:none}
+.harness-document .ok-doc-prose .footnotes{border-top:1px solid var(--shell-border);padding-top:15px;margin-top:32px;font-size:13px}
+.harness-document .ok-doc-prose .footnote-ref{font-size:.75em;cursor:pointer;color:#578be2}
+.harness-document .ok-doc-prose [data-type=detailsButton]{padding:0}
+@media(max-width:1050px){.harness-document .ok-docmost-tools{overflow-x:auto;justify-content:flex-start}.harness-document .ok-docmost-original{flex:none}}
+.harness-document .ok-doc-prose [data-callout-icon]:not([data-callout-icon=""])::before{content:attr(data-callout-icon);float:left;margin-right:10px;font-size:20px}
+.harness-document .ok-doc-prose [data-layout=two_left_sidebar]{grid-template-columns:1fr 2fr}
+.harness-document .ok-doc-prose [data-layout=two_right_sidebar]{grid-template-columns:2fr 1fr}
+.harness-document .ok-doc-prose [data-layout=three_with_sidebars]{grid-template-columns:1fr 2fr 1fr}
+.harness-document .ok-doc-prose [data-layout=three_left_wide]{grid-template-columns:2fr 1fr 1fr}
+.harness-document .ok-doc-prose [data-layout=three_right_wide]{grid-template-columns:1fr 1fr 2fr}
+.harness-document .ok-docmost-original button{border-radius:5px!important;font:400 12px/1.3 var(--shell-font)!important;text-transform:none!important;letter-spacing:0!important}
+.harness-document .ok-docmost-original button[aria-haspopup]{gap:5px}
+.harness-document .ok-docmost-tools{order:1;flex:none;border-bottom:1px solid var(--shell-border);padding:8px;background:var(--shell-bg);overflow-x:auto}
+.harness-document-toolbar{order:0;justify-content:flex-end}
+.harness-document-page,.harness-document-source{order:2}
+.harness-document .ok-docmost-original{position:static;display:flex;justify-content:center;min-width:0}
+.harness-document .ok-doc-prose{max-width:900px;margin:auto}
+
+.ok-harness-review{width:min(1000px,90vw);max-height:85vh;overflow:auto;padding:24px;color:var(--shell-text);background:var(--shell-bg);border:1px solid var(--shell-border);border-radius:12px}.ok-harness-review::backdrop{background:#0007}

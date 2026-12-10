@@ -403,3 +403,12 @@ html[data-ui="okestre"] #tab-ops-infra :is(.ops-infra-main,.ops-infra-side) {
     height: auto !important; max-height: none !important;
     min-height: 0 !important; overflow: visible !important;
 }
+/* Hide panel scrollbars without disabling wheel, touch or keyboard scrolling. */
+html[data-ui="okestre"] :is(.sidebar,.content-area),
+html[data-ui="okestre"] :is(.sidebar,.content-area) * {
+  scrollbar-width:none!important;
+}
+html[data-ui="okestre"] :is(.sidebar,.content-area)::-webkit-scrollbar,
+html[data-ui="okestre"] :is(.sidebar,.content-area) *::-webkit-scrollbar {
+  width:0!important;height:0!important;display:none!important;
+}

@@ -1,0 +1,52 @@
+{
+  "provider": "codex-cli",
+  "model": "",
+  "enabled_tools": [
+    "read_file",
+    "write_file",
+    "patch_file",
+    "execute_command",
+    "execute_db_query",
+    "git_status",
+    "git_branches",
+    "git_deploy",
+    "generate_word_document"
+  ],
+  "execution_policies": {
+    "builder": {
+      "idle_seconds": 180,
+      "hard_seconds": 1800,
+      "max_tools": 100,
+      "max_discoveries": 150,
+      "max_turns": 200,
+      "observed_tokens": 500000
+    },
+    "agent": {
+      "idle_seconds": 180,
+      "hard_seconds": 1200,
+      "max_tools": 60,
+      "max_turns": 100,
+      "observed_tokens": 1000000
+    },
+    "page": {
+      "idle_seconds": 120,
+      "hard_seconds": 600,
+      "max_tools": 20,
+      "max_turns": 40,
+      "observed_tokens": 200000
+    },
+    "workflow": {
+      "idle_seconds": 180,
+      "hard_seconds": 1200,
+      "max_tools": 40,
+      "max_turns": 80,
+      "observed_tokens": 500000
+    },
+    "completion": {
+      "idle_seconds": 120,
+      "hard_seconds": 300,
+      "observed_tokens": 60000
+    }
+  },
+  "api_key_protected": ""
+}

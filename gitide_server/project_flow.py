@@ -46,7 +46,7 @@ def flow_context(read_file):
         for node in nodes:
             outgoing = [e for e in edges if e['from'] == node['id']]
             kind = node['type']
-            if kind not in ('trigger', 'stage', 'condition', 'approval', 'test', 'deploy', 'end'):
+            if kind not in ('trigger', 'stage', 'condition', 'approval', 'test', 'deploy', 'end', 'agent'):
                 raise ValueError('Tipo inválido')
             if not isinstance(node['title'], str) or not node['title'].strip() or not isinstance(node['fields'], dict):
                 raise ValueError('Campos inválidos')
@@ -57,7 +57,9 @@ def flow_context(read_file):
                     raise ValueError('Condição incompleta')
             elif len(outgoing) != (0 if kind == 'end' else 1):
                 raise ValueError('Saída inválida')
-            if kind not in ('trigger', 'condition') and not node['fields'].get('instructions', '').strip():
+            if kind=='agent' and not re.fullmatch(r'[a-f0-9]{32}:[1-9][0-9]?',node['fields'].get('agent_ref','')):
+                raise ValueError('Agente não vinculado')
+            if kind not in ('trigger', 'condition','agent') and not node['fields'].get('instructions', '').strip():
                 raise ValueError('Instruções ausentes')
         seen, visiting = set(), set()
         def visit(key):

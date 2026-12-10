@@ -18,3 +18,8 @@
 #tab-diagrams .diagram-actions .btn{margin:3px 8px 3px 0}#tab-diagrams .diagram-delete{color:#e5a4a4;border-color:#563a3a}#tab-diagrams .diagram-delete:hover{background:#291b1e;border-color:#bd7373}
 #tab-diagrams .btn:focus-visible{outline:2px solid #9eafc7;outline-offset:3px}
 @media(max-width:900px){#tab-diagrams .diagrams-heading{align-items:flex-start;flex-direction:column;gap:16px}#tab-diagrams table{min-width:640px}#tab-diagrams .diagrams-toolbar{padding:18px!important}#tab-diagrams th,#tab-diagrams td{padding:16px!important}}
+
+#tab-diagrams .diagram-visual-surface:not([hidden]){display:flex;flex-direction:column;gap:10px;min-width:0;height:calc(100vh - 135px)}
+#tab-diagrams .diagram-visual-surface>button{align-self:flex-start}
+#tab-diagrams .diagram-visual-surface iframe{flex:1;width:100%;min-height:420px;border:1px solid var(--shell-border);border-radius:8px;background:var(--shell-panel)}
+#tab-diagrams [hidden]{display:none!important}

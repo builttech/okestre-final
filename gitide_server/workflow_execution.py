@@ -229,7 +229,9 @@ async def stream(graph, name, store, signature, prompt, config, trace, context, 
         return next(e["to"] for e in graph["edges"] if e["from"] == node_id and
                     (label is None or e["label"] == label))
     try:
-        async with asyncio.timeout(min(300, float(config.get("timeout_seconds", 300)))):
+        from gitide_server.ai.gateway import prepare_config, Scope
+        _, normalized = prepare_config(config, Scope(store.project_id, 'workflow'))
+        async with asyncio.timeout(normalized['timeout_seconds']):
             for _ in range(MAX_NODES):
                 node_id = record["current"]
                 node = nodes[node_id]

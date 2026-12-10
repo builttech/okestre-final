@@ -128,15 +128,17 @@ def test_command_parsing():
 
 
 def test_harness_validation(tmp_path):
+    from test_native_harness import filled
     assert not validate(tmp_path)["ready"]
     task = "TASK-RF-0001-01-001"
     for name, value in {
         "project-charter.md": "# TAP",
         "requirements/REQ-0001-test.md": "# REQ-0001 — Test",
         "functional-requirements/RF-0001-01-test.md": "# RF-0001-01 — Test",
-        "design/design.md": "# Design\nDRI: não aplicável",
+        "architecture/architecture.md": filled("architecture.md","# ARC-0000 — Test")+"\nARC-0001\n",
+        "architecture/modules/ARC-0001-test.md": filled("architecture-module.md","# ARC-0001 — Test")+"\nRF-0001-01\n",
         "task/task.md": "- [ ] " + task + ": Test",
-        "task/task.details.md": "# " + task + " — Test",
+        "task/task.details.md": "# " + task + " — Test\n- **Identificação:** RF-0001-01 / ARC-0001\n",
         "estimativa/estimativas.json": json.dumps({"items": {task: {"manual_hours": 2, "ai_hours": 1}}}),
         "estimativa.json": "{}",
         "estimativa.md": "# Estimativa",

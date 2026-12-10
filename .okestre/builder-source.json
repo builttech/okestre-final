@@ -9,7 +9,7 @@
   ],
   "files": {
     "app/page.tsx": "3c0393778ef4013cc522b4c98441acdca85d5eec9ba2f228022fb97aabe4ba5b",
-    "app/page.client.tsx": "d7e8d0ef211d03ffbeb1f42076b7568ee2cfbbc424a3fd2e1d67a3e281c6a7bf",
+    "app/page.client.tsx": "3a3981e62528468c180e0e25830613481eb8a525b960cd38058265bc6a94b574",
     "app/layout.tsx": "e91646db3d4979ffaa1553fc4a829aaef646cb701b46f1b069f27f2588c9f26c",
     "app/providers.tsx": "c445538e2df9fb7fcce76d0ff89ddcdb51e3ba1ddc864ce73849ea321367e765",
     "i18n/config.json": "a43944f722cf23ad56e0254102b4be8028b7cb3e91d5694f1fabbc58c1c14362",
@@ -17,7 +17,7 @@
     "app/globals.css": "92217a797c03a8429952be3dd1ded40efc05e063cfa7e9cf5ef29e64f062bef1",
     "messages/fr.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
     "messages/es.json": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-    "app/style.css": "a77d064c6ffa741f404a129b3a5047a7aff6ad9c26a2b06a8faea949554163ea",
+    "app/style.css": "d484be322b3a9a2ebb80c0b5b3e8de35404622895958d572ec1fe7cdc1cfeff4",
     "package.json": "94de4e8bfd93287375de705d031240a9ed124a6e5ad46403c6a003e48331a9b0",
     "next.config.mjs": "d83f74820904bf6c2a0905bf207b310c2a95d6bd1b509d8903f0328e8d06d145",
     "tsconfig.json": "42dcd5506d2d3c2453e2a44619693b85e15240ec209920c62aba76bc7135b721",

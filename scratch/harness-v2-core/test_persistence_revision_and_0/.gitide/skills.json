@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "revisar",
+      "description": "",
+      "content": "Revise o pedido.",
+      "category": "Geral",
+      "parameters": [],
+      "references": [],
+      "activation": {
+        "automatic": false,
+        "match": "any",
+        "terms": [],
+        "exclusions": [],
+        "priority": 50
+      },
+      "workflow": {
+        "mode": "sequential",
+        "steps": [
+          {
+            "title": "Inspecionar",
+            "instructions": "Identifique os fatos."
+          },
+          {
+            "title": "Revisar",
+            "instructions": "Revise os fatos."
+          }
+        ]
+      },
+      "enabled": true,
+      "alwaysApply": false,
+      "createdAt": 1796937434705,
+      "updatedAt": 1796937434722
+    }
+  ]
+}

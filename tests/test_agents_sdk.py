@@ -101,7 +101,8 @@ def test_all_contracts_have_strict_schemas():
     async def dispatch(name, args):
         return "ok"
     tools = build_tools(CONTRACTS, dispatch)
-    assert len(tools) == 38
+    assert len(tools) == 39
+    assert any(t.name == 'search_knowledge' for t in tools)
     for tool in tools:
         schema = tool.params_json_schema
         assert schema["additionalProperties"] is False
@@ -123,14 +124,15 @@ def test_actual_api_stream_writes_snapshot_and_blocks_traversal(tmp_path, monkey
         ModelStep(output=[assistant_message("Arquivo salvo; leitura externa bloqueada.")]),
     ])
     monkeypatch.setattr(runtime, "model_client", lambda config: (model, None))
-    monkeypatch.setattr(main.agent, "load_agent_config", lambda: {"enabled_tools": ["write_file", "read_file"]})
+    monkeypatch.setattr(main.agent, "load_agent_config", lambda: {"model":"test-model","api_key":"fake-test-key","enabled_tools": ["write_file", "read_file"]})
     try:
         with SessionLocal() as db:
             project = Project(name="sdk-api-test", path=str(root))
             db.add(project)
             db.commit()
             project_id = project.id
-        with TestClient(main.app) as client:
+        from contextlib import closing
+        with closing(TestClient(main.app)) as client:
             response = client.post(f"/api/projects/{project_id}/agent/run",
                 headers={"Authorization": f"Bearer {main.API_KEY}"}, json={"prompt": "Execute o teste"})
             assert response.status_code == 200
@@ -173,7 +175,7 @@ def test_native_agent_automatically_discovers_saved_database_without_credentials
     ])
     monkeypatch.setattr(main, 'database_connections', service)
     monkeypatch.setattr(main, 'get_current_user_from_request', lambda request: SimpleNamespace(id=100, role='root'))
-    monkeypatch.setattr(main.agent, 'load_agent_config', lambda: {'enabled_tools':['read_file','execute_db_query']})
+    monkeypatch.setattr(main.agent, 'load_agent_config', lambda: {'model':'test-model','api_key':'fake-test-key','enabled_tools':['read_file','execute_db_query']})
     monkeypatch.setattr(runtime, 'model_client', lambda config: (model, None))
     client = TestClient(main.app)  # Native route needs no second MCP lifespan startup.
     with patch.object(service, '_query', return_value={'columns':['total'], 'rows':[[3]]}) as query:
@@ -216,7 +218,7 @@ def test_harness_workflow_sdk_document_boundary(tmp_path, monkeypatch):
     ]
     monkeypatch.setattr(runtime, "model_client", lambda config: (models.pop(0), None))
     monkeypatch.setattr(main.agent, "load_agent_config", lambda: {
-        "enabled_tools": ["read_file", "write_file", "patch_file", "execute_command"]})
+        "model":"test-model","api_key":"fake-test-key","enabled_tools": ["read_file", "write_file", "patch_file", "execute_command"]})
     with SessionLocal() as db:
         project = Project(name="harness-sdk-test", path=str(root))
         db.add(project)

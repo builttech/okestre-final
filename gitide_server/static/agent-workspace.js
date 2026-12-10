@@ -43,7 +43,7 @@ function aiRefresh() {
 window.okestreAgentUI = {
     setConfig(config) {
         agentUI.config = { provider: config.provider, model: config.model,
-            ready: !!config.model && (config.provider === 'ollama' || !!config.api_key || (config.provider === 'openai' && config.environment_key_available)),
+            ready: config.provider === 'codex-cli' || (!!config.model && config.provider === 'openai' && (config.api_key_configured || config.environment_key_available)),
             tools: (config.available_tools || []).filter(tool => (config.enabled_tools || []).includes(tool.name)) };
         if (!agentUI.config.ready) aiNotice('Configure o modelo e o acesso ao provedor para iniciar. Você pode preparar sua mensagem abaixo.');
         else aiNotice();
@@ -204,13 +204,35 @@ async function clearAgentHistory() {
     } catch (error) { if (aiSameProject(projectId)) aiNotice(error.message, true); }
 }
 
+async function aiReviewApproval(run, ticket) {
+    if (!/^[a-f0-9]{32}$/.test(ticket) || run.reviews.has(ticket)) return;
+    run.reviews.add(ticket);
+    const url = `/api/projects/${run.projectId}/agent/approvals/${ticket}`;
+    try {
+        const response = await fetch(url, {headers: getHeaders(), cache: 'no-store'});
+        if (!response.ok) throw new Error('Revisão indisponível ou expirada.');
+        const review = await response.json();
+        if (!aiSameProject(run.projectId) || run.controller.signal.aborted || review.status !== 'pending') return;
+        const approved = window.confirm('OPERAÇÃO CRÍTICA — ' + review.tool + '\n\n' +
+            JSON.stringify(review.arguments, null, 2) +
+            '\n\nConfira a operação. Dados sensíveis podem estar ocultos. Aprovação válida uma única vez para estes argumentos, por até cinco minutos. Aprovar?');
+        if (!aiSameProject(run.projectId) || run.controller.signal.aborted) return;
+        const decision = await fetch(url, {method: 'POST', headers: {...getHeaders(), 'Content-Type': 'application/json'},
+            body: JSON.stringify({approved})});
+        if (!decision.ok) throw new Error('Não foi possível registrar a decisão.');
+        aiNotice(approved ? 'Operação aprovada. Se ainda não foi executada, repita o pedido com os mesmos argumentos.' : 'Operação rejeitada.');
+    } catch (error) {
+        if (aiSameProject(run.projectId)) aiNotice(error.message, true);
+    }
+}
+
 async function sendPromptToAgent(event) {
     event?.preventDefault();
     const input = aiElement('agent-user-prompt');
     if (agentUI.run || !state.activeProjectId || !agentUI.config?.ready || agentUI.historyError || agentUI.historyLoading || !input.value.trim()) return;
     const prompt = input.value.trim() + agentUI.attachments.map(file => `\n\n--- Anexo de texto: ${file.name} ---\n${file.content}\n--- Fim do anexo ---`).join('');
     if (prompt.length > 12000) { aiNotice('Mensagem e anexos devem somar até 12.000 caracteres. Reduza o conteúdo antes de enviar.', true); return; }
-    const run = { projectId: state.activeProjectId, controller: new AbortController(), started: Date.now(), messages: state.agentChatMessages, workflow: [], final: false, error: false };
+    const run = { projectId: state.activeProjectId, controller: new AbortController(), started: Date.now(), messages: state.agentChatMessages, workflow: [], final: false, error: false, reviews: new Set() };
     const history = getRecentAgentContext();
     agentUI.run = run; agentUI.follow = true;
     state.agentWorkflowEvents = run.workflow;
@@ -228,6 +250,14 @@ async function sendPromptToAgent(event) {
         if (['status', 'thought', 'tool_call', 'tool_result', 'error'].includes(item.type)) {
             appendAgentMonitorEvent(null, null, item);
             run.workflow = state.agentWorkflowEvents;
+            if (item.type === 'tool_result') {
+                try {
+                    const result = typeof item.result === 'string' ? JSON.parse(item.result) : item.result;
+                    if (result?.status === 'pending_approval' && typeof result.approval_id === 'string') {
+                        void aiReviewApproval(run, result.approval_id);
+                    }
+                } catch { /* non-JSON tool result */ }
+            }
             if (item.type === 'error') { run.error = true; aiNotice(item.content || 'A execução falhou. Edite sua mensagem para tentar novamente.', true); }
         } else if (item.type === 'final') {
             run.final = true;

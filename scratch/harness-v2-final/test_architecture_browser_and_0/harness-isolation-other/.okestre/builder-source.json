@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "directory": "frontend",
+  "directories": [
+    "app"
+  ],
+  "files": {
+    "package.json": "906c209b37f83f19063a09a028bce347de1f9134656260a30ddeb689ac25de80",
+    "app/layout.tsx": "65772be965b6255f98810a97efeaebc7a639f3337b34c7d6a58e03b48a5f702f",
+    "app/page.tsx": "9bf138d3ba1c4f124793efbcd00c1170960e022dd2836dc20c27761564947cff",
+    "app/globals.css": "e9e2752d4fecb203dade634e1ce4bf79a8315a91cbb1655adc7c597c768c65f3",
+    "next.config.mjs": "a02f8c2b245d62d1157348c07d57bd394f6bd34f6b3645107f6734adae190b6b",
+    "next-env.d.ts": "879741880b6ab48da99dcc06dcc674d381c9826137b0496bf7bb368f302de9fc",
+    "tsconfig.json": "29caae305ccd00709753b64c09ed0e7ca778717ec627a07436547ef60415e8fe",
+    ".env.example": "f7c2ce6008a0938c5894b8b6f704127c02bd6bf8b6516f3beb32a2555565ee31",
+    "README.md": "4d1f15f85a7fdb877dd192615fa886156d0d7d49ac65c43d9a1eb2257b6ca66e"
+  }
+}

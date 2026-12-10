@@ -1,0 +1,2 @@
+import {DOMSerializer} from '@tiptap/pm/model';
+export async function copyNodeToClipboard(editor,node){const div=document.createElement('div');div.append(DOMSerializer.fromSchema(editor.schema).serializeNode(node));if(typeof ClipboardItem!=='undefined')await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([div.innerHTML],{type:'text/html'}),'text/plain':new Blob([node.textContent],{type:'text/plain'})})]);else await navigator.clipboard.writeText(node.textContent)}

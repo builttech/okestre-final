@@ -1,0 +1,51 @@
+"""Real Desktop browser and local Knowledge Engine API; no provider calls."""
+from playwright.sync_api import sync_playwright, expect
+from test_desktop import desktop
+
+
+def test_knowledge_studio_lifecycle(desktop):
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel="msedge",headless=True)
+        page=browser.new_page(viewport={"width":1440,"height":900})
+        page.on("dialog",lambda dialog: dialog.accept())
+        try:
+            page.goto(desktop["url"])
+            page.wait_for_function("typeof state!=='undefined' && state.apiKey && state.projects.length && window.okestreSettings")
+            pid=page.evaluate("state.projects.find(p=>p.name==='Demo').id")
+            page.evaluate("id=>selectProject(id)",pid)
+            page.evaluate("window.okestreSettings.openSection('knowledge')")
+            panel=page.locator('[data-settings-tab-panel="knowledge"]')
+            expect(panel).to_be_visible()
+            expect(panel.locator('[data-kn-summary]')).to_contain_text("0 fontes")
+            panel.locator('#kn-path').fill('sample.txt')
+            panel.get_by_role('button',name='Cadastrar fonte').click()
+            expect(panel.locator('[data-kn-sources]')).to_contain_text('sample.txt')
+            panel.get_by_role('button',name='Indexar',exact=True).click()
+            expect(panel.locator('[data-kn-sources]')).to_contain_text('Indexada')
+            panel.locator('#kn-query').fill('Desktop')
+            panel.get_by_role('button',name='Buscar',exact=True).click()
+            expect(panel.locator('[data-kn-results]')).to_contain_text('Desktop file')
+            expect(panel.locator('[data-kn-results]')).to_contain_text('K-')
+            panel.locator('[data-kn-preview] summary').click()
+            expect(panel.locator('[data-kn-budget]')).to_contain_text('Nenhum envio à IA')
+            panel.locator('#kn-mode').select_option('hybrid')
+            panel.locator('[data-kn-save-mode]').click()
+            expect(panel.locator('[data-kn-vector-status]')).to_contain_text('híbrida')
+            expect(panel.get_by_role('button',name='Gerar vetores')).to_be_visible()
+            panel.get_by_role('button',name='Buscar',exact=True).click()
+            expect(panel.locator('[data-kn-status]')).to_contain_text('fallback textual')
+            expect(panel.locator('[data-kn-results]')).to_contain_text('Desktop file')
+            panel.locator('#kn-mode').select_option('lexical')
+            panel.locator('[data-kn-save-mode]').click()
+            expect(panel.locator('[data-kn-vector-status]')).to_contain_text('textual')
+            expect(panel.get_by_role('button',name='Gerar vetores')).to_have_count(0)
+            panel.get_by_role('button',name='Desativar').click()
+            expect(panel.locator('[data-kn-sources]')).to_contain_text('Desativada')
+            panel.get_by_role('button',name='Buscar',exact=True).click()
+            expect(panel.locator('[data-kn-results]')).to_contain_text('Nenhuma evidência')
+            panel.get_by_role('button',name='Remover').click()
+            expect(panel.locator('[data-kn-summary]')).to_contain_text('0 fontes')
+            page.set_viewport_size({"width":800,"height":700})
+            assert panel.locator('.knowledge-studio').evaluate("(e)=>e.scrollWidth<=e.clientWidth+2")
+        finally:
+            browser.close()

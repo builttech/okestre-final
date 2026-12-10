@@ -20,7 +20,9 @@ def test_catalog_and_context_use_installed_templates():
     assert all(row["scope"] == "native" for row in rows)
     assert all(len(row["sha256"]) == 64 for row in rows if row["template"])
     assert native.context("Olá", page="tab-sdd").count("TEMPLATE OFICIAL:") == 9
-    assert "## 19. Checklist de Qualidade do REQ" in native.context("Criar requisito")
+    assert "## 6. Aceite macro" in native.context("Criar requisito")
+    assert "## 17. Histórico" in native.context("Criar requisito")
+    assert not {"harness-design","harness-dri"} & {r["name"] for r in rows}
     assert native.context("Olá", page="tab-files") == ""
     assert native.explicit("/harness-preparar Criar cadastro")
     assert not native.explicit("Explique /harness-preparar")

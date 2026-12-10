@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {build} from 'esbuild';
+const root=fs.realpathSync(path.join(import.meta.dirname,'..'));
+const source=fs.realpathSync(process.argv[2]??path.join(root,'outputs/3d-engine-deps/package'));
+if(!source.startsWith(root+path.sep))throw Error('Dependency outside Okestre');
+const pkg=JSON.parse(fs.readFileSync(path.join(source,'package.json'),'utf8'));
+if(pkg.name!=='three'||pkg.version!=='0.180.0')throw Error('Unexpected Three.js version');
+const licenses=[fs.readFileSync(path.join(source,'LICENSE'),'utf8'),fs.readFileSync(path.join(source,'examples/fonts/LICENSE'),'utf8')];
+const entry=path.join(source,'okestre-engine-entry.js');
+fs.copyFileSync(path.join(root,'builder/three-scene-engine.js'),entry);
+const out=await build({entryPoints:[entry],bundle:true,format:'esm',platform:'browser',target:'es2022',minify:true,write:false,legalComments:'inline',banner:{js:'/*! Okestre Three.js engine; Three.js 0.180.0 and Helvetiker font.\n'+licenses.join('\n\n')+'\n*/'}});
+fs.writeFileSync(path.join(root,'builder/three-scene-engine.bundle.js'),out.outputFiles[0].text);
+console.log('Bundled Three.js engine:',out.outputFiles[0].contents.length,'bytes');

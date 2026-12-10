@@ -164,6 +164,38 @@ class CodexAccount:
             finally:
                 if wire: wire.close()
 
+    def limits(self):
+        """Explicit read-only usage diagnostic; never redeem credits or run a turn."""
+        from .consumption import rate_windows
+        with self.lock:
+            if self.wire:
+                return {"status": "pending", "message": "Conclua primeiro a conexão."}
+            wire = None
+            try:
+                wire = self.factory()
+                state = account_state(wire.request("account/read", {"refreshToken": False}))
+                if state["status"] != "connected":
+                    return state
+                result = wire.request("account/rateLimits/read")
+                snapshot = result.get("rateLimits") or {}
+                buckets = result.get("rateLimitsByLimitId") or {}
+                if isinstance(buckets, dict) and isinstance(buckets.get("codex"), dict):
+                    snapshot = buckets["codex"]
+                windows = rate_windows({"rateLimits": snapshot})
+                state["rate_limits"] = windows
+                credits = snapshot.get("credits")
+                if isinstance(credits, dict):
+                    state["credits"] = {key: credits[key] for key in ("hasCredits", "unlimited")
+                                        if type(credits.get(key)) is bool}
+                state["message"] = ("Limites retornados pelo Codex. A conexão não garante saldo ou acesso ao modelo."
+                                    if windows else "Conta conectada, mas o Codex não informou as janelas de limite.")
+                return state
+            except Exception:
+                return {"status": "error", "message": "Não foi possível consultar os limites. Verifique a versão do CLI e a conexão."}
+            finally:
+                if wire:
+                    wire.close()
+
     def connect(self):
         with self.lock:
             if self.wire: return {'status': 'pending'}

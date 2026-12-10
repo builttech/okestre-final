@@ -25,12 +25,12 @@
     <link rel="stylesheet" href="/static/database-connections.css?v=1">
     <script defer src="/static/database-connections.js?v=1"></script>
     <link rel="stylesheet" href="/static/builder-visual.css?v=4">
-    <script defer src="/static/builder-visual.js?v=4"></script>
+    <script defer src="/static/builder-visual.js?v=6"></script>
     <script defer src="/static/skill-parameters.js?v=2"></script>
     <script defer src="/static/skill-references.js?v=3"></script>
     <link rel="stylesheet" href="/static/ui/right-drawer.css?v=2">
     <script defer src="/static/ui/right-drawer.js?v=2"></script>
-    <script defer src="/static/settings-tabs.js?v=29"></script>
+    <script defer src="/static/settings-tabs.js?v=30"></script>
     <link rel="stylesheet" href="/static/settings-hub.css?v=13">
     <script defer src="/static/sidebar-workspace-footer.js?v=2"></script>
     <script defer src="/static/navigation-unlock.js?v=3"></script>
@@ -59,7 +59,7 @@
             z-index: 10;
         }
     </style>
-<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow-canvas.css?v=2"><link rel="stylesheet" href="/static/flowcharts.css?v=7"><link rel="stylesheet" href="/static/workspace-shell.css?v=8"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=7"><script defer src="/static/workspace-navigation.js?v=7"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=5"><link rel="stylesheet" href="/static/agent-workspace.css?v=1"></head>
+<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow-canvas.css?v=4"><link rel="stylesheet" href="/static/flowcharts.css?v=7"><link rel="stylesheet" href="/static/workspace-shell.css?v=9"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=7"><script defer src="/static/workspace-navigation.js?v=7"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=5"><link rel="stylesheet" href="/static/agent-workspace.css?v=1"><link rel="stylesheet" href="/static/topdown-budget.css?v=3"><script defer src="/static/topdown-budget.js?v=3"></script></head>
 <body>
     <div class="app-container">
         <!-- TOPBAR -->
@@ -122,7 +122,8 @@
                         <button class="nav-item" data-tab="tab-documents" title="Documentos">
                             <i data-lucide="file-text"></i> <span class="nav-label">Documentos</span>
                         </button>
-                        <button class="nav-item" data-tab="tab-project-flow" title="Fluxo de execução do projeto"><i data-lucide="workflow"></i><span class="nav-label">Fluxo do projeto</span></button>
+                        <button class="nav-item" data-tab="tab-project-flow" title="Workflow"><i data-lucide="workflow"></i><span class="nav-label">Workflow</span></button>
+                    <button class="nav-item" data-tab="tab-agent-studio" title="Construir agentes"><i data-lucide="bot"></i><span class="nav-label">Agentes</span></button>
                         <button class="nav-item" data-tab="tab-flowcharts" title="Fluxogramas Mermaid"><i data-lucide="git-branch"></i><span class="nav-label">Fluxogramas</span></button>
                         <button class="nav-item" data-tab="tab-diagrams" title="Diagramas de entidades e relacionamentos"><i data-lucide="network"></i> <span class="nav-label">Diagramas ER</span></button>
                         <button class="nav-item" data-tab="tab-builder-visual" title="Builder Visual"><i data-lucide="panels-top-left"></i><span class="nav-label">Builder Visual</span></button>
@@ -854,7 +855,7 @@ cloudflared tunnel --url http://localhost:8000</pre>
                                             <pre id="gpt-custom-instructions-text" style="white-space: pre-wrap; margin: 0; color: var(--text-light); max-height: 150px; overflow-y: auto;">Você é um Agente de Engenharia de Software conectado ao computador local do usuário via Act IA.
 Antes de realizar qualquer tarefa de leitura, escrita ou execução de comandos, você DEVE verificar se existe o arquivo 'GPT_INSTRUCTIONS.md' na raiz do workspace do projeto atual (usando o endpoint de leitura de arquivos).
 Se o arquivo existir, leia e siga rigorosamente todas as diretrizes, fases de análise e o protocolo de execução contidos nele.
-REGRA INQUEBRÁVEL: antes de executar qualquer task, crie ou atualize o pacote Harness completo aplicável na sequência TAP, REQs, RFs, Design, DRI, Task List, Task Details e Estimativa. Não solicite aprovação isolada entre os documentos. Depois solicite aprovação única no formato "Aprovado executar o pacote Harness". Após aprovado, execute todas as tasks em ordem, uma por vez, sem solicitar nova aprovação entre tasks. Nunca sobrescreva task.details.md apagando seções anteriores; anexe nova seção ou atualize somente a seção da task atual.
+REGRA INQUEBRÁVEL: antes de executar qualquer task, crie ou atualize o pacote Harness completo aplicável na sequência TAP, REQs macro, RFs detalhados, arquitetura global e modular, Task List, Task Details e Estimativa. Não solicite aprovação isolada entre os documentos. Depois solicite aprovação única no formato "Aprovado executar o pacote Harness". Após aprovado, execute todas as tasks em ordem, uma por vez, sem solicitar nova aprovação entre tasks. Nunca sobrescreva task.details.md apagando seções anteriores; anexe nova seção ou atualize somente a seção da task atual.
 ESTIMATIVA: use o Act IA para gerar a estimativa. A IA deve estimar task por task; o Act IA calcula totais, separa abertas/fechadas e preserva histórico no store canônico .documents/estimativa/estimativas.json, espelhando .documents/estimativa.json e .documents/estimativa.md para a UI.
 QA: para QAs em .documents/qa/annotations.json, analise QA por QA. Cada QA aberto deve gerar Task, Task Details e Estimativa antes da aprovação única do pacote QA.
 VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node/pnpm/yarn não existirem, valide pela VM/Ops Infra ou por leitura técnica e checagem de sintaxe dos arquivos alterados. Antes de concluir, verifique fechamento de strings, chaves, parênteses, imports e erros de sintaxe evidentes.</pre>
@@ -1191,102 +1192,14 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                 </div>
 
                 <!-- TAB: PROJECT ESTIMATION -->
-                <div id="tab-estimation" class="tab-pane ok-page">
-                    <div class="estimation-page">
-                        <header class="estimation-header">
-                            <div>
-                                <span class="qa-kicker">Engineering Intelligence</span>
-                                <h3><i data-lucide="calculator"></i> Estimativa do Projeto</h3>
-                                <p>Esforço, prazo e custo das tarefas em aberto, calculados a partir dos REQs, RFs, Task List e Task Details.</p>
-                            </div>
-                            <div class="estimation-actions">
-                                <label>
-                                    <span>Valor/hora</span>
-                                    <div class="estimation-input-prefix"><b>R$</b><input type="number" id="estimation-hourly-rate" min="1" step="1" value="150"></div>
-                                </label>
-                                <label>
-                                    <span>Horas/dia</span>
-                                    <input type="number" id="estimation-daily-hours" min="1" max="24" step="1" value="8">
-                                </label>
-                                <button class="btn btn-primary" id="btn-estimation-generate" type="button"><i data-lucide="sparkles"></i> Gerar estimativa</button>
-                            </div>
-                        </header>
-
-                        <div class="estimation-view-tabs" role="tablist" aria-label="Visualização da estimativa">
-                            <button class="active" type="button" data-estimation-view="open">
-                                <i data-lucide="list-checks"></i>
-                                Tarefas abertas
-                            </button>
-                            <button type="button" data-estimation-view="history">
-                                <i data-lucide="history"></i>
-                                Histórico fechado
-                            </button>
-                        </div>
-
-                        <section class="estimation-summary" aria-label="Resumo da estimativa">
-                            <article class="estimation-card neutral">
-                                <span id="estimation-task-count-label">Tarefas abertas analisadas</span>
-                                <strong id="estimation-task-count">-</strong>
-                                <small id="estimation-updated-at">Aguardando primeira análise</small>
-                            </article>
-                            <article class="estimation-card manual">
-                                <span>Sem IA</span>
-                                <strong id="estimation-manual-hours">-</strong>
-                                <small id="estimation-manual-context">Horas, dias e custo</small>
-                            </article>
-                            <article class="estimation-card ai">
-                                <span>Com IA</span>
-                                <strong id="estimation-ai-hours">-</strong>
-                                <small id="estimation-ai-context">Horas, dias e custo</small>
-                            </article>
-                            <article class="estimation-card saving">
-                                <span>Ganho estimado</span>
-                                <strong id="estimation-saving-percent">-</strong>
-                                <small id="estimation-saving-context">Economia de esforço e custo</small>
-                            </article>
-                        </section>
-
-                        <section class="estimation-table-panel">
-                            <div class="estimation-table-header">
-                                <div>
-                                    <h4 id="estimation-table-title">Estimativa por tarefa</h4>
-                                    <p id="estimation-table-subtitle">Compare o esforço previsto para a mesma entrega nos dois modos de execução.</p>
-                                </div>
-                                <div class="estimation-mode-filter" role="group" aria-label="Filtrar cenário da estimativa">
-                                    <button class="active" type="button" data-estimation-mode="comparison">Comparativo</button>
-                                    <button type="button" data-estimation-mode="ai">Com IA</button>
-                                    <button type="button" data-estimation-mode="manual">Sem IA</button>
-                                </div>
-                            </div>
-                            <div class="estimation-warning" id="estimation-warning" hidden></div>
-                            <div class="estimation-table-scroll">
-                                <table class="estimation-table" id="estimation-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Tarefa</th>
-                                            <th>Tipo</th>
-                                            <th>Área</th>
-                                            <th>Complexidade</th>
-                                            <th class="estimation-col-manual">Sem IA</th>
-                                            <th class="estimation-col-ai">Com IA</th>
-                                            <th class="estimation-col-saving">Economia</th>
-                                            <th>Fonte</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="estimation-table-body">
-                                        <tr><td colspan="8"><div class="estimation-empty"><i data-lucide="calculator"></i><span>Gere a primeira estimativa para visualizar o painel.</span></div></td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-                    </div>
-                </div>
+                <div id="tab-estimation" class="tab-pane ok-page"><div id="topdown-budget" class="estimation-page"></div></div>
 
                 <!-- TAB: AGENT -->
                 <div id="tab-agent" class="tab-pane ok-page"></div>
 
                 <!-- TAB: DOCUMENTS -->
                 <div id="tab-project-flow" class="tab-pane ok-page"><div id="project-flow-app"></div></div>
+                <div id="tab-agent-studio" class="tab-pane ok-page"><div id="agent-studio-app"></div></div>
                 <div id="tab-flowcharts" class="tab-pane ok-page"><div id="flowcharts-app"></div></div>
                 <div id="tab-diagrams" class="tab-pane ok-page">
                     <div class="diagrams-heading"><div><span class="diagrams-eyebrow">Workspace / Modelagem de dados</span><h2>Diagramas ER</h2><p>Organize os diagramas de entidades e relacionamentos deste projeto.</p></div><button id="diagram-create" class="btn btn-primary">+ Novo diagrama</button></div>
@@ -1344,6 +1257,7 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                 <button class="harness-top-tab active" data-harness-panel="harness-specs-panel">
                                     <i data-lucide="file-check"></i> Requisitos
                                 </button>
+                                <button class="harness-top-tab" data-harness-panel="harness-architecture-panel"><i data-lucide="network"></i> Arquitetura</button>
                                 <button class="harness-top-tab" data-harness-panel="harness-tasks-panel">
                                     <i data-lucide="list-checks"></i> Task List
                                 </button>
@@ -1366,10 +1280,8 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                 <div class="sdd-workspace-nav" id="sdd-workspace-nav-tabs" style="display: none;">
                                     <button class="sdd-nav-btn active" data-sdd-tab="sdd-tab-preview"><span>1</span> REQ</button>
                                     <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-rfs"><span>2</span> RFs</button>
-                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-edit"><span>3</span> Design</button>
-                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-dri"><span>4</span> DRI</button>
-                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-checklist"><span>5</span> Task List</button>
-                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-task-details"><span>6</span> Task Detalhes</button>
+                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-checklist"><span>3</span> Task List</button>
+                                    <button class="sdd-nav-btn" data-sdd-tab="sdd-tab-task-details"><span>4</span> Task Detalhes</button>
                                     
                                 </div>
                             </div>
@@ -1430,48 +1342,6 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                                     </div>
                                 </div>
 
-                                <!-- STEP 2: DESIGN -->
-                                <div id="sdd-tab-edit" class="sdd-tab-content">
-                                    <div class="sdd-stage-grid">
-                                        <section class="sdd-stage-main">
-                                            <div class="sdd-stage-title">
-                                                <div>
-                                                    <span>Design - Planejamento</span>
-                                                    <h5>Documento vivo em .documents/design/design.md</h5>
-                                                </div>
-                                                <div class="sdd-stage-actions">
-                                                    
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
-                                                    <button class="btn btn-primary btn-sm" id="btn-sdd-save-design"><i data-lucide="save"></i> Salvar</button>
-                                                </div>
-                                            </div>
-                                            <textarea id="sdd-design-editor" class="sdd-doc-editor text-input" placeholder="## Arquitetura proposta..."></textarea>
-                                        </section>
-                                        
-                                    </div>
-                                </div>
-
-                                <!-- STEP 3: DRI -->
-                                <div id="sdd-tab-dri" class="sdd-tab-content">
-                                    <div class="sdd-stage-grid">
-                                        <section class="sdd-stage-main">
-                                            <div class="sdd-stage-title">
-                                                <div>
-                                                    <span>DRI - Documento de Requisito de Interface</span>
-                                                    <h5>Documento vivo em .documents/dri/dri.md</h5>
-                                                </div>
-                                                <div class="sdd-stage-actions">
-                                                    
-                                                    <button class="btn btn-secondary btn-sm sdd-layout-action" data-sdd-focus-toggle title="Modo foco"><i data-lucide="maximize-2"></i></button>
-                                                    <button class="btn btn-primary btn-sm" id="btn-sdd-save-dri"><i data-lucide="save"></i> Salvar</button>
-                                                </div>
-                                            </div>
-                                            <textarea id="sdd-dri-editor" class="sdd-doc-editor text-input" placeholder="## 3. DRI - Documento de Requisito de Interface..."></textarea>
-                                        </section>
-                                        
-                                    </div>
-                                </div>
-
                                 <input type="hidden" id="sdd-edit-filename">
                                 <textarea id="sdd-spec-editor-textarea" style="display:none;"></textarea>
                                 <!-- Legacy global buttons removed -->
@@ -1525,6 +1395,23 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                     </div>
                 </div>
 
+                        <div id="harness-architecture-panel" class="harness-panel">
+                            <section class="sdd-workspace card">
+                                <div class="sdd-workspace-header" style="flex-wrap:wrap;gap:12px">
+                                    <div class="sdd-active-spec-info"><h4>Arquitetura viva</h4><span class="badge" id="harness-arc-path">.documents/architecture/</span></div>
+                                    <div class="sdd-stage-actions" style="flex-wrap:wrap;gap:8px">
+                                        <select id="harness-arc-select" class="text-input" aria-label="Documento de arquitetura"></select>
+                                        <button type="button" id="harness-arc-create" class="btn btn-secondary">Novo módulo</button>
+                                        <button type="button" id="harness-arc-refresh" class="btn btn-secondary">Recarregar</button>
+                                        <button type="button" id="harness-arc-save" class="btn btn-primary" disabled>Salvar</button>
+                                    </div>
+                                </div>
+                                <div id="harness-arc-status" role="status" style="padding:8px 16px;color:var(--text-muted)">Selecione a arquitetura global ou um módulo.</div>
+                                <div class="sdd-workspace-body"><div class="sdd-stage-grid"><section class="sdd-stage-main">
+                                    <textarea id="sdd-architecture-editor" class="sdd-doc-editor text-input" aria-label="Arquitetura Markdown"></textarea>
+                                </section></div></div>
+                            </section>
+                        </div>
                         <div id="harness-tasks-panel" class="harness-panel">
                             <section class="sdd-workspace card harness-tasks-card">
                                 <div class="sdd-workspace-header">
@@ -2357,7 +2244,8 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
     <div id="e2e-backdrop" class="qa-drawer-backdrop"></div><aside id="e2e-drawer" class="qa-detail-drawer" role="dialog" aria-modal="true" aria-label="Detalhe do teste" aria-hidden="true"><div class="qa-detail-header"><div><span id="e2e-id">TESTE</span><h4>Detalhe do teste</h4></div><button id="e2e-close" class="btn-icon" aria-label="Fechar detalhe do teste">×</button></div><form id="e2e-form" class="qa-detail-body"><label>Título<input id="e2e-title" class="text-input" required maxlength="180"></label><div class="e2e-fields"><label>Status<select id="e2e-status" class="text-input"><option>Não executado</option><option>Em execução</option><option>Aprovado</option><option>Reprovado</option><option>Bloqueado</option></select></label><label>Task relacionada<input id="e2e-task" class="text-input" maxlength="160"></label><label>RF / Requisito<input id="e2e-rf" class="text-input" maxlength="160"></label></div><p>Registre passos, resultado observado e evidências. A aprovação exige execução real.</p><label>Plano e registro de execução<textarea id="e2e-details" class="text-input" rows="22" required></textarea></label><p id="e2e-save-message" role="status"></p><button id="e2e-save" class="btn btn-primary" type="submit">Salvar teste</button></form></aside>
     <!-- Custom JavaScript -->
-    <link rel="stylesheet" href="/static/workspace-code-editor.css?v=1"><script src="/static/workspace-code-editor.js?v=1"></script><script src="/static/app.js?v=104"></script><link rel="stylesheet" href="/static/documents-studio.css?v=2"><script src="/static/documents-editor.bundle.js?v=5"></script><link rel="stylesheet" href="/static/native-ai.css?v=3"><script defer src="/static/native-ai.js?v=23"></script><script src="/static/diagram-library.js?v=1"></script><script src="/static/project-flow-canvas.js?v=2"></script><script src="/static/flowcharts.js?v=8"></script>
+    <link rel="stylesheet" href="/static/workspace-code-editor.css?v=2"><script src="/static/workspace-code-editor.js?v=2"></script><script src="/static/app.js?v=106"></script><script src="/static/harness-architecture.js?v=1"></script><link rel="stylesheet" href="/static/katex.min.css"><link rel="stylesheet" href="/static/documents-editor.bundle.css">
+    <link rel="stylesheet" href="/static/documents-studio.css?v=5"><script src="/static/documents-editor.bundle.js?v=8"></script><link rel="stylesheet" href="/static/native-ai.css?v=3"><script defer src="/static/frontend-agent.js?v=3"></script><script defer src="/static/native-ai.js?v=26"></script><script src="/static/diagram-library.js?v=2"></script><script src="/static/project-flow-canvas.js?v=4"></script><script src="/static/flowcharts.js?v=8"></script>
     <script src="/static/system-tests.js?v=1"></script><script src="/static/ops-git-access.js?v=1"></script><link rel="stylesheet" href="/static/ops-mcp.css?v=2"><script src="/static/ops-mcp.js?v=2"></script><script src="/static/theme-toggle.js?v=2"></script>
 </body>
 </html>

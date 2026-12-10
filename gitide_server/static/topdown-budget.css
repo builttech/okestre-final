@@ -1,0 +1,33 @@
+/* Preserve the original estimation layout and its workspace scroll container. */
+html[data-ui=okestre] #tab-estimation{min-height:0!important;overflow:hidden!important;height:100%}
+html[data-ui=okestre] #topdown-budget.estimation-page{height:100%!important;min-height:0!important;max-height:100%;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box;max-width:none;margin:0;padding:22px;overscroll-behavior:contain;scrollbar-gutter:stable}
+#topdown-budget [role=status]:empty{display:none}
+#topdown-budget [role=status]{font-size:13px}
+#topdown-budget .estimation-header{flex-wrap:wrap}
+#topdown-budget .estimation-actions{flex-wrap:wrap}
+#topdown-budget .estimation-table-header{flex-wrap:wrap}
+#topdown-budget button{cursor:pointer}
+#topdown-budget button:disabled{cursor:default;opacity:.5}
+#topdown-budget .td-settings{position:fixed;inset:6vh 0 auto;width:min(900px,90vw);max-height:86vh;overflow:auto;box-sizing:border-box;margin:0 auto;padding:24px;border:1px solid var(--shell-border);border-radius:12px;background:var(--shell-panel,#202020);color:var(--shell-text);z-index:1000;box-shadow:0 20px 80px #0006}
+#topdown-budget .td-settings>header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#topdown-budget .td-settings>header h3{margin:0}
+#topdown-budget .td-settings fieldset{border:0;padding:0;min-width:0}
+#topdown-budget :is(.td-settings,#td-actual-form) label{display:flex;flex-direction:column;gap:8px;margin:12px 0;font-size:13px}
+html[data-ui=okestre] #topdown-budget :is(.td-settings,#td-actual-form) :is(input,textarea,select){width:100%;box-sizing:border-box;padding:10px;background:var(--shell-panel,#202020)!important;color:var(--shell-text)!important;border:1px solid var(--shell-border)!important;border-radius:7px!important;font:13px/1.5 var(--shell-font,sans-serif)!important;letter-spacing:0!important;text-transform:none!important}
+#topdown-budget :is(.td-settings,#td-actual-form) textarea{min-height:100px;resize:vertical}
+#topdown-budget .td-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#topdown-budget .td-phases>div{display:grid;grid-template-columns:1fr 130px auto;align-items:center;gap:16px;border-bottom:1px solid var(--shell-border)}
+#topdown-budget .td-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#topdown-budget .td-settings footer{display:flex;gap:12px;margin:24px 0 8px}
+#topdown-budget .td-settings p{font-size:13px;line-height:1.6}
+#topdown-budget .td-settings fieldset:disabled :is(input,textarea,select){opacity:1;cursor:default}
+#topdown-budget .td-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+#topdown-budget .td-summary article{padding:18px;border:1px solid var(--shell-border);border-radius:10px;background:var(--shell-panel)}
+#topdown-budget .td-summary span{display:block;font-size:12px;color:var(--shell-muted)}
+#topdown-budget .td-summary strong{display:block;font-size:23px;margin-top:10px}
+#topdown-budget .td-table{overflow:auto}
+#topdown-budget .td-table table{width:100%;border-collapse:collapse;font-size:13px}
+#topdown-budget .td-table :is(th,td){text-align:left;padding:12px;border-bottom:1px solid var(--shell-border)}
+#topdown-budget .td-entry{padding:18px 0;border-bottom:1px solid var(--shell-border)}
+#topdown-budget .td-entry span{float:right}#topdown-budget .td-entry p{white-space:pre-wrap}
+@media(max-width:800px){#topdown-budget .td-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#topdown-budget .td-phases>div{grid-template-columns:1fr 90px}#topdown-budget .td-grid{grid-template-columns:1fr}}

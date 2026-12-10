@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "first",
+      "description": "",
+      "content": "Revise o pedido.",
+      "category": "Geral",
+      "parameters": [],
+      "references": [],
+      "activation": {
+        "automatic": false,
+        "match": "any",
+        "terms": [],
+        "exclusions": [],
+        "priority": 50
+      },
+      "workflow": {
+        "mode": "sequential",
+        "steps": [
+          {
+            "title": "Ler",
+            "instructions": "Identifique os fatos."
+          },
+          {
+            "title": "Revisar",
+            "instructions": "Revise os fatos."
+          }
+        ]
+      },
+      "enabled": true,
+      "alwaysApply": false,
+      "createdAt": 1796937434735,
+      "updatedAt": 1796937434735
+    },
+    {
+      "name": "second",
+      "description": "",
+      "content": "Revise o pedido.",
+      "category": "Geral",
+      "parameters": [],
+      "references": [],
+      "activation": {
+        "automatic": false,
+        "match": "any",
+        "terms": [],
+        "exclusions": [],
+        "priority": 50
+      },
+      "workflow": {
+        "mode": "sequential",
+        "steps": [
+          {
+            "title": "Ler",
+            "instructions": "Identifique os fatos."
+          },
+          {
+            "title": "Revisar",
+            "instructions": "Revise os fatos."
+          }
+        ]
+      },
+      "enabled": true,
+      "alwaysApply": false,
+      "createdAt": 1796937434735,
+      "updatedAt": 1796937434735
+    }
+  ]
+}

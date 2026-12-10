@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {adaptGateway} from './builder-gateway-adapter.mjs';
+import {addProjectContext} from './builder-project-context.mjs';
 const [stage,destination]=process.argv.slice(2);
 const source=fs.readFileSync(path.join(stage,'scripts/codex-bridge.mjs'),'utf8');
 const start=source.indexOf("import http from 'node:http';");
@@ -30,8 +32,13 @@ export class CodexClient {`);
 const authAnchor="if (!auth.account) throw new Error('Codex is not signed in. Run codex login, then retry.');";
 if(!adapted.includes(authAnchor))throw Error('Codex account contract changed');
 adapted=adapted.replace(authAnchor,"if (!auth.account || (process.env.OKESTRE_CODEX_HOME && auth.account.type !== 'chatgpt')) throw new Error('Conecte sua conta ChatGPT em Configurações → IA → Conectar Codex no Okestre.');");
+adapted=adaptGateway(addProjectContext(adapted));
 for(const base of [path.join(stage,'scripts'),destination]) {
+  fs.copyFileSync(path.resolve(import.meta.dirname,'../builder/project-reader.mjs'),path.join(base,'project-reader.mjs'));
   fs.writeFileSync(path.join(base,'okestre-codex-bridge.mjs'),adapted);
 }
 const official=path.resolve(import.meta.dirname,'../builder/openai-agent.mjs');
-for(const base of [path.join(stage,'scripts'),destination])fs.copyFileSync(official,path.join(base,'openai-agent.mjs'));
+for(const base of [path.join(stage,'scripts'),destination]){
+ fs.copyFileSync(official,path.join(base,'openai-agent.mjs'));
+ fs.copyFileSync(path.resolve(import.meta.dirname,'../builder/gateway-client.mjs'),path.join(base,'gateway-client.mjs'));
+}

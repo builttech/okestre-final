@@ -1,0 +1,11 @@
+Started server process [53104]
+Waiting for application startup.
+StreamableHTTP session manager started
+Application startup complete.
+Shutting down
+Waiting for application shutdown.
+StreamableHTTP session manager shutting down
+Application shutdown complete.
+Finished server process [53104]
+[Act IA Auth] Usuário root criado: contato@builtt.com.br
+[Act IA Auth] Senha inicial salva em: C:\projects\okestre-final\scratch\chat-composer-final\test_workflow_editor_and_nativ0\desktop\server\root_credentials.txt

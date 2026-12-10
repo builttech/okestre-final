@@ -1,0 +1,11 @@
+Started server process [20060]
+Waiting for application startup.
+StreamableHTTP session manager started
+Application startup complete.
+Shutting down
+Waiting for application shutdown.
+StreamableHTTP session manager shutting down
+Application shutdown complete.
+Finished server process [20060]
+[Act IA Auth] Usuário root criado: contato@builtt.com.br
+[Act IA Auth] Senha inicial salva em: C:\projects\okestre-final\scratch\frontend-builder-final\test_visual_team_form_and_buil0\desktop\server\root_credentials.txt

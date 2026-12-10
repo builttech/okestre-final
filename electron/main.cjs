@@ -14,6 +14,11 @@ app.setPath('userData', path.join(home, 'electron'));
 const smoke = argument('--smoke-test');
 let window, backend, origin, quitting = false, stopped = false;
 let updates;
+let editing;
+ipcMain.handle('editor-clipboard-origin', (event, value) => {
+  if (!trustedSender(event)) throw new Error('Untrusted editor request');
+  editing.register(value);
+});
 async function saveBuilderBeforeClose() {
   if (!window || window.isDestroyed()) return;
   await window.webContents.executeJavaScript('window.okestreBuilderUI ? window.okestreBuilderUI.flushAll() : true');
@@ -142,7 +147,7 @@ else {
       icon: app.isPackaged ? path.join(process.resourcesPath, 'okestre.ico') : path.join(root, 'resources/brand/okestre.ico'),
       webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: !smoke },
     });
-    window.setMenu(null);
+    editing = require('./editing.cjs').installEditing(window, () => origin);
     let closeApproved = false, closePending = false;
     window.on('close', event => {
       if (quitting || closeApproved) return;
@@ -164,7 +169,6 @@ else {
       recoverInstall: () => { quitting = false; app.relaunch(); app.quit(); },
       log: code => fs.appendFileSync(path.join(home, 'electron-updates.log'), `${new Date().toISOString()} ${String(code).replace(/[\r\n]/g, '')}\n`),
     });
-    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     window.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: 'deny' }; });
     window.webContents.on('will-navigate', (event, url) => { if (new URL(url).origin !== origin) { event.preventDefault(); external(url); } });
     window.webContents.on('will-attach-webview', event => event.preventDefault());

@@ -3,6 +3,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const key = 'okestre.er-diagram.v1';
+const embedded=new URLSearchParams(location.search).get('embedded')==='1'&&parent!==window;
+const embeddedProject=embedded?new URLSearchParams(location.search).get('project'):null;
 const ident = /^[A-Za-z_\u00c0-\u024f][\w\u00c0-\u024f-]*$/u;
 const typePattern = /^[A-Za-z_][\w\[\]()-]*$/;
 const cards = ['one', 'zeroOne', 'many', 'zeroMany'];
@@ -83,7 +85,7 @@ function serialize() {
   }
   return lines.join('\n')+'\n';
 }
-function save() { try {localStorage.setItem(key,JSON.stringify({title:$('title').value,source:serialize()})); $('saved').textContent='Rascunho salvo neste navegador';} catch { $('saved').textContent='Não foi possível salvar neste navegador. Exporte o arquivo.'; } }
+function save() { if(embedded){$('saved').textContent='Rascunho na interface. Salve no projeto para persistir.';return;} try {localStorage.setItem(key,JSON.stringify({title:$('title').value,source:serialize()})); $('saved').textContent='Rascunho salvo neste navegador';} catch { $('saved').textContent='Não foi possível salvar neste navegador. Exporte o arquivo.'; } }
 let panX=0,panY=0;
 function zoom(){
  const el=$('preview').querySelector('svg');if(!el)return;
@@ -158,7 +160,7 @@ function download(name,data,type) {const url=URL.createObjectURL(new Blob([data]
 function filename() {return ($('title').value.trim()||'diagrama').replace(/[^\p{L}\p{N}_-]+/gu,'-');}
 function apply(source) {try {const next=parse(source);model=next;dirtyCode=false;selected=0;rebuild();render();}catch(e){message(e.message,true);}}
 const diagramFolder='.documents/diagramas/';
-let projectHeaders;
+let projectHeaders,visualSaved=()=>{};
 async function loadProjects(){
   if(!projectHeaders){const response=await fetch('/api/info');if(!response.ok)throw Error('Entre na Okestre para acessar os projetos.');const info=await response.json();projectHeaders={'Content-Type':'application/json','Authorization':'Bearer '+info.api_key,'x-gitide-source':'dashboard'};}
   return (await projectRequest('/api/projects')).filter(p=>p.storage_kind!=='device');
@@ -182,7 +184,7 @@ $('save-project').onclick=async()=>{
   $('save-project-path').value=filename()+'.mmd';
   try {
     const projects=await loadProjects();
-    for(const project of projects.filter(p=>p.storage_kind!=='device')){const option=el('option',project.name);option.value=project.id;select.append(option);}
+    for(const project of projects.filter(p=>p.storage_kind!=='device'&&(!embedded||String(p.id)===embeddedProject))){const option=el('option',project.name);option.value=project.id;select.append(option);}
     const active=editorParams.get('project')||localStorage.getItem('gitide_active_project_id');if([...select.options].some(o=>o.value===active))select.value=active;
     status.textContent=select.options.length?'':'Nenhum projeto disponível neste computador. Cadastre uma pasta na Okestre.';
     $('project-save-confirm').disabled=!select.options.length;
@@ -208,7 +210,7 @@ $('project-save-form').onsubmit=async event=>{
     await projectRequest(base+'/write',{method:'POST',body:JSON.stringify({filepath,content:serialize()})});
     if(renaming){try{await projectRequest(base+'/delete?filepath='+encodeURIComponent(previousFile),{method:'DELETE'});}catch(e){throw Error('O novo arquivo foi salvo, mas não foi possível remover o anterior. Confira os dois arquivos na lista antes de continuar.');}}
     editorParams.set('project',$('save-project-id').value);editorParams.set('file',filepath);editorParams.delete('new');history.replaceState(null,'','/diagrams?'+editorParams.toString());
-    $('project-dialog').close();message('Salvo no projeto: '+filepath);$('saved').textContent='Arquivo salvo no projeto: '+filepath;
+    $('project-dialog').close();message('Salvo no projeto: '+filepath);$('saved').textContent='Arquivo salvo no projeto: '+filepath;visualSaved();
   }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
 };
 $('entity-select').onchange=()=>{selected=Number($('entity-select').value);rebuild();};
@@ -230,6 +232,37 @@ window.addEventListener('beforeunload',e=>{if(dirtyCode){e.preventDefault();e.re
 $('zoom-in').onclick=()=>zoomAt(scale*1.2);$('zoom-out').onclick=()=>zoomAt(scale/1.2);$('zoom-reset').onclick=()=>zoomAt(1);$('fit').onclick=fit;
 for(const b of document.querySelectorAll('[data-tab]')) b.onclick=()=>{for(const other of document.querySelectorAll('[data-tab]')) {const active=other===b;other.setAttribute('aria-pressed',String(active));$(other.dataset.tab).hidden=!active;}};
 mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{primaryColor:'#eeebff',primaryBorderColor:'#9d88e6',primaryTextColor:'#243c48',lineColor:'#66808a',fontFamily:'Segoe UI, sans-serif'},er:{useMaxWidth:false},suppressErrorRendering:true});
-try{const stored=JSON.parse(localStorage.getItem(key));model=parse(stored?.source||example);if(stored?.title)$('title').value=stored.title;}catch{model=parse(example);}
-rebuild();render();openProjectDiagram();
+try{const stored=embedded?null:JSON.parse(localStorage.getItem(key));model=parse(embedded?'erDiagram\n  direction TB\n':stored?.source||example);if(stored?.title)$('title').value=stored.title;}catch{model=parse(example);}
+rebuild();render();
+const opened=openProjectDiagram();
+if(embedded){
+ document.querySelector('.brand').hidden=true;
+ let ready=false,baseline=null,applying=false;
+ const identity=()=>JSON.stringify([$('title').value,serialize(),$('source').value,dirtyCode,editorParams.get('file')]);
+ opened.then(()=>{if(!$('message').classList.contains('error')){ready=true;baseline=identity();}});
+ visualSaved=()=>{baseline=identity();};
+ window.okestreERVisual={
+  snapshot(){
+   if(!ready||applying)throw Error('Aguarde o editor de diagramas.');
+   return {project:embeddedProject,revision:identity(),dirty:identity()!==baseline,context:{title:$('title').value,source:serialize(),file:editorParams.get('file'),dirtyCode}};
+  },
+  async apply(action,expected,signal){
+   if(!ready||applying||signal?.aborted||expected.project!==embeddedProject||identity()!==expected.revision||dirtyCode)throw Error('Diagrama alterado. Consulte novamente.');
+   if(typeof action.title!=='string'||!action.title.trim()||action.title.length>100||typeof action.source!=='string'||action.source.length>60000)throw Error('Diagrama inválido.');
+   if(editorParams.get('file')&&action.title!==$('title').value)throw Error('Renomeie o diagrama manualmente.');
+   const next=parse(action.source);if(!next.entities.length)throw Error('Informe pelo menos uma entidade.');
+   const previous=model,oldTitle=$('title').value;
+   applying=true;
+   try{
+    model=next;$('title').value=action.title;dirtyCode=false;selected=0;rebuild();const drawing=render(),applied=identity();await drawing;
+    if(signal?.aborted||identity()!==applied||!svg||$('message').classList.contains('error')){
+     if(identity()===applied){model=previous;$('title').value=oldTitle;rebuild();await render();}
+     throw Error('Diagrama não confirmado. Confira o editor.');
+    }
+    message('Diagrama aplicado pela IA. Salve no projeto para persistir.');
+    return {ok:true,message:'Diagrama atualizado como rascunho; '+model.entities.length+' entidades e '+model.relations.length+' relações.'};
+   }finally{applying=false;}
+  }
+ };
+}
 })();

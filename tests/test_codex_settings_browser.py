@@ -47,9 +47,31 @@ def test_codex_settings_flow(desktop):
         state.update(status='connected',email='cliente@example.invalid',plan='plus')
         expect(panel.get_by_text('cliente@example.invalid',exact=True)).to_be_visible(timeout=10000)
         expect(panel.get_by_text('Plano: plus',exact=True)).to_be_visible()
+        state.update(rate_limits={'primary':{'usedPercent':100,'resetsAt':1900000000}},credits={'hasCredits':False,'unlimited':False})
+        panel.get_by_role('button',name='Consultar limites').click()
+        expect(panel.get_by_text('Janela principal: 100% utilizados',exact=False)).to_be_visible()
+        expect(panel.get_by_text('Sem créditos adicionais informados.',exact=False)).to_be_visible()
+        assert 'codex_limits' in calls
         page.once('dialog',lambda dialog: dialog.accept())
         panel.get_by_role('button',name='Desconectar',exact=True).click()
         expect(panel.get_by_text('Não conectado',exact=True)).to_be_visible()
         assert calls.count('codex_connect')==2
         assert 'codex_disconnect' in calls
+        # Exercise actual saved settings through the local shell and API.
+        section=page.locator('#agent-execution-policies')
+        expect(section).to_be_visible()
+        for context,value in [('builder',500000),('agent',500000),('page',200000),('workflow',500000),('completion',60000)]:
+            expect(section.locator(f'input[data-context="{context}"][data-policy-field="observed_tokens"]')).to_have_value(str(value))
+        field=section.locator('input[data-context="agent"][data-policy-field="observed_tokens"]')
+        field.fill('1000000')
+        page.on('dialog',lambda dialog:dialog.accept())
+        with page.expect_response(lambda response:response.url.endswith('/api/agent/config') and response.request.method=='POST') as saved:
+            page.evaluate('saveAgentConfigToServer()')
+        assert saved.value.ok,saved.value.text()
+        expect(field).to_have_value('1000000')
+        page.evaluate('loadAgentConfig()')
+        expect(field).to_have_value('1000000')
+        config=page.evaluate("async()=>await (await fetch('/api/agent/config',{headers:getHeaders()})).json()")
+        assert config['execution_policies']['agent']['observed_tokens']==1000000
+        assert config['execution_policies']['workflow']['observed_tokens']==500000
         browser.close()

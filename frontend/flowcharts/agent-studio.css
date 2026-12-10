@@ -1,0 +1,35 @@
+#tab-agent-studio,#agent-studio-app{min-height:0;height:100%;min-width:0}
+#agent-studio-app .as-root{height:100%;display:flex;flex-direction:column;min-width:0;min-height:0;color:var(--shell-text,#eee)}
+#agent-studio-app .as-workspace{flex:1;display:flex;position:relative;min-height:450px;overflow:hidden}
+#agent-studio-app .as-library{width:180px;flex:0 0 180px;padding:12px;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--shell-border,#333);background:var(--shell-panel,#202020);overflow:auto}
+#agent-studio-app .as-library h3,#agent-studio-app .as-library p{margin:0 0 6px}
+#agent-studio-app .as-library button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border:1px solid var(--shell-border,#333);border-radius:8px;background:var(--shell-bg,#191919);color:inherit;cursor:pointer;text-align:left}
+#agent-studio-app .as-library button[aria-pressed=true]{border-color:var(--theme-info,#86a9ed)}
+#agent-studio-app .as-root small,#agent-studio-app .as-root p{color:var(--shell-muted,#a1a1aa);font-size:12px}
+#agent-studio-app .fc-main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#agent-studio-app .as-canvas{flex:1;min-height:360px;position:relative;background:var(--shell-bg,#191919)}
+#agent-studio-app .as-block{box-sizing:border-box;width:220px;min-height:112px;padding:14px 16px;border:1px solid var(--shell-border,#4b515b);border-left:3px solid var(--theme-info,#638ce4);border-radius:9px;background:var(--shell-panel,#222);box-shadow:0 4px 18px #0002;color:var(--shell-text,#eee)}
+#agent-studio-app .as-block[data-kind=identity],#agent-studio-app .as-block[data-kind=output]{border-left-color:var(--theme-success,#4aa88e)}
+#agent-studio-app .as-block[data-kind=tools]{border-left-color:var(--theme-warning,#d7ab54)}
+#agent-studio-app .as-block.is-selected{outline:2px solid var(--theme-info,#638ce4)}
+#agent-studio-app .as-block small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+#agent-studio-app .as-block strong{display:block;margin:6px 0;font-size:14px}
+#agent-studio-app .as-block p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:48px;overflow:hidden}
+#agent-studio-app .as-inspector{position:absolute;right:12px;top:12px;z-index:20;width:min(330px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:14px;box-sizing:border-box;border:1px solid var(--shell-border,#444);border-radius:10px;background:var(--shell-panel,#222);box-shadow:0 12px 36px #0004;display:grid;gap:12px}
+#agent-studio-app .as-inspector header{display:flex;justify-content:space-between;align-items:center}
+#agent-studio-app .as-inspector label{display:grid;gap:8px;font-size:12px}
+#agent-studio-app .as-inspector textarea,#agent-studio-app .as-inspector select{width:100%;box-sizing:border-box;background:var(--shell-bg,#191919);border:1px solid var(--shell-border,#444);border-radius:6px;color:inherit;padding:10px}
+#agent-studio-app .as-tools{display:grid;gap:10px}#agent-studio-app .as-tools label{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+#agent-studio-app .as-tools input{width:16px!important;height:16px!important;min-height:16px!important;padding:0!important}
+#agent-studio-app .as-catalog{padding:20px;overflow:auto;flex:1}
+#agent-studio-app .as-summary{display:flex;align-items:center;gap:16px;padding:16px;margin-bottom:20px;border:1px solid var(--shell-border,#333);border-radius:8px;background:var(--shell-panel,#222)}
+#agent-studio-app .as-summary strong{font-size:28px}#agent-studio-app .as-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px}
+#agent-studio-app .as-cards article{padding:18px;border:1px solid var(--shell-border,#333);border-radius:10px;background:var(--shell-panel,#222);min-width:0;overflow-wrap:anywhere}
+#agent-studio-app .as-cards h3{font-size:17px;margin:10px 0}
+@media(max-width:850px){#agent-studio-app .as-library{width:115px;flex-basis:115px;padding:8px}#agent-studio-app .as-library small{display:none}#agent-studio-app .fc-header{flex-wrap:wrap}}
+
+#agent-studio-app .as-extension{display:flex;gap:4px;align-items:stretch}
+#agent-studio-app .as-extension>button:first-child{flex:1;min-width:0}
+#agent-studio-app .as-extension .as-remove{align-items:center;justify-content:center;padding:6px;flex:0 0 25px}
+#agent-studio-app .as-tools section{display:grid;gap:9px;border:1px solid var(--shell-border,#444);border-radius:7px;padding:10px}
+#agent-studio-app .as-tools section>strong{font-size:11px;color:var(--shell-muted,#a1a1aa)}

@@ -87,8 +87,13 @@ class AuditedMCP(FastMCP):
                             mark_access_denied()
                             raise ValueError("Reconnect with explicit terminal permission.")
                         # Device ownership requires an OAuth subject, not the shared API key.
-                        return await self.bridge.request(project, function.__name__, arguments,
+                        from gitide_server.project_binding import ProjectBinding, attach
+                        binding=ProjectBinding.capture(project)
+                        result=await self.bridge.request(project, function.__name__, arguments,
                             getattr(grant, "subject", None), getattr(grant, "can_write", False))
+                        db.refresh(project)
+                        binding.verify(project)
+                        return attach(result,binding)
                 return await anyio.to_thread.run_sync(partial(function, *values, **named))
             register(routed)
             # Internal calls retain the established server implementation.
@@ -248,7 +253,11 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
                 project = db.get(Project, project_id)
                 if project is None:
                     raise ValueError("Project not found.")
-                return operation(db, project)
+                from gitide_server.project_binding import ProjectBinding, attach
+                binding = ProjectBinding.capture(project)
+                result = operation(db, project)
+                binding.verify(project)
+                return attach(result,binding)
         except (ValueError, FileNotFoundError, UnicodeError, IsADirectoryError) as exc:
             raise ValueError(str(exc)) from None
         except Exception:
@@ -269,7 +278,17 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
             if projects is not None:
                 query = query.filter(Project.id.in_(projects))
             total = query.count()
-            items = [{"id": p.id, "name": p.name} for p in query.offset(offset).limit(limit)]
+            from gitide_server.project_binding import ProjectBinding
+            items = []
+            for p in query.offset(offset).limit(limit):
+                row={"id":p.id,"name":p.name,"storage_kind":p.storage_kind}
+                try:
+                    binding=ProjectBinding.capture(p)
+                    row["project_identity"]=binding.identity
+                    row["available"]=True
+                except (OSError,ValueError):
+                    row["available"]=False
+                items.append(row)
             return {"items": items, "total": total,
                     "next_offset": offset + limit if offset + limit < total else None}
 

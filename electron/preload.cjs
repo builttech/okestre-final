@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('okestreWindow', {
+  allowEditorClipboard: origin => ipcRenderer.invoke('editor-clipboard-origin', origin),
   minimize: () => ipcRenderer.send('window-action', 'minimize'),
   toggle_maximize: () => ipcRenderer.send('window-action', 'toggle_maximize'),
   close: () => ipcRenderer.send('window-action', 'close'),

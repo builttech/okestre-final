@@ -84,7 +84,7 @@ Antes de iniciar, leia e siga rigorosamente o arquivo PROD_READINESS_VALIDATOR.m
 Audite o projeto de ponta a ponta, salve o relatório completo em:
 .documents/prod-readiness/prod-readiness-report.md
 
-Depois siga o fluxo Harness obrigatório descrito no arquivo: crie ou atualize REQ, revise Design, crie Task List e task.details, aguarde validação do usuário e execute somente uma task por vez quando aprovada.
+Siga o Harness 2.0: REQ macro, RF detalhado, arquitetura global e modular, Task List e Task Details, estimativa, aprovação única; após execução e testes, atualize a arquitetura viva. Preserve Design e DRI históricos.
 
 No chat, responda somente com:
 - veredito final;
@@ -119,7 +119,7 @@ Audite código, arquitetura, autenticação, autorização, segredos, dados, dep
 Salve o relatório completo em:
 .documents/security/security-review-report.md
 
-Depois siga o fluxo Harness obrigatório descrito no arquivo: crie ou atualize REQ, revise Design, crie Task List e task.details, aguarde validação do usuário e execute somente uma task por vez quando aprovada.
+Siga o Harness 2.0: REQ macro, RF detalhado, arquitetura global e modular, Task List e Task Details, estimativa, aprovação única; após execução e testes, atualize a arquitetura viva. Preserve Design e DRI históricos.
 
 No chat, responda somente com:
 - veredito de segurança;
@@ -387,6 +387,11 @@ function selectProject(projectId) {
         ? state.projects.find(p => String(p.id) === normalizedProjectId)
         : null;
 
+    if (previousProjectId !== normalizedProjectId && window.okestreArchitecture && !window.okestreArchitecture.canLeaveProject()) {
+        const selector = document.getElementById('project-selector');
+        if (selector) selector.value = previousProjectId;
+        return;
+    }
     if (previousProjectId !== normalizedProjectId && window.okestreDocuments && !window.okestreDocuments.canLeaveProject()) {
         const selector = document.getElementById('project-selector');
         if (selector) selector.value = previousProjectId;
@@ -6768,11 +6773,14 @@ function initDiscoveryTab() {
     }
 
     async function reloadDiscoveryFiles() {
-        if (!state.activeProjectId || !listDiv) return;
+        const project=state.activeProjectId;
+        if (!project || !listDiv) return;
         try {
-            const res = await fetch(`/api/projects/${state.activeProjectId}/discovery/files`, { headers: getHeaders() });
+            const res = await fetch(`/api/projects/${project}/discovery/files`, { headers: getHeaders() });
             if (res.ok) {
                 const files = await res.json();
+                if(project!==state.activeProjectId)return;
+                if(!Array.isArray(files)||files.some(row=>row.project_id!==project))throw Error('Discovery retornou outro projeto.');
                 listDiv.innerHTML = '';
                 if (files.length === 0) {
                     listDiv.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 40px;">Nenhum arquivo convertido ainda.</div>';
@@ -6786,6 +6794,7 @@ function initDiscoveryTab() {
                     el.style.cursor = 'pointer';
                     el.innerHTML = `<i data-lucide="file-text"></i> <span>${f.filename}</span> <span style="font-size: 10px; color: gray; float: right;">${(f.size/1024).toFixed(1)} KB</span>`;
                     el.onclick = () => {
+                        if(project!==state.activeProjectId)return;
                         document.querySelector('[data-tab="tab-files"]').click();
                         state.activeFilepath = f.filepath;
                         openFile(f.filepath, f.size, f.mtime);
@@ -6996,9 +7005,9 @@ const AGENT_MODELS = {
         { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' }
     ],
     openai: [
-        { value: 'gpt-4o', label: 'GPT-4o (Recomendado)' },
-        { value: 'gpt-4o-mini', label: 'GPT-4o Mini (Econômico)' },
-        { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' }
+        { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+        { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+        { value: 'gpt-6-luna', label: 'GPT-6 Luna' }
     ],
     ollama: [
         { value: 'llama3.1', label: 'llama3.1' },
@@ -7008,6 +7017,51 @@ const AGENT_MODELS = {
     ]
 };
 
+let openaiAccountModels = null;
+const suggestedOpenAIModels = () => AGENT_MODELS.openai.map(m=>({id:m.value,label:m.label}));
+async function localModelCatalog() {
+    const res=await fetch('/api/agent/models/catalog',{headers:getHeaders(),cache:'no-store'});
+    const data=await res.json();
+    if(!res.ok||!Array.isArray(data.models))throw Error('Catálogo indisponível.');
+    return data;
+}
+window.okestreReplyModelCatalog = async (entry,id) => {
+    if(typeof id!=='string'||id.length>100)return;
+    const send=data=>entry.frame.contentWindow?.postMessage({type:'okestre:openai-models-result',id,...data},entry.origin);
+    try { const data=await localModelCatalog();send({ok:true,models:data.models}); }
+    catch {send({ok:true,models:suggestedOpenAIModels()});}
+};
+function applyOpenAIModelCatalog(models) {
+    openaiAccountModels = models.map(m=>({value:m.id,label:m.label}));
+    window.dispatchEvent(new CustomEvent('okestre:model-catalog-changed',{detail:models}));
+}
+function selectAgentModel(value) {
+    const select = document.getElementById('agent-model');
+    if (!select) return;
+    if ([...select.options].some(o=>o.value===value)) select.value=value;
+}
+async function refreshOpenAIModels() {
+    const select = document.getElementById('agent-model');
+    const status = document.getElementById('agent-model-status');
+    const button = document.getElementById('agent-refresh-models');
+    if (!select || !status || !button || button.disabled) return;
+    button.disabled = true;
+    status.textContent = 'Consultando modelos da chave salva…';
+    try {
+        const response = await fetch('/api/agent/models', {headers: getHeaders(), cache:'no-store'});
+        const data = await response.json();
+        if (!response.ok) throw Error(typeof data.detail==='string'?data.detail:'Consulta indisponível.');
+        const catalog = await localModelCatalog();
+        applyOpenAIModelCatalog(catalog.models);
+        if(document.getElementById('agent-provider').value==='openai'){
+            const old=select.value;
+            updateAgentModelOptions();
+            selectAgentModel(old);
+            status.textContent=catalog.source==='cached'?catalog.models.length+' modelos disponíveis no catálogo.':'Credencial alterada. Atualize o catálogo novamente.';
+        }
+    } catch(error) {status.textContent=error.message;}
+    finally {button.disabled=false;}
+}
 function updateAgentModelOptions() {
     const provider = document.getElementById('agent-provider').value;
     const modelSelect = document.getElementById('agent-model');
@@ -7018,7 +7072,15 @@ function updateAgentModelOptions() {
     const ollamaPerformanceGroup = document.getElementById('agent-ollama-performance-group');
     
     modelSelect.innerHTML = '';
-    const models = provider === 'codex-cli' ? [{value:'',label:'Modelo configurado no Codex CLI'}] : AGENT_MODELS[provider] || [];
+    const models = provider === 'codex-cli' ? [{value:'',label:'Modelo configurado no Codex CLI'}] : provider==='openai' ? (openaiAccountModels ?? AGENT_MODELS.openai) : AGENT_MODELS[provider] || [];
+    let controls=document.getElementById('agent-model-discovery');
+    if(!controls){
+        controls=document.createElement('div');controls.id='agent-model-discovery';
+        const button=document.createElement('button');button.type='button';button.className='btn btn-secondary';button.id='agent-refresh-models';button.textContent='Consultar modelos da OpenAI';button.onclick=refreshOpenAIModels;
+        const status=document.createElement('p');status.id='agent-model-status';status.setAttribute('role','status');status.textContent='Sugestões atuais; salve a chave e consulte os modelos disponíveis.';
+        controls.append(button,status);modelSelect.parentElement.append(controls);
+    }
+    controls.hidden=provider!=='openai';
     models.forEach(m => {
         const opt = document.createElement('option');
         opt.value = m.value;
@@ -7170,17 +7232,67 @@ function toggleAgentApiKeyVisibility() {
     }
 }
 
+function renderExecutionPolicies(profiles) {
+    const container = document.getElementById('agent-tools-container');
+    if (!container || !profiles) return;
+    let section = document.getElementById('agent-execution-policies');
+    if (!section) {
+        section = document.createElement('section');
+        section.id = 'agent-execution-policies';
+        section.className = 'agent-execution-policies';
+        container.parentElement.after(section);
+    }
+    section.replaceChildren();
+    const title = document.createElement('h3');
+    title.textContent = 'Limites de execução';
+    const hint = document.createElement('p');
+    hint.textContent = 'A atividade real renova o prazo de inatividade, mas não o teto de segurança. Descobertas no Builder não consomem o orçamento de operações. Tokens observados (Codex) limitam o consumo acumulado informado pelo CLI em cada execução, não a janela de contexto. Estes limites não alteram a cota do provedor nem as permissões.';
+    section.append(title, hint);
+    const contexts = {builder:'Builder Visual',agent:'Agente Nativo',page:'Assistentes contextuais',workflow:'AgentFlow e workflows',completion:'Consultas pontuais'};
+    const fields = {idle_seconds:['Inatividade (s)',30,600],hard_seconds:['Teto de segurança (s)',60,3600],max_tools:['Operações',1,300],max_discoveries:['Descobertas',0,500],max_turns:['Turnos OpenAI',1,500],observed_tokens:['Tokens observados (Codex)',10000,2000000]};
+    for (const [context,label] of Object.entries(contexts)) {
+        if (!profiles[context]) continue;
+        const group = document.createElement('fieldset');
+        const legend = document.createElement('legend');
+        legend.textContent = label;
+        group.append(legend);
+        for(const [key,[name,min,max]] of Object.entries(fields)) {
+            if(key==='max_discoveries'&&context!=='builder'||context==='completion'&&['max_tools','max_turns'].includes(key))continue;
+            const field = document.createElement('label');
+            field.textContent = name;
+            const input = document.createElement('input');
+            input.type='number'; input.min=min; input.max=max; input.step='1'; input.required=true;
+            input.value=profiles[context][key]; input.dataset.context=context; input.dataset.policyField=key;
+            field.append(input);group.append(field);
+        }
+        section.append(group);
+    }
+}
+function collectExecutionPolicies() {
+    const section = document.getElementById('agent-execution-policies');
+    if (!section) return null;
+    const profiles={};
+    for (const input of section.querySelectorAll('input[data-policy-field]')) {
+        if (!input.checkValidity()) {input.reportValidity();throw Error('Limite de execução inválido.');}
+        (profiles[input.dataset.context]??={})[input.dataset.policyField]=Number(input.value);
+    }
+    for(const values of Object.values(profiles))if(values.idle_seconds>values.hard_seconds)throw Error('A inatividade não pode exceder o teto de segurança.');
+    return profiles;
+}
 async function loadAgentConfig() {
     try {
         const res = await fetch('/api/agent/config', { headers: getHeaders() });
         if (!res.ok) throw new Error('Falha ao obter configuração.');
         const config = await res.json();
         window.okestreAgentUI?.setConfig(config);
+        renderExecutionPolicies(config.execution_policies);
+        try { const catalog=await localModelCatalog();applyOpenAIModelCatalog(catalog.models); }
+        catch { applyOpenAIModelCatalog(suggestedOpenAIModels()); }
         
         document.getElementById('agent-provider').value = config.provider || 'gemini';
         updateAgentModelOptions();
         
-        document.getElementById('agent-model').value = config.model || '';
+        if(config.provider==='openai')selectAgentModel(config.model);
         const ollamaModelInput = document.getElementById('agent-ollama-model');
         const ollamaUrlInput = document.getElementById('agent-ollama-url');
         if (ollamaUrlInput) ollamaUrlInput.value = config.ollama_base_url || 'http://127.0.0.1:11434';
@@ -7193,7 +7305,21 @@ async function loadAgentConfig() {
         if (ollamaModelInput && config.provider === 'ollama') {
             await loadOllamaInstalledModels(config.model || 'llama3.1');
         }
-        document.getElementById('agent-apikey').value = config.api_key || '';
+        const keyInput = document.getElementById('agent-apikey');
+        keyInput.value = '';
+        keyInput.type = 'password';
+        keyInput.dataset.configured = String(!!config.api_key_configured);
+        let clearKey = document.getElementById('agent-clear-api-key');
+        if (!clearKey) {
+            const label = document.createElement('label');
+            label.className = 'checkbox-label';
+            clearKey = document.createElement('input');
+            clearKey.type = 'checkbox';
+            clearKey.id = 'agent-clear-api-key';
+            label.append(clearKey, document.createTextNode(' Remover chave salva ao aplicar'));
+            document.getElementById('agent-apikey-group').append(label);
+        }
+        clearKey.checked = false;
         
         // Habilita inputs se tivermos projeto ativo
         const promptInput = document.getElementById('agent-user-prompt');
@@ -7226,8 +7352,11 @@ async function loadAgentConfig() {
             label.append(checkbox, document.createTextNode(` ${tool.description}`));
             toolContainer.appendChild(label);
         }
-        document.getElementById('agent-apikey').placeholder = config.environment_key_available && config.provider === 'openai'
-            ? 'Chave OpenAI disponível no ambiente do servidor' : 'Chave API do provedor';
+        keyInput.placeholder = config.api_key_configured
+            ? 'Chave protegida — deixe em branco para manter'
+            : config.environment_key_available
+                ? 'Chave OpenAI disponível no ambiente do servidor'
+                : 'Informe uma nova chave API';
         // Configura ferramentas
         const tools = config.enabled_tools || [];
         document.querySelectorAll('#agent-tools-container input[type="checkbox"]').forEach(cb => {
@@ -7256,10 +7385,14 @@ async function saveAgentConfigToServer() {
         if (cb.checked) enabled_tools.push(cb.value);
     });
     
+    let executionPolicies;
+    try {executionPolicies=collectExecutionPolicies();} catch(error){alert(error.message);return;}
     const payload = {
         provider,
         model,
-        api_key: apiKey,
+        execution_policies: executionPolicies,
+        api_key: apiKey || null,
+        clear_api_key: !!document.getElementById('agent-clear-api-key')?.checked,
         ollama_base_url: ollamaBaseUrl,
         ollama_performance_mode: ollamaPerformanceMode,
         ollama_num_ctx: ollamaNumCtx,
@@ -7741,6 +7874,8 @@ function sddSwitchHarnessPanel(panelId, reload = true) {
     if (panelId === 'harness-specs-panel') {
         sddSwitchTab('sdd-tab-preview');
         sddLoadSpecs(true);
+    } else if (panelId === 'harness-architecture-panel') {
+        window.okestreArchitecture?.open();
     } else if (panelId === 'harness-tasks-panel') {
         sddLoadProjectTasks();
     }
@@ -7895,15 +8030,19 @@ function sddRenderMarkdown(md) {
 
 // --- Load & Render Spec List ---
 async function sddLoadSpecs(ensureStructure = false) {
-    if (!state.activeProjectId) return;
+    const project = state.activeProjectId;
+    if (!project) return;
     const list = document.getElementById('sdd-specs-list');
     list.innerHTML = '<div class="specs-empty-state" style="padding:20px;text-align:center;"><span style="color:var(--text-muted)">Carregando...</span></div>';
     try {
         if (ensureStructure) {
             await sddEnsureProjectStructure();
         }
-        const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/specs`, { headers: getHeaders() });
+        if(project!==state.activeProjectId)return;
+        const res = await fetch(`/api/projects/${project}/sdd/specs`, { headers: getHeaders() });
         const specs = await res.json();
+        if(project!==state.activeProjectId)return;
+        if(!res.ok||!Array.isArray(specs)||specs.some(row=>row.project_id!==project))throw Error('Resposta de requisitos inválida ou de outro projeto.');
         sddState.specs = specs;
         sddRenderSpecList(specs);
     } catch (e) {
@@ -7912,14 +8051,18 @@ async function sddLoadSpecs(ensureStructure = false) {
 }
 
 async function sddLoadProjectDocuments() {
-    if (!state.activeProjectId) return;
-    const kinds = ['design', 'dri', 'task', 'task_details'];
+    const project=state.activeProjectId;
+    if (!project) return;
+    const kinds = ['task', 'task_details'];
     await Promise.all(kinds.map(async (kind) => {
         try {
-            const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/project-documents/${kind}`, { headers: getHeaders() });
+            const res = await fetch(`/api/projects/${project}/sdd/project-documents/${kind}`, { headers: getHeaders() });
             const data = await res.json();
+            if(project!==state.activeProjectId)return;
+            if(!res.ok||data.project_id!==project)throw Error('Documento de projeto divergente.');
             sddState.projectDocuments[kind] = data.content || '';
         } catch (e) {
+            if(project!==state.activeProjectId)return;
             console.warn(`Erro ao carregar documento Harness ${kind}:`, e);
             sddState.projectDocuments[kind] = '';
         }
@@ -8016,8 +8159,10 @@ function sddExtractParentRequirementIdFromRf(specOrFilename) {
 }
 
 // --- Select / Load a Spec ---
+let sddSelectionSequence=0;
 async function sddSelectSpec(filename) {
-    if (!state.activeProjectId) return;
+    const project=state.activeProjectId, selection=++sddSelectionSequence;
+    if (!project) return;
     sddSwitchHarnessPanel('harness-specs-panel', false);
     sddState.activeFilename = filename;
     sddState.isDraft = false;
@@ -8031,10 +8176,12 @@ async function sddSelectSpec(filename) {
 
     try {
         const [specRes] = await Promise.all([
-            fetch(`/api/projects/${state.activeProjectId}/sdd/specs/${encodeURIComponent(filename)}`, { headers: getHeaders() }),
+            fetch(`/api/projects/${project}/sdd/specs/${encodeURIComponent(filename)}`, { headers: getHeaders() }),
             sddLoadProjectDocuments()
         ]);
         const data = await specRes.json();
+        if(project!==state.activeProjectId||selection!==sddSelectionSequence)return;
+        if(specRes.ok&&data.project_id!==project)throw Error('Resposta de outro projeto bloqueada.');
         if (!specRes.ok) throw new Error(data.detail || 'Erro ao carregar Especificação');
         sddState.activeContent = data.content || '';
         sddState.activeStorageType = data.storage_type || 'legacy_markdown';
@@ -9010,7 +9157,8 @@ async function sddToggleCriteria(lineNo, checked, source = 'current') {
 
 // --- Save Spec ---
 async function sddSaveSpec() {
-    if (!state.activeProjectId) return;
+    const project=state.activeProjectId, selection=sddSelectionSequence;
+    if (!project) return;
     const filename = document.getElementById('sdd-edit-filename').value.trim();
     const content = document.getElementById('sdd-spec-editor-textarea').value;
     if (!filename.endsWith('.md')) {
@@ -9033,12 +9181,13 @@ async function sddSaveSpec() {
     }
     
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/specs`, {
+        const res = await fetch(`/api/projects/${project}/sdd/specs`, {
             method: 'POST',
             headers: { ...getHeaders(), 'Content-Type': 'application/json' },
             body: JSON.stringify({ filename, content, overwrite: !sddState.isDraft })
         });
         const data = await res.json();
+        if(project!==state.activeProjectId||selection!==sddSelectionSequence)return;
         if (res.status === 409) {
             gitideNotify({ title: 'Arquivo já existe', message: 'Crie o requisito com outro título ou gere um novo ID.', variant: 'warning' });
             return;
@@ -9048,6 +9197,8 @@ async function sddSaveSpec() {
             sddState.activeContent = content;
             sddState.activeStorageType = data.storage_type || 'project_spec_file';
             sddState.activeFilepath = data.filepath || `.documents/requirements/${filename}`;
+            await window.okestreHarnessDocuments?.persist(sddState.activeTab === 'sdd-tab-rfs' ? 'sdd-rf-editor' : 'sdd-specify-editor');
+            window.okestreDocuments?.syncHarness('specify').catch(e=>gitideNotify({title:'Consolidado pendente',message:e.message,variant:'warning'}));
             sddState.isDraft = false;
             sddPopulatePreview(content);
             sddSetActiveSpecHeader({ filename, content });
@@ -9068,7 +9219,11 @@ async function sddSaveSpec() {
 }
 
 async function sddSaveStage(stage) {
-    if (!state.activeProjectId) return;
+    const project=state.activeProjectId, selection=sddSelectionSequence;
+    if (!project) return;
+    try { await window.okestreHarnessDocuments?.persist({'specify':'sdd-specify-editor','rf':'sdd-rf-editor','design':'sdd-design-editor','dri':'sdd-dri-editor'}[stage]); }
+    catch (e) { gitideNotify({title:'Documento não salvo',message:e.message,variant:'danger'}); return; }
+    if(project!==state.activeProjectId||selection!==sddSelectionSequence)return;
     const filenameInput = document.getElementById('sdd-edit-filename');
     let filename = filenameInput?.value.trim() || sddState.activeFilename;
     const specifyEditor = document.getElementById('sdd-specify-editor');
@@ -9094,6 +9249,7 @@ async function sddSaveStage(stage) {
             const data = await res.json();
             if (!res.ok || data.status !== 'success') throw new Error(data.detail || data.message || 'Erro ao salvar documento');
             sddState.projectDocuments[stage] = content;
+            window.okestreDocuments?.syncHarness(stage).catch(e=>gitideNotify({title:'Consolidado pendente',message:e.message,variant:'warning'}));
             gitideNotify({ title: 'Documento salvo', message: stage === 'design' ? 'design.md salvo com sucesso.' : 'dri.md salvo com sucesso.', variant: 'success' });
             sddPopulateStageEditors(sddState.activeContent);
             sddSwitchTab(stage === 'dri' ? 'sdd-tab-dri' : 'sdd-tab-edit');
@@ -9126,6 +9282,7 @@ async function sddSaveStage(stage) {
 
     if (filenameInput) filenameInput.value = filename;
     await sddSaveSpec();
+    if(project!==state.activeProjectId||selection!==sddSelectionSequence)return;
     sddState.activeContent = content;
     sddPopulateStageEditors(content);
     sddSwitchTab(stage === 'dri' ? 'sdd-tab-dri' : stage === 'design' ? 'sdd-tab-edit' : stage === 'rf' ? 'sdd-tab-rfs' : 'sdd-tab-preview');
@@ -9197,12 +9354,12 @@ function sddGenerateRequirementId() {
         sddState.activeContent || ''
     ];
     const usedNumbers = sources
-        .map(source => String(source || '').match(/\bREQ[-_ ]?(\d{3,6})/i))
+        .map(source => String(source || '').match(/\bREQ[-_ ]?(\d{2,6})/i))
         .filter(Boolean)
         .map(match => Number(match[1]))
         .filter(Number.isFinite);
 
-    const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1001;
+    const next = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1;
     return `REQ-${String(next).padStart(4, '0')}`;
 }
 
@@ -9401,79 +9558,11 @@ Descreva o propósito da tela, quais dados ou decisões ela sustenta, qual resul
 }
 
 function sddBuildRequirementTemplate({ id, title, owner, kind = 'req', parentId = null }) {
-    if (kind === 'rf') {
-        const pId = parentId || 'REQ-XX';
-        return `# ${id} — ${title}\n
-## 1. Identificação\n
-| Campo | Valor |
-|---|---|
-| ID | ${id} |
-| REQ Pai | ${pId} |
-| Título | ${title} |
-| Tipo | Requisito funcional |
-| Prioridade | Alta |
-| Status | Detalhado |\n
-## 2. Objetivo\n
-Objetivo específico deste fluxo.\n
-## 3. Descrição Funcional\n
-Descrição detalhada de como o fluxo funciona.\n
-## 4. História do Usuário\n
-Como [usuário], quero [ação], para que [benefício].\n
-## 5. Regras de Negócio\n
-| ID | Regra |
-|---|---|
-| RN-${id}-01 | Regra específica 1 |\n
-## 6. Dados Necessários\n
-| Campo | Tipo | Obrigatório | Descrição |
-|---|---|---|---|
-| campo_exemplo | string | Sim | Descrição do dado |\n
-## 7. Critérios de Aceite\n
-- [ ] Critério de aceite específico 1.\n
-## 8. Fora do Escopo\n
-- Item fora do escopo deste RF.\n
-## 9. Próximo Artefato\n
-| Tipo | Arquivo |
-|---|---|
-| DRI | ../dri/DRI-${id}.md |
-| Task List | ../task-lists/TASKLIST-${id}.md |\n`;
-    }
-
-    return `# ${id} — ${title}\n
-## 1. Identificação\n
-| Campo | Valor |
-|---|---|
-| ID | ${id} |
-| Título | ${title} |
-| Projeto | A definir |
-| Tipo | Requisito Macro |
-| Prioridade | Alta |
-| Status | Levantado |
-| Fonte | .documents/project-charter.md |\n
-## 2. Objetivo\n
-Descreva o objetivo macro da funcionalidade.\n
-## 3. Escopo Macro\n
-- Escopo 1
-- Escopo 2\n
-## 4. Requisitos Funcionais Vinculados\n
-| ID | Requisito Funcional | Arquivo | Status |
-|---|---|---|---|
-| RF-01-01 | Primeiro fluxo de ${title} | functional-requirements/RF-01-01.md | Levantado |\n
-## 5. Fontes de Dados\n
-| ID | Fonte | Uso no processo |
-|---|---|---|
-| FD-01-01 | Banco de Dados / API | Descrição |\n
-## 6. Regras Gerais\n
-| ID | Regra |
-|---|---|
-| RN-01-01 | Regra macro 1 |\n
-## 7. Critérios de Aceite Macro\n
-- [ ] Critério 1.\n
-## 8. Fora do Escopo\n
-- Item fora do escopo.\n
-## 9. Rastreabilidade\n
-| Origem | Referência |
-|---|---|
-| TAP | .documents/project-charter.md |\n`;
+    const fields = kind === 'rf' ? [
+        'Identificação','Objetivo','Atores e história do usuário','Fluxo principal','Fluxos alternativos e exceções','Regras de negócio','Dados','Validações','Permissões','Interface','Experiência do usuário','Integrações','Mensagens','Requisitos não funcionais','Critérios de aceite','Rastreabilidade','Histórico'
+    ] : ['Identificação','Objetivo','Contexto','Escopo','RFs vinculados','Aceite macro'];
+    const identity = '- ID: '+id+'\n- '+(kind==='rf'?'REQ pai: '+parentId+'\n- ':'')+'Módulo: A definir\n- Status: Rascunho\n- Responsável: '+(owner||'A definir');
+    return '# '+id+' — '+title+'\n\n'+fields.map((heading,i)=>'## '+(i+1)+'. '+heading+'\n\n'+(i===0?identity:'Pendente — detalhar com as fontes.')).join('\n\n')+'\n';
 }
 
 function sddGenerateRfId(parentId) {
@@ -10307,6 +10396,7 @@ async function saveEstimationConfig() {
 }
 
 async function loadEstimationPage() {
+    if(window.okestreTopdown){return window.okestreTopdown.load(state.activeProjectId);}
     if (!state.activeProjectId) return;
     try {
         const [configResponse, reportResponse] = await Promise.all([

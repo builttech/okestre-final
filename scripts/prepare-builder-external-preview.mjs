@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const workspace=fs.realpathSync(path.join(import.meta.dirname,'..')),root=fs.realpathSync(process.argv[2]);
+if(!root.startsWith(path.join(workspace,'outputs','builder-source-')))throw Error('Invalid staging directory');
+for(const [name,dest] of [['native-browser-preview.ts','src/editor/header'],['native-preview-sync.ts','src/preview-sandbox']])fs.copyFileSync(path.join(workspace,'builder',name),path.join(root,dest,name));
+const opener=path.join(root,'src/editor/header/open-browser-preview.ts');let source=fs.readFileSync(opener,'utf8');
+const anchor='export function openBrowserPreview(previewUrl:string,activeFile:string,locale:string){';
+if(!source.includes(anchor))throw Error('Browser preview contract changed');
+source="import {openNativeBrowserPreview} from './native-browser-preview';\n"+source.replace(anchor,anchor+"\n if((window as any).__OKESTRE_BUILDER__){void openNativeBrowserPreview(activeFile,locale);return;}\n");fs.writeFileSync(opener,source);
+const sync=path.join(root,'src/preview-sandbox/standalone-sync.ts');source=fs.readFileSync(sync,'utf8');
+const syncAnchor='export function startStandalonePreviewSync(){';if(!source.includes(syncAnchor))throw Error('Preview sync contract changed');
+fs.writeFileSync(sync,"import {startNativePreviewSync} from './native-preview-sync';\n"+source.replace(syncAnchor,syncAnchor+'\n const native=startNativePreviewSync();if(native)return native;'));

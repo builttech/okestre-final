@@ -146,6 +146,13 @@ def test_observed_token_limit_stops_next_tool(monkeypatch):
     assert events[-1]['code'] == 'consumption_limit'
 
 
+def test_configured_observed_tokens(monkeypatch):
+    events,calls,_=run(monkeypatch,[usage(60001),tool(1),usage(60001),tool(2,filepath='b.txt'),usage(150000),tool(3),DONE],config={'observed_tokens':150000})
+    assert len(calls)==2
+    assert events[-1]['code']=='consumption_limit'
+    assert '150.000' in events[-1]['content']
+    assert all(e['budget']['observed_token_limit']==150000 for e in events if 'budget' in e)
+
 def test_invalid_calls_also_count_towards_execution_limit(monkeypatch):
     events, calls, _ = run(monkeypatch, [tool(i, filepath=str(i), extra=True) for i in range(15)] + [DONE])
     assert not calls
@@ -213,3 +220,15 @@ def test_closing_stream_terminates_codex(monkeypatch):
                 break
     asyncio.run(close())
     assert processes[0].returncode == 0
+
+def test_provider_quota_notification_is_diagnostic(monkeypatch):
+    events,_,_=run(monkeypatch,[{"method":"error","params":{"error":{"codexErrorInfo":"usageLimitExceeded","message":"PRIVATE_SECRET"},"willRetry":False}}])
+    assert events[-1]["code"]=="codex_usage_limit"
+    assert "PRIVATE_SECRET" not in events[-1]["content"]
+
+def test_failed_turn_and_cancelled_turn_are_not_success(monkeypatch):
+    for status,code in [("failed","codex_usage_limit"),("interrupted","cancelled")]:
+        events,_,_=run(monkeypatch,[{"method":"turn/completed","params":{"turn":{"status":status,"error":{"codexErrorInfo":"usageLimitExceeded"}}}}])
+        assert events[-1]["code"]==code
+        assert not any(e["type"]=="final" for e in events)
+

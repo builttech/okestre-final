@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes, timingSafeEqual} from 'node:crypto';
 import {createInterface} from 'node:readline';
+import {configureGateway,receiveGateway} from './gateway-client.mjs';
 import {createLocalStoreServer} from './local-store.mjs';
 import {bindProject} from './project-binding.mjs';
 
@@ -19,6 +20,8 @@ const servers = {}, origins = {};
 let storage;
 let boundProject;
 let aiBridge, closeBridgeClients;
+const previewSessions=new Map();
+function prunePreviews(){for(const [key,value] of previewSessions)if(value.expires<Date.now())previewSessions.delete(key);}
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.wasm':'application/wasm','.ico':'image/x-icon'};
 function authenticated(req) {
   const value = (req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1) || '';
@@ -61,6 +64,27 @@ function serve(kind,req,res) {
     }
     if(!authenticated(req)) return reply(res,401,{error:'Abra o Builder pelo Okestre.'});
     if(req.headers.origin && req.headers.origin!==origins.editor) return reply(res,403,{error:'Invalid origin'});
+    if(url.pathname==='/api/native/browser-preview' && req.method==='POST'){
+      let body='',bytes=0;req.setEncoding('utf8');req.on('data',chunk=>{bytes+=Buffer.byteLength(chunk);if(bytes>32*1024*1024){req.destroy();return;}body+=chunk;});
+      req.on('end',()=>{try{
+        const data=JSON.parse(body);prunePreviews();
+        if(!Array.isArray(data.files)||!data.files.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==='string')))throw Error();
+        const id=data.id||randomBytes(32).toString('hex');
+        if(data.id&&!previewSessions.has(id))return reply(res,410,{error:'Preview expirado. Abra novamente pelo Builder.'});
+        if(!data.id&&previewSessions.size>=8)previewSessions.delete(previewSessions.keys().next().value);
+        const version=(previewSessions.get(id)?.version||0)+1;
+        previewSessions.set(id,{files:data.files,route:typeof data.route==='string'?data.route:'/',component:data.component||null,locale:data.locale||'en',theme:data.theme==='dark'?'dark':'light',version,expires:Date.now()+2*60*60*1000});
+        reply(res,200,{id,url:origins.preview+'/?nativePreview='+id});
+      }catch{reply(res,400,{error:'Não foi possível preparar o preview.'});}});return;
+    }
+    if(url.pathname==='/okestre-builder-visual-actions.js' && req.method==='GET'){
+      res.writeHead(200,{'Content-Type':types['.js']});
+      return res.end(fs.readFileSync(path.join(root,'visual-actions.js')));
+    }
+    if(url.pathname==='/okestre-agent-mentions.js' && req.method==='GET'){
+      res.writeHead(200,{'Content-Type':types['.js']});
+      return res.end(fs.readFileSync(path.join(root,'agent-mentions.js')));
+    }
     if(url.pathname==='/api/native/chats') {
       let file;try{file=chatFile(req);}catch{return reply(res,403,{error:'Contexto de conversa inválido.'});}
       if(req.method==='GET')return reply(res,200,fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{files:{}});
@@ -94,6 +118,13 @@ function serve(kind,req,res) {
     }
     if(url.pathname.startsWith('/api/')) return reply(res,501,{error:'Este serviço não está conectado nesta etapa do Builder Visual.'});
   } else if (req.method!=='GET') return reply(res,405,{error:'Read only assets'});
+  if(kind==='preview'&&url.pathname.startsWith('/api/native/browser-preview/')){
+    if(req.headers.origin&&req.headers.origin!==origins.preview)return reply(res,403,{error:'Invalid origin'});
+    prunePreviews();const entry=previewSessions.get(url.pathname.split('/').pop());
+    if(!entry)return reply(res,410,{error:'Preview expirado. Abra novamente pelo Builder no Okestre.'});
+    if(url.searchParams.get('version')===String(entry.version)){res.writeHead(204);return res.end();}
+    return reply(res,200,entry);
+  }
   if(url.pathname==='/okestre-runtime.js') {
     res.writeHead(200,{'Content-Type':'text/javascript'});
     return res.end('window.__OKESTRE_BUILDER__='+JSON.stringify({...origins,parentOrigin,projectName})+';');
@@ -112,11 +143,15 @@ function serve(kind,req,res) {
     const scope=url.searchParams.get('context');
     if(scope!==null&&!assistantScopes.has(scope))return reply(res,400,{error:'Invalid assistant context'});
     res.setHeader('Referrer-Policy','same-origin');
-    if(scope!==null&&req.method==='GET'){
-      // Host the exact built AgentChat; only its container spacing differs.
-      const html=fs.readFileSync(file,'utf8').replace('</head>','<style>.okestre-native-conversation{max-width:none!important;padding:10px 8px 8px!important;height:100vh!important;min-width:0!important}</style></head>');
+    if(req.method==='GET'){
+      const style=scope!==null?'<style>.okestre-native-conversation{max-width:none!important;padding:10px 8px 8px!important;height:100vh!important;min-width:0!important}</style>':'';
+      const html=fs.readFileSync(file,'utf8').replace('</head>',style+'<script defer src="/okestre-agent-mentions.js"></script></head>');
       res.writeHead(200,{'Content-Type':types['.html']});return res.end(html);
     }
+  }
+  if(kind==='editor'&&req.method==='GET'&&file===path.join(directory,'index.html')){
+    const html=fs.readFileSync(file,'utf8').replace('</head>','<script defer src="/okestre-builder-visual-actions.js"></script></head>');
+    res.writeHead(200,{'Content-Type':types['.html']});return res.end(html);
   }
   res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});
   if(req.method==='HEAD')return res.end();
@@ -131,7 +166,9 @@ for(const kind of ['canvas','preview','editor']) {
 storage=createLocalStoreServer({directory:home,allowedOrigins:[origins.editor]});
 boundProject=await bindProject(storage.store,home,projectName);
 process.env.CODEX_BRIDGE_ORIGINS=origins.editor;
+configureGateway();
 const bridgeModule=await import('./okestre-codex-bridge.mjs');
+bridgeModule.configureProjectReader(option('--project-root'),projectName);
 aiBridge=bridgeModule.createBridgeServer();
 closeBridgeClients=bridgeModule.closeBridgeClients;
 console.log(JSON.stringify({type:'ready',url:origins.editor+'/launch/'+token,origin:origins.editor,contextualAssistantVersion:1}));
@@ -144,7 +181,7 @@ async function stop() {
   process.exit(0);
 }
 const input=createInterface({input:process.stdin});
-input.on('line',line=>{if(line==='shutdown')void stop();});
+input.on('line',line=>{if(line==='shutdown')void stop();else receiveGateway(line);});
 input.on('close',()=>void stop());
 process.on('SIGTERM',()=>void stop());
 process.on('SIGINT',()=>void stop());

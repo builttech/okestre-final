@@ -53,3 +53,13 @@ html[data-ui="okestre"] #tab-files .editor-meta {margin:0;padding:5px 12px;borde
 #workspace-monaco {flex:1;min-height:0;min-width:0;position:relative;overflow:hidden;}
 #workspace-editor-status {flex:0 0 auto;padding:5px 12px;border-top:1px solid var(--shell-border);color:var(--shell-muted);background:var(--shell-bg);font:400 11px/1.4 var(--shell-font);}
 html[data-ui="okestre"] #tab-files .file-snapshots-drawer {max-height:25%;overflow:auto;flex-shrink:0;border-top:1px solid var(--shell-border);}
+/* Neutralize the legacy console skin on Monaco line numbers. */
+html[data-ui="okestre"] #workspace-monaco .monaco-editor .line-numbers {
+  color:var(--shell-muted)!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+html[data-ui="okestre"] #workspace-monaco .monaco-editor .line-numbers.active-line-number {
+  color:var(--shell-text)!important;
+}

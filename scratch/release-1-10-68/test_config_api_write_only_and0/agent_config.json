@@ -1,0 +1,13 @@
+{
+  "provider": "openai",
+  "model": "test-model",
+  "enabled_tools": [
+    "read_file"
+  ],
+  "execution_policies": {
+    "builder": {
+      "max_tools": 125
+    }
+  },
+  "api_key_protected": ""
+}

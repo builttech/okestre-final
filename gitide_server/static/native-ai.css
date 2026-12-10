@@ -6,7 +6,8 @@ html[data-ui="okestre"] .sidebar .native-chat-navigation button:hover,html[data-
 html[data-ui="okestre"] .sidebar .native-chat-navigation .native-new-chat {background:var(--shell-hover)!important;margin-bottom:24px!important;font-weight:500!important;}
 .native-chat-navigation h2 {font:500 11px/1.4 var(--shell-font);color:var(--shell-muted);padding:0 12px;margin:0 0 10px;}
 .native-chat-navigation p {font:400 12px/1.5 var(--shell-font);color:var(--shell-muted);padding:0 12px;}
-.native-chat-item {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.native-chat-item {overflow:hidden;min-width:0;white-space:nowrap;}
+.native-chat-item>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .native-chat-navigation button:disabled {opacity:.5;cursor:default;}
 .native-chat-navigation button:focus-visible {outline:2px solid var(--shell-text);outline-offset:-2px;}
 /* Floating consumption inspector, independent of the conversation navigation. */
@@ -51,8 +52,16 @@ html[data-theme="light"] #tab-agent .native-consumption {
   #tab-agent .native-consumption-chevron,#tab-agent .native-consumption-fill {transition:none;}
 }
 
-.native-chat-navigation .native-skill-trace{border-top:1px solid var(--shell-border);padding:10px 4px;margin-top:6px;font-size:12px;color:var(--shell-text);overflow-wrap:anywhere}
-.native-skill-trace summary{cursor:pointer;font-size:11px;font-weight:600;color:var(--shell-muted)}
+#tab-agent .native-consumption .native-skill-trace,#tab-agent .native-consumption .native-work-status{border-top:1px solid var(--shell-border);margin:0 12px;padding:10px 0;color:var(--shell-text);overflow-wrap:anywhere}
+#tab-agent .native-consumption .native-skill-trace summary,#tab-agent .native-consumption .native-work-status summary{cursor:pointer;font-size:11px;font-weight:550;color:var(--shell-muted)}
 .native-skill-trace div{display:grid;gap:3px;padding:6px 0}
 .native-skill-trace strong{font-weight:500}
-.native-skill-trace small{font-size:10px;line-height:1.4;color:var(--shell-muted)}
+.native-skill-trace small,.native-work-status small{display:block;font-size:10px;line-height:1.4;color:var(--shell-muted)}
+.native-work-status small{margin-top:8px}
+
+/* Visible and stoppable even after the agent leaves the chat page. */
+.ok-frontend-run{position:fixed;z-index:10000;right:20px;bottom:20px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 40px);padding:12px 14px;border:1px solid var(--shell-border);border-radius:10px;background:var(--shell-panel);color:var(--shell-text);box-shadow:0 8px 24px #0004;font:500 12px/1.4 var(--shell-font)}
+.ok-frontend-run span{min-width:0;overflow-wrap:anywhere}
+.ok-frontend-run button{flex:none;border:1px solid var(--shell-border);border-radius:6px;padding:6px 9px;background:var(--shell-hover);color:var(--shell-text);font:inherit;cursor:pointer}
+.ok-frontend-run button:focus-visible{outline:2px solid var(--shell-muted);outline-offset:2px}
+@media(max-width:640px){.ok-frontend-run{left:12px;right:12px;bottom:12px;max-width:none;flex-wrap:wrap}}

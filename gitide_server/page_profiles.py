@@ -18,7 +18,7 @@ PROFILES = {
     "tab-engineering-metrics": ("Metrics", "Interprete indicadores de engenharia e explique limitações das métricas.", (".documents/task/", ".documents/test/", ".documents/estimativa/"), ()),
     "tab-estimation": ("Estimativas", "Revise esforço, premissas, riscos e cenários Com IA / Sem IA.", (".documents/estimativa/", ".documents/estimativa.md", ".documents/estimativa.json", ".documents/task/"), ()),
     "tab-logs": ("Histórico", "Oriente investigação de alterações e recuperação sem executar rollback.", (), ("git_status",)),
-    "tab-sdd": ("Harness", "Revise rastreabilidade, requisitos, design, tasks e planejamento Harness.", (".documents/project-charter.md", ".documents/requirements/", ".documents/functional-requirements/", ".documents/design/", ".documents/dri/", ".documents/task/", ".documents/estimativa/"), ()),
+    "tab-sdd": ("Harness", "Revise rastreabilidade, requisitos, arquitetura viva, tasks e planejamento Harness.", (".documents/project-charter.md", ".documents/requirements/", ".documents/functional-requirements/", ".documents/architecture/", ".documents/design/", ".documents/dri/", ".documents/task/", ".documents/estimativa/", ".discovery/saida/"), ()),
     "tab-discovery": ("Discovery", "Analise fontes de descoberta e extraia requisitos e dúvidas.", (".discovery/saida/",), ()),
     "tab-settings": ("Configurações", "Oriente configuração, Skills, parâmetros, referências, workflows e provedores. Não solicite segredos.", (), ()),
 }

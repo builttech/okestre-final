@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const root=fs.realpathSync(process.argv[2]);
+const workspace=fs.realpathSync(path.join(import.meta.dirname,'..'));
+if(!root.startsWith(path.join(workspace,'outputs','builder-source-')))throw Error('Invalid Okestre staging directory');
+const directory=path.join(root,'src/editor/tools/AnimationTool');
+for(const file of ['ElementEffectsTool.tsx','element-effects-runtime.js'])fs.copyFileSync(path.join(workspace,'builder',file),path.join(directory,file));
+const file=path.join(directory,'index.tsx');let source=fs.readFileSync(file,'utf8');
+const anchor='<ToolSection title="Animation"';
+if(source.split(anchor).length!==2)throw Error('Animation panel contract changed');
+if(!source.includes("import ElementEffectsTool from './ElementEffectsTool'"))source="import ElementEffectsTool from './ElementEffectsTool';\n"+source.replace(anchor,'<ElementEffectsTool />\n      '+anchor);
+fs.writeFileSync(file,source);

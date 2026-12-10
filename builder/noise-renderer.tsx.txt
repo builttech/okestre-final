@@ -1,0 +1,157 @@
+// Deterministic procedural textures; independent of device pixel ratio.
+type NoiseConfig=Record<string,any>;
+const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+const fract=(x:number)=>x-Math.floor(x);
+function hash(x:number,y:number,s:number){
+ let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1442695041)|0;
+ n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
+}
+function smooth(x:number){return x*x*(3-2*x);}
+function valueNoise(x:number,y:number,s:number){
+ const i=Math.floor(x),j=Math.floor(y),u=smooth(fract(x)),v=smooth(fract(y));
+ return mix(mix(hash(i,j,s),hash(i+1,j,s),u),mix(hash(i,j+1,s),hash(i+1,j+1,s),u),v);
+}
+function simplex(x:number,y:number,s:number){
+ const F=(Math.sqrt(3)-1)/2,G=(3-Math.sqrt(3))/6,k=(x+y)*F;
+ const i=Math.floor(x+k),j=Math.floor(y+k),q=(i+j)*G,xx=x-i+q,yy=y-j+q;
+ const a=xx>yy?1:0,b=1-a;
+ const corner=(dx:number,dy:number,ix:number,iy:number)=>{
+  const t=.5-dx*dx-dy*dy;if(t<=0)return 0;
+  const h=hash(ix,iy,s)*Math.PI*2;return t*t*t*t*(Math.cos(h)*dx+Math.sin(h)*dy);
+ };
+ return clamp(.5+35*(corner(xx,yy,i,j)+corner(xx-a+G,yy-b+G,i+a,j+b)+corner(xx-1+2*G,yy-1+2*G,i+1,j+1)));
+}
+function fbm(x:number,y:number,s:number,c:NoiseConfig,turb=false){
+ let sum=0,weight=0,a=1;
+ for(let i=0;i<clamp(Math.round(Number(c.octaves)),1,6);i++){
+  const n=valueNoise(x,y,s+i*97);
+  sum+=a*(turb?Math.abs(2*n-1):n);weight+=a;
+  x*=clamp(Number(c.lacunarity),1.2,3);y*=clamp(Number(c.lacunarity),1.2,3);a*=clamp(Number(c.persistence),.1,.9);
+ }
+ return sum/weight;
+}
+function cells(x:number,y:number,s:number){
+ const i=Math.floor(x),j=Math.floor(y);let first=Infinity,second=Infinity,id=0;
+ for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+  const a=i+u,b=j+v,dx=a+hash(a,b,s)-x,dy=b+hash(a,b,s+31)-y,d=dx*dx+dy*dy;
+  if(d<first){second=first;first=d;id=hash(a,b,s+79);}else if(d<second)second=d;
+ }
+ return [Math.sqrt(first),Math.sqrt(second),id];
+}
+function rgb(hex:string){
+ const raw=String(hex).replace('#','');const h=raw.length===3?raw.split('').map(c=>c+c).join(''):raw;
+ if(!/^[0-9a-f]{6,8}$/i.test(h))return [128,128,128,1];
+ return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16),h.length===8?parseInt(h.slice(6),16)/255:1];
+}
+// Best-candidate periodic point tile approximates a blue-noise distribution.
+function blueTile(seed:number){
+ const n=32,points:number[][]=[],rank=new Float32Array(n*n);
+ for(let i=0;i<192;i++){
+  let best=[0,0],dist=-1;
+  for(let k=0;k<12;k++){
+   const x=Math.floor(hash(i,k,seed)*n),y=Math.floor(hash(i,k,seed+29)*n);
+   let d=Infinity;for(const p of points){const dx=Math.abs(x-p[0]),dy=Math.abs(y-p[1]);d=Math.min(d,Math.min(dx,n-dx)**2+Math.min(dy,n-dy)**2);}
+   if(d>dist){dist=d;best=[x,y];}
+  }
+  points.push(best);rank[best[1]*n+best[0]]=1-i/192;
+ }
+ return rank;
+}
+function paintNoise(kind:string,ctx:CanvasRenderingContext2D,w:number,h:number,c:NoiseConfig,time:number,blue?:Float32Array){
+ const im=ctx.createImageData(w,h),data=im.data,a=rgb(c.color),b=rgb(c.secondaryColor);
+ const scale=clamp(Number(c.scale),.2,8),s=Math.round(Number(c.seed)||0),density=clamp(Number(c.density)),strength=clamp(Number(c.intensity)),amp=clamp(Number(c.distortion),0,4);
+ const ang=Number(c.rotation)*Math.PI/180,cos=Math.cos(ang),sin=Math.sin(ang);
+ const min=Math.max(1,Math.min(w,h)),step=Math.max(1,Math.round(Number(c.pixelSize)||2));
+ const offX=Number(c.offsetX)||0,offY=Number(c.offsetY)||0;
+ const sx=clamp(Number(c.scaleX),.2,5),sy=clamp(Number(c.scaleY),.2,5);
+ const tick=Math.floor(time*12),phase=time*.75;
+ const xxFactor=6*scale/min,yyFactor=xxFactor;
+ const direction=Number(c.direction)*Math.PI/180,dx=Math.cos(direction)*phase,dy=Math.sin(direction)*phase;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const rx=(x-w/2)*cos-(y-h/2)*sin,ry=(x-w/2)*sin+(y-h/2)*cos;
+  let u=(rx/sx+offX)*xxFactor+dx,v=(ry/sy+offY)*yyFactor+dy;
+  const ix=Math.floor(rx*scale/sx+offX),iy=Math.floor(ry*scale/sy+offY);
+  const grain=hash(ix,iy,s),n=valueNoise(u,v,s);let t=0,alpha=1,channels:number[]|undefined;
+  switch(kind){
+   case 'simplex':t=simplex(u,v,s);break;
+   case 'worley':t=clamp(1-cells(u,v,s)[0]);break;
+   case 'fractal':t=fbm(u,v,s,c);break;
+   case 'turbulence':t=fbm(u,v,s,c,true);break;
+   case 'blue':{const rank=blue?.[((iy%32+32)%32)*32+((ix%32+32)%32)]??0;t=rank>1-density?1:0;break;}
+   case 'paper':t=clamp(.58+.33*(grain-.5)+.55*(fbm(u*.65,v*.65,s,c)-.5)+.12*(hash(Math.floor(ix/2),iy,s+4)-.5));break;
+   case 'canvas':t=clamp(.5+.25*Math.sin(ix*1.6)+.22*Math.sin(iy*1.6)+.15*(grain-.5));break;
+   case 'dust':{const fleck=hash(Math.floor(ix/2),Math.floor(iy/2),s+tick)>1-density*.07;const scratch=hash(ix,0,s+2)>.985&&valueNoise(ix*.2,iy*.012,s+tick*.1)>.4;t=fleck||scratch?1:0;alpha=t;break;}
+   case 'sand':t=clamp(grain*.7+valueNoise(u*3,v*3,s)*.3);break;
+   case 'concrete':t=clamp(.65*fbm(u,v,s,c)+.35*grain-(grain>.97?.35:0));break;
+   case 'dither':{const matrix=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];const px=Math.floor(ix/step),py=Math.floor(iy/step);t=n>(matrix[((py%4+4)%4)*4+((px%4+4)%4)]+.5)/16?1:0;break;}
+   case 'pixel':t=hash(Math.floor(ix/step),Math.floor(iy/step),s+tick);break;
+   case 'glitch':{const row=Math.floor(iy/Math.max(1,step*3)),shift=Math.floor((hash(row,tick,s)-.5)*amp*25);t=hash(Math.floor((ix+shift)/Math.max(1,step*4)),row,s+tick);alpha=hash(row,tick,s+33)>.65?1:.12;break;}
+   case 'vhs':t=clamp(.45+.28*Math.sin(iy*.85+phase*4)+.45*(hash(ix,iy,s+tick)-.5)+.35*Math.exp(-Math.pow(fract(y/h-phase*.15)-.5,2)*150));break;
+   case 'rgb':channels=[hash(ix,iy,s+tick),hash(ix,iy,s+tick+13),hash(ix,iy,s+tick+47)];break;
+   case 'liquid':{const warp=fbm(u*.7+phase,v*.7,s,c);t=.5+.5*Math.sin(u*1.5+v*.6+warp*amp*8);break;}
+   case 'smoke':{const warp=fbm(u*.8,v*.8,s+21,c);t=Math.pow(fbm(u+warp*amp,v+warp*amp+phase,s,c),1.6);break;}
+   case 'cloud':t=smooth(clamp((fbm(u*.65,v*.65,s,c)-.32)*2.8));break;
+   case 'gradient':t=clamp(.5+(rx/w)*.75+(n-.5)*amp*.7+(grain-.5)*.2);break;
+   case 'voronoi':{const [f,g,id]=cells(u,v,s);t=g-f<.08?0:.28+.72*id;break;}
+  }
+  t=clamp(.5+(t-.5)*(1+strength*2));
+  if(kind!=='blue'&&kind!=='dust')alpha*=density;
+  if(kind==='blue')alpha=1;
+  const pos=(y*w+x)*4;
+  for(let k=0;k<3;k++)data[pos+k]=channels?mix(a[k],b[k],channels[k]):mix(a[k],b[k],t);
+  data[pos+3]=255*clamp(alpha*mix(a[3],b[3],t));
+ }
+ ctx.putImageData(im,0,0);
+}
+
+// COMPONENT_TEMPLATE
+
+function COMPONENT({DEFAULTS,...props}:any){
+ const root=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null);
+ const staticCanvas=useStaticCanvas();
+ const config:NoiseConfig={CONFIG};
+ useEffect(()=>{
+  const el=root.current,cv=canvas.current;if(!el||!cv)return;
+  const ctx=cv.getContext('2d');if(!ctx)return;
+  const mq=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let visible=true,hover=false,raf=0,last=-Infinity,clock=0,previous=0,dirty=true,pointer=0,scroll=0,disposed=false;
+  const blue='KIND'==='blue'?blueTile(seed):undefined;
+  const draw=(time:number)=>{
+   const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);
+   const cap=DEMO?96:quality==='high'?420:quality==='low'?144:quality==='medium'?256:Math.min(320,Math.max(144,Math.sqrt(w*h)*.65));
+   const ratio=Math.min(1,cap/Math.max(w,h)),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+   if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+   paintNoise('KIND',ctx,pw,ph,config,time,blue);
+  };
+  const allowed=()=>visible&&!document.hidden&&!mq.matches&&!staticCanvas&&animated;
+  const shouldRun=()=>allowed()&&(trigger==='load'||(trigger==='hover'&&hover));
+  const wake=()=>{if(!disposed&&!raf&&(dirty||shouldRun()))raf=requestAnimationFrame(tick);};
+  const tick=(now:number)=>{
+   raf=0;if(disposed)return;
+   const active=shouldRun();
+   if(active&&previous)clock+=Math.min(.15,(now-previous)/1000)*speed;
+   previous=active?now:0;
+   if(dirty||(active&&now-last>=(DEMO?160:83))){
+    const time=(!mq.matches&&!staticCanvas&&animated)?(trigger==='pointer'?pointer*speed:trigger==='scroll'?scroll*speed:clock):0;
+    draw(time);dirty=false;last=now;
+   }
+   wake();
+  };
+  const invalidate=()=>{dirty=true;wake();};
+  const io=new IntersectionObserver(es=>{visible=es[0]?.isIntersecting??false;previous=0;if(visible)invalidate();});
+  io.observe(el);
+  const ro=new ResizeObserver(invalidate);ro.observe(el);
+  const move=(e:PointerEvent)=>{if(e.pointerType==='touch')return;const b=el.getBoundingClientRect();const inside=e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;if(hover!==inside){hover=inside;wake();}if(inside&&trigger==='pointer'&&allowed()){pointer=(e.clientX-b.left)/Math.max(1,b.width)*8+(e.clientY-b.top)/Math.max(1,b.height)*4;invalidate();}};
+  const leave=()=>{hover=false;previous=0;};
+  const onScroll=()=>{if(trigger==='scroll'&&allowed()){scroll=-el.getBoundingClientRect().top/160;invalidate();}};
+  if(!DEMO&&!staticCanvas&&animated){
+   if(trigger==='hover'||trigger==='pointer'){window.addEventListener('pointermove',move,{passive:true});window.addEventListener('blur',leave);window.addEventListener('pointerleave',leave);}
+   if(trigger==='scroll')window.addEventListener('scroll',onScroll,true);
+  }
+  mq.addEventListener('change',invalidate);document.addEventListener('visibilitychange',invalidate);
+  draw(0);wake();
+  return()=>{disposed=true;cancelAnimationFrame(raf);io.disconnect();ro.disconnect();mq.removeEventListener('change',invalidate);document.removeEventListener('visibilitychange',invalidate);window.removeEventListener('pointermove',move);window.removeEventListener('blur',leave);window.removeEventListener('pointerleave',leave);window.removeEventListener('scroll',onScroll,true);};
+ },[staticCanvas,DEPS]);
+ return <div {...props} ref={root} data-okestre-noise="KIND" style={{position:'relative',overflow:'hidden',...props.style,pointerEvents:staticCanvas||DEMO?'auto':'none'}}><canvas ref={canvas} aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',display:'block',pointerEvents:'none',opacity:clamp(Number(opacity)),mixBlendMode:blendMode,imageRendering:'KIND'==='pixel'||'KIND'==='dither'?'pixelated':'auto'}}/></div>;
+}

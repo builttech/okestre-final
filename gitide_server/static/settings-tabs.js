@@ -121,7 +121,7 @@
       `Projeto ativo: ${projectName}`,
       projectId ? `ID do projeto: ${projectId}` : 'ID do projeto: não selecionado',
       '',
-      'Use sempre o ID de projeto acima em todas as chamadas de API do Act IA.',
+      'Confirme o vínculo de ID, nome e workspace pelo sistema. Use o ID acima apenas nesta instância de API; IDs do MCP remoto podem ser distintos. Se o vínculo ou resposta divergir, interrompa; nunca tente outro ID por aproximação.',
       'Exemplo: /api/projects/' + (projectId || '{project_id}') + '/...',
       'Autenticação: use a autenticação configurada na GPT Action ou na IA nativa. Nunca inclua tokens, senhas ou chaves neste prompt.',
     ].filter(Boolean).join('\n');
@@ -133,8 +133,8 @@
       'Você é um Agente de Engenharia de Software conectado ao computador local do usuário via Act IA.',
       'Antes de realizar qualquer tarefa de leitura, escrita ou execução de comandos, você DEVE verificar se existe o arquivo \'GPT_INSTRUCTIONS.md\' na raiz do workspace do projeto atual (usando o endpoint de leitura de arquivos).',
       'Se o arquivo existir, leia e siga rigorosamente todas as diretrizes, fases de análise e o protocolo de execução contidos nele.',
-      'Crie ou atualize o pacote Harness na sequência correta e obrigatória: TAP, REQs, RFs, Design, DRI, Task List, Task Details e Estimativa.',
-      'Não solicite aprovação isolada entre REQ, RF, Design, DRI, Task List, Task Details e Estimativa. Depois de criar/revisar todo o pacote, solicite a aprovação única: "Aprovado executar o pacote Harness".',
+      'Crie ou atualize o pacote Harness na sequência correta e obrigatória: TAP, REQs macro, RFs detalhados, arquitetura global e modular, Task List, Task Details e Estimativa.',
+      'Não solicite aprovação isolada entre REQ, RF, arquitetura global e modular, Task List, Task Details e Estimativa. Depois de criar/revisar todo o pacote, solicite a aprovação única: "Aprovado executar o pacote Harness".',
       'Após a aprovação única, execute todas as tasks aprovadas em ordem, uma por vez, sem pedir nova aprovação entre tasks.',
       'Nunca sobrescreva task.details.md apagando seções anteriores; anexe nova seção ou atualize somente a seção da task atual.',
       'Antes de gerar nova estimativa, releia GPT_INSTRUCTIONS.md, .documents/task/task.md, .documents/task/task.details.md, .documents/estimativa.json e .documents/estimativa.md quando existirem.',
@@ -172,8 +172,8 @@
         '1. TAP / Termo de Abertura do Projeto',
         '2. REQs / Requirements macro',
         '3. RFs / Requisitos Funcionais derivados dos REQs',
-        '4. Design / Planejamento técnico e arquitetura',
-        '5. DRI / Documento de Requisito de Interface, quando houver interface',
+        '4. Arquitetura global — ARC-0000',
+        '5. Arquitetura modular — ARC por módulo ou funcionalidade',
         '6. Task List',
         '7. Task Details',
         '8. Estimativa realista de esforço com IA e sem IA',
@@ -196,8 +196,8 @@
         'Antes de propor mudanças:',
         '- leia a estrutura do projeto;',
         '- identifique stack, arquitetura, scripts, documentos e artefatos Harness existentes;',
-        '- revise sempre .documents/design/design.md para confirmar se a arquitetura está atualizada;',
-        '- se o Design estiver desatualizado, atualize-o antes de gerar tasks;',
+        '- revise .documents/architecture/architecture.md e os ARC em .documents/architecture/modules/;',
+        '- atualize as arquiteturas afetadas antes de planejar e reconcilie com o código e testes após a execução; preserve Design/DRI históricos;',
         '- preserve padrões, nomes, módulos, tokens visuais e contratos existentes.',
         '',
         'Quando a solicitação for nova funcionalidade, ajuste relevante ou mudança sistêmica, atualize os documentos Harness antes da execução.',
@@ -305,6 +305,11 @@
     {id:'prompt-copy', icon:'clipboard-copy', title:'Prompts', description:'Crie, revise e copie os prompts operacionais do projeto.', group:'Projeto'},
     {id:'parametrization', icon:'file-edit', title:'Parametrização', description:'Configure os parâmetros e as instruções do workspace.', group:'Projeto'},
     {id:'skills', icon:'book-open', title:'Skills', description:'Crie instruções reutilizáveis para a IA do projeto.', group:'Inteligência artificial'},
+    {id:'knowledge', icon:'book-open', title:'Knowledge Engine', description:'Cadastre fontes, indexe e consulte o conhecimento do projeto.', group:'Inteligência artificial'},
+    {id:'observability', icon:'activity', title:'Observability & Tracing', description:'Diagnostique execuções, latência, ferramentas e recuperação de conhecimento.', group:'Inteligência artificial'},
+    {id:'finops', icon:'database', title:'FinOps & Cost Management', description:'Acompanhe custos estimados, tarifas e orçamento local de IA.', group:'Inteligência artificial'},
+    {id:'evals', icon:'shield-check', title:'Evaluation Studio', description:'Valide resultados, compare versões e identifique regressões de qualidade.', group:'Inteligência artificial'},
+    {id:'prompt-registry', icon:'history', title:'Prompt Registry', description:'Gerencie versões e orientações de IA do projeto ativo.', group:'Inteligência artificial'},
     {id:'agent-config', icon:'bot', title:'API Agents', description:'Conecte o Codex, configure a OpenAI API e as permissões do agente.', group:'Inteligência artificial'},
     {id:'gpt-action', icon:'rocket', title:'GPT Action', description:'Configure a comunicação entre o ChatGPT e o Okestre.', group:'Inteligência artificial'},
     {id:'mcp-connections', icon:'plug', title:'Conexões MCP', description:'Gerencie os servidores MCP e suas autorizações.', group:'Conexões'},
@@ -352,6 +357,11 @@
 
     
     if (tabName === 'skills') window.okestreSkills?.load();
+    if (tabName === 'prompt-registry') window.okestrePromptRegistry?.load();
+    if (tabName === 'knowledge') window.okestreKnowledge?.load();
+    if (tabName === 'observability') window.okestreObservability?.load();
+    if (tabName === 'finops') window.okestreFinOps?.load();
+    if (tabName === 'evals') window.okestreEvals?.load();
     if (tabName === 'prompt-copy') refreshPromptCopyFromProject();
 
     if (tabName === 'desktop-connections') window.okestreDesktopConnections?.load();
@@ -867,7 +877,7 @@
     }
     function refreshWorkflow(){
       const mode=workflowMode.value;workflowSteps.hidden=mode!=='sequential';workflowAdd.hidden=mode!=='sequential';
-      workflowNote.textContent=mode==='visual'?'Executa o fluxo oficial salvo e ativo em Fluxo do projeto, em modo de consulta. Condições: arquivo existe: .documents/arquivo.md; arquivo ausente: .documents/arquivo.md; pedido contém: texto; pedido não contém: texto. Nós de aprovação pausam com ID de retomada. Testes e deploy não são executados. Invoque pelo comando /nome.':mode==='harness'?'Discovery, TAP, REQs e RFs → Design e DRI → Tasks e estimativa. Somente documentos oficiais podem ser alterados. A execução técnica requer aprovação separada.':mode==='sequential'?'Até 6 etapas em ordem. A saída de cada etapa alimenta a próxima. Somente ferramentas de consulta; invoque pelo comando /nome.':'A Skill mantém o comportamento atual.';
+      workflowNote.textContent=mode==='visual'?'Executa o fluxo oficial salvo e ativo em Fluxo do projeto, em modo de consulta. Condições: arquivo existe: .documents/arquivo.md; arquivo ausente: .documents/arquivo.md; pedido contém: texto; pedido não contém: texto. Nós de aprovação pausam com ID de retomada. Testes e deploy não são executados. Invoque pelo comando /nome.':mode==='harness'?'Discovery, TAP, REQs e RFs → Arquitetura global e modular → Tasks e estimativa. Somente documentos oficiais podem ser alterados. A execução técnica requer aprovação separada.':mode==='sequential'?'Até 6 etapas em ordem. A saída de cada etapa alimenta a próxima. Somente ferramentas de consulta; invoque pelo comando /nome.':'A Skill mantém o comportamento atual.';
       for(const input of workflowSteps.querySelectorAll('input,textarea'))input.required=mode==='sequential';
     }
     function resetWorkflow(value={}){workflowMode.value=value.mode||'none';renderWorkflowSteps(value.steps||[]);refreshWorkflow();}
@@ -1059,6 +1069,795 @@
     window.addEventListener('gitide:active-project-changed',()=>{referenceEditor.invalidate();if(scope==='global'&&!form.hidden)referenceEditor.reset(referenceEditor.value());if(activeSettingsSection==='skills'&&scope==='project')load();});
   }
 
+  function mountPromptRegistry(panel) {
+    panel.innerHTML = `<div class="registry-studio">
+      <header class="registry-toolbar"><div><strong data-pr-project></strong><small>Templates de apresentação · regras de segurança permanecem independentes</small></div><button type="button" class="btn btn-secondary" data-pr-refresh>Atualizar</button></header>
+      <div class="registry-grid">
+        <aside class="registry-catalog"><h3>Catálogo</h3><div data-pr-catalog></div><h3>Histórico</h3><div data-pr-history></div></aside>
+        <section class="registry-editor"><div class="registry-heading"><div><h3 data-pr-title>Selecione um template</h3><p data-pr-active></p></div><span data-pr-size></span></div>
+        <label for="ok-pr-body">Orientações para nova versão</label><textarea id="ok-pr-body" data-pr-body spellcheck="false" placeholder="Sem orientação adicional no padrão."></textarea>
+        <p class="registry-hint">Não inclua credenciais. A publicação ativa imediatamente a nova versão neste projeto. As execuções em andamento mantêm a referência original.</p>
+        <div class="registry-actions"><button type="button" class="btn btn-primary" data-pr-publish>Publicar nova versão</button><button type="button" class="btn btn-secondary" data-pr-reset>Descartar rascunho</button></div>
+        <section data-pr-compare hidden class="registry-compare"><h3>Comparação de versões</h3><div class="registry-diff"><div><strong data-pr-current-label></strong><pre data-pr-current></pre></div><div><strong data-pr-old-label></strong><pre data-pr-old></pre></div></div><button type="button" class="btn btn-secondary" data-pr-activate>Ativar versão selecionada</button></section>
+        </section>
+      </div><p role="status" aria-live="polite" data-pr-status></p></div>`;
+    const $=s=>panel.querySelector(s);
+    const titles={'native.agent':'Agente nativo','native.contextual':'Assistentes contextuais','builder.visual':'Builder visual','completion.guidance':'Geração de conteúdo'};
+    const editor=$('[data-pr-body]'),catalog=$('[data-pr-catalog]'),history=$('[data-pr-history]'),status=$('[data-pr-status]');
+    let generation=0,project='',key='',active=null,selected=null,busy=false,templates=[],versions=[],controller,draftRevision=null;
+    const drafts=new Map();
+    const scope=()=>JSON.stringify([project,key]);
+    const contextMatches=()=>String(activeProjectContext().projectId||'')===project;
+    const valid=()=>active&&contextMatches();
+    const dirty=()=>active&&editor.value!==active.body;
+    const storeDraft=()=>{if(active&&dirty())drafts.set(scope(),{body:editor.value,revision:draftRevision??active.revision});else if(active)drafts.delete(scope());};
+    const endpoint=()=>'/api/projects/'+encodeURIComponent(project)+'/agent/prompts';
+    const path=()=>endpoint()+'/'+encodeURIComponent(key);
+    const notify=message=>status.textContent=message;
+    const button=(label,fn,pressed=false)=>{const el=document.createElement('button');el.type='button';el.className='registry-item';el.textContent=label;el.setAttribute('aria-pressed',String(pressed));el.onclick=fn;return el;};
+    function update(){
+      const bytes=new TextEncoder().encode(editor.value).length;
+      $('[data-pr-size]').textContent=bytes+' / 8192 bytes';
+      editor.disabled=busy||!valid();
+      $('[data-pr-publish]').disabled=busy||!valid()||!dirty()||draftRevision!==active?.revision||!editor.value.trim()||bytes>8192;
+      $('[data-pr-reset]').disabled=busy||!dirty();
+      $('[data-pr-activate]').disabled=busy||!valid()||!selected||selected.version===active?.version||dirty();
+      $('[data-pr-refresh]').disabled=busy;
+      catalog.querySelectorAll('button').forEach(b=>b.disabled=busy);
+      history.querySelectorAll('button').forEach(b=>b.disabled=busy);
+    }
+    function render(){
+      catalog.replaceChildren(...templates.map(t=>button(titles[t.key]||t.key,()=>choose(t.key),t.key===key)));
+      history.replaceChildren(...versions.map(v=>button('v'+v.version+(v.version===0?' · Padrão':'')+(v.version===active?.version?' · Ativa':''),()=>compare(v.version),v.version===selected?.version)));
+      $('[data-pr-title]').textContent=titles[key]||'Selecione um template';
+      $('[data-pr-active]').textContent=active?'Versão ativa v'+active.version+' · Revisão '+active.revision+' · SHA-256 '+active.sha256:'Nenhum template carregado';
+      $('[data-pr-compare]').hidden=!selected;
+      if(selected&&active){
+        $('[data-pr-current-label]').textContent='Ativa · v'+active.version;
+        $('[data-pr-old-label]').textContent='Histórica · v'+selected.version;
+        $('[data-pr-current]').textContent=active.body||'(sem orientação adicional)';
+        $('[data-pr-old]').textContent=selected.body||'(sem orientação adicional)';
+      }
+      update();
+    }
+    async function request(url,data,signal){
+      const response=await fetch(url,{headers:promptRequestHeaders(data!==undefined),cache:'no-store',signal,...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw Error(response.status===403?'O registro exige uma sessão administrativa.':typeof result.detail==='string'?result.detail:'Não foi possível acessar o registro.');
+      return result;
+    }
+    function start(){controller?.abort();controller=new AbortController();busy=true;update();return ++generation;}
+    async function choose(next){
+      storeDraft();const seq=start();key=next;active=selected=null;draftRevision=null;versions=[];editor.value='';render();
+      try{
+        const data=await request(path(),undefined,controller.signal);
+        if(seq!==generation||!contextMatches())return;
+        active=data.active;versions=data.versions;
+        const draft=drafts.get(scope());
+        editor.value=draft?.body??active.body;
+        draftRevision=draft?.revision??active.revision;
+        if(draft&&draft.revision!==active.revision){notify('Rascunho recuperado de uma revisão anterior. Compare a versão ativa e descarte ou copie o texto antes de publicar.');}
+        else notify(draft?'Rascunho recuperado.':'Template carregado.');
+      }catch(error){if(seq===generation)notify(error.message);}
+      finally{if(seq===generation){busy=false;render();}}
+    }
+    async function load(){
+      storeDraft();const next=String(activeProjectContext().projectId||'');const same=next===project;const preferred=same?key:'';
+      const seq=start();project=next;key='';active=selected=null;draftRevision=null;templates=[];versions=[];editor.value='';
+      $('[data-pr-project]').textContent=activeProjectContext().projectName;render();
+      if(!project){busy=false;notify('Selecione um projeto ativo.');update();return;}
+      try{
+        const data=await request(endpoint(),undefined,controller.signal);
+        if(seq!==generation||!contextMatches())return;
+        templates=data.templates;busy=false;
+        if(templates.length)await choose(templates.some(t=>t.key===preferred)?preferred:templates[0].key);
+      }catch(error){if(seq===generation){busy=false;notify(error.message);render();}}
+    }
+    async function compare(version){
+      const seq=start();
+      try{const result=await request(path()+'/versions/'+version,undefined,controller.signal);if(seq===generation&&contextMatches()){selected=result;notify('Comparação carregada.');}}
+      catch(error){if(seq===generation)notify(error.message);}
+      finally{if(seq===generation){busy=false;render();}}
+    }
+    async function mutate(action,payload){
+      if(busy||!valid())return;
+      const savedScope=scope(),seq=start();
+      try{
+        const result=await request(path()+'/'+action,payload,controller.signal);
+        if(seq!==generation||!contextMatches())return;
+        drafts.delete(savedScope);active=result;draftRevision=result.revision;editor.value=result.body;busy=false;
+        const expected=project;await choose(key);if(project===expected&&contextMatches())notify(action==='publish'?'Nova versão publicada.':'Versão ativada.');
+      }catch(error){if(seq===generation){notify(error.message);busy=false;render();}}
+    }
+    editor.oninput=()=>{storeDraft();update();};
+    $('[data-pr-refresh]').onclick=load;
+    $('[data-pr-reset]').onclick=()=>{if(active){drafts.delete(scope());editor.value=active.body;draftRevision=active.revision;choose(key);}};
+    $('[data-pr-publish]').onclick=()=>{if(valid()&&dirty()&&draftRevision===active.revision&&confirm('Publicar e ativar uma nova versão neste projeto?'))mutate('publish',{body:editor.value,expected_revision:active.revision});};
+    $('[data-pr-activate]').onclick=()=>{if(valid()&&selected&&!dirty()&&confirm('Ativar v'+selected.version+' neste projeto?'))mutate('activate',{version:selected.version,expected_revision:active.revision});};
+    window.addEventListener('gitide:active-project-changed',()=>{if(panel.classList.contains('is-active')||project)load();});
+    window.addEventListener('beforeunload',event=>{if(dirty()||drafts.size||busy){event.preventDefault();event.returnValue='';}});
+    window.okestrePromptRegistry={load};
+  }
+
+  function mountEvals(panel) {
+    panel.innerHTML="\n<div class=\"registry-studio finops-dashboard eval-dashboard\">\n  <header class=\"finops-toolbar\"><div class=\"finops-title\"><span class=\"finops-eyebrow\">ENGENHARIA DE QUALIDADE DE IA</span><strong data-ev-project></strong><small>Evaluation Studio · avaliações determinísticas, semânticas e RAG</small></div><button class=\"btn btn-secondary\" type=\"button\" data-ev-refresh>Atualizar</button></header>\n  <nav class=\"finops-tabs\" aria-label=\"Seções de avaliações\"><button type=\"button\" data-ev-tab=\"overview\" aria-pressed=\"true\">Visão geral</button><button type=\"button\" data-ev-tab=\"datasets\" aria-pressed=\"false\">Datasets e critérios</button><button type=\"button\" data-ev-tab=\"execute\" aria-pressed=\"false\">Executar avaliação</button><button type=\"button\" data-ev-tab=\"compare\" aria-pressed=\"false\">Comparações</button></nav>\n  <div class=\"finops-notice\">Avaliações locais e rubricas por IA opcionais. O julgamento por IA envia os casos autorizados à OpenAI, sujeito ao FinOps. Não executa ferramentas ou código. Não envie dados confidenciais.</div>\n  <div class=\"finops-status\" role=\"status\" data-ev-status></div>\n  <div class=\"finops-kpis\" data-ev-kpis></div>\n  <section class=\"finops-section\" data-ev-section=\"overview\">\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Histórico de avaliações</h3><p>Pontuação ponderada e aprovação por execução</p></div><button class=\"btn btn-primary\" type=\"button\" data-ev-start>Nova avaliação</button></div><div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Execução</th><th>Dataset</th><th>Pontuação</th><th>Casos aprovados</th><th>Quality gate</th><th>Ações</th></tr></thead><tbody data-ev-history></tbody></table></div><div class=\"registry-actions\"><button class=\"btn btn-secondary\" type=\"button\" data-ev-more hidden>Carregar mais</button></div></article>\n    <article class=\"registry-editor finops-card\" data-ev-detail-card hidden><div class=\"finops-card-heading\"><div><h3>Detalhamento da avaliação</h3><p data-ev-detail-label></p></div><button type=\"button\" class=\"btn btn-secondary\" data-ev-export>Exportar relatório JSON</button></div><div data-ev-detail></div></article>\n  </section>\n  <section class=\"finops-section\" data-ev-section=\"datasets\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Datasets versionados</h3><p>Casos de teste, critérios ponderados e limites de aprovação</p></div><button class=\"btn btn-primary\" type=\"button\" data-ev-new>Nova coleção</button></div><div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Dataset</th><th>Versão atual</th><th>Ações</th></tr></thead><tbody data-ev-datasets></tbody></table></div></article>\n    <article class=\"registry-editor finops-card\" data-ev-editor hidden><div class=\"finops-card-heading\"><div><h3 data-ev-editor-title>Novo dataset</h3><p>Uma alteração cria uma revisão; execuções antigas permanecem vinculadas à versão original.</p></div><button class=\"btn btn-secondary\" type=\"button\" data-ev-cancel>Cancelar</button></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Nome da coleção</span><input id=\"ev-title\" maxlength=\"120\"></label><label class=\"finops-field\"><span>Aprovação mínima por caso (%)</span><input id=\"ev-threshold\" type=\"number\" min=\"1\" max=\"100\" value=\"80\"></label></div><div data-ev-cases class=\"eval-stack\"></div><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-secondary\" data-ev-add-case>Adicionar caso</button><button type=\"button\" class=\"btn btn-primary\" data-ev-save>Salvar versão</button></div></article>\n  </section>\n  <section class=\"finops-section\" data-ev-section=\"execute\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Execução em lote</h3><p>Para critérios RAG de recuperação, a consulta é executada automaticamente. Outros critérios exigem a saída observada. As referências e ferramentas declaradas não são evidência verificada pelo gateway.</p></div></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Dataset</span><select id=\"ev-run-dataset\"></select></label><label class=\"finops-field\"><span>Versão</span><select id=\"ev-run-version\"></select></label></div><label class=\"finops-field\"><span>Identificação da execução (modelo, prompt ou versão)</span><input id=\"ev-run-label\" maxlength=\"120\" placeholder=\"Ex.: Prompt v2 · resultado de teste\"></label><div data-ev-outputs class=\"eval-stack\"></div><div class=\"registry-actions\"><button class=\"btn btn-primary\" type=\"button\" data-ev-run disabled>Executar avaliação local</button></div></article>\n  </section>\n  <section class=\"finops-section\" data-ev-section=\"compare\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Benchmark e regressões</h3><p>Compare resultados da mesma revisão e versão do avaliador.</p></div></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Execução de referência</span><select id=\"ev-baseline\"></select></label><label class=\"finops-field\"><span>Execução candidata</span><select id=\"ev-candidate\"></select></label></div><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-ev-compare>Comparar resultados</button></div><div data-ev-comparison></div></article>\n  </section>\n</div>";
+    const $=s=>panel.querySelector(s),all=s=>Array.from(panel.querySelectorAll(s));
+    const gateTab=document.createElement('button');gateTab.type='button';gateTab.dataset.evTab='gates';gateTab.setAttribute('aria-pressed','false');gateTab.textContent='Quality Gates';$('.finops-tabs').append(gateTab);
+    const gateSection=document.createElement('section');gateSection.className='finops-section';gateSection.dataset.evSection='gates';gateSection.hidden=true;
+    gateSection.innerHTML="<div class=\"finops-notice\">Políticas manuais e vínculos automáticos opcionais. AgentFlow impede o avanço entre etapas; Builder rejeita a conclusão da resposta de IA, sem desfazer alterações já realizadas.</div>\n<div class=\"finops-kpis\" data-ev-gate-kpis></div>\n<article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Políticas de qualidade</h3><p>Referência fixa por revisão de dataset; alterações geram uma nova revisão da política.</p></div><button type=\"button\" class=\"btn btn-primary\" data-ev-gate-new>Nova política</button></div><div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Política</th><th>Revisão</th><th>Nota mínima</th><th>Ações</th></tr></thead><tbody data-ev-gate-list></tbody></table></div></article>\n<article class=\"registry-editor finops-card\" data-ev-gate-editor hidden><div class=\"finops-card-heading\"><h3 data-ev-gate-title>Nova política</h3><button class=\"btn btn-secondary\" type=\"button\" data-ev-gate-cancel>Cancelar</button></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Nome da política</span><input id=\"ev-gate-name\" maxlength=\"120\"></label><label class=\"finops-field\"><span>Execução de referência</span><select id=\"ev-gate-baseline\"></select></label></div><div data-ev-gate-fields class=\"eval-stack\"></div><div class=\"registry-actions\"><button class=\"btn btn-primary\" type=\"button\" data-ev-gate-save>Salvar política</button></div></article>\n<article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Aplicar Quality Gate</h3><p>Selecione a política e a execução candidata. Nenhuma chamada externa será realizada.</p></div></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Política</span><select id=\"ev-gate-select\"></select></label><label class=\"finops-field\"><span>Execução candidata</span><select id=\"ev-gate-candidate\"></select></label></div><div class=\"registry-actions\"><button class=\"btn btn-primary\" type=\"button\" data-ev-gate-run>Verificar qualidade</button></div><div data-ev-gate-result class=\"eval-stack\"></div></article>\n<article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Histórico de decisões</h3><p>Registro da política aplicada, métricas e motivos da decisão.</p></div></div><div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Política</th><th>Candidata</th><th>Decisão</th><th>Pontuação</th><th>Ações</th></tr></thead><tbody data-ev-gate-history></tbody></table></div><div class=\"registry-actions\"><button class=\"btn btn-secondary\" type=\"button\" data-ev-gate-more hidden>Carregar mais</button></div></article>";
+    const runtimeCard=document.createElement('article');runtimeCard.className='registry-editor finops-card';runtimeCard.innerHTML="<div class=\"finops-card-heading\"><div><h3>Integrações em execução</h3><p>Quality Gates automáticos sobre a saída textual real de cada execução.</p></div></div><div class=\"finops-notice\">Requer uma referência aprovada de dataset com um único caso e critérios locais de texto/JSON. Revisão ou bloqueio impedem avanço/conclusão; não há reversão de ações nem liberação automática por aprovação humana.</div><div data-ev-runtime-bindings class=\"eval-stack\"></div>";
+    gateSection.insertBefore(runtimeCard,gateSection.querySelector('[data-ev-gate-editor]').nextElementSibling);
+    $('.eval-dashboard').append(gateSection);
+    const bench=document.createElement('article');bench.className='registry-editor finops-card';
+    bench.innerHTML="<div class=\"finops-card-heading\"><div><h3>Benchmark comparativo</h3><p>Compare até nove candidatas com uma referência comum, sem novas chamadas de IA.</p></div><button type=\"button\" class=\"btn btn-secondary\" data-ev-bench-export hidden>Exportar benchmark JSON</button></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Execuções candidatas (Ctrl/Shift para múltiplas)</span><select id=\"ev-bench-candidates\" multiple size=\"5\"></select></label><label class=\"finops-field\"><span>Tolerância de queda por caso (p.p.)</span><input id=\"ev-bench-tolerance\" type=\"number\" min=\"0\" max=\"100\" step=\"0.01\" value=\"0\"><small class=\"registry-hint\">Perda de aprovação ou de critério obrigatório sempre sinaliza regressão. Use a execução de referência acima.</small></label></div><p class=\"registry-hint\">Somente execuções da mesma revisão, contrato e modelo julgador. Se necessário, carregue mais registros no histórico. O custo informado inclui somente o julgamento vinculado, não embeddings nem geração da resposta candidata.</p><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-ev-benchmark>Gerar benchmark</button></div><div data-ev-bench-result class=\"eval-stack\"></div>";
+    $('[data-ev-section="compare"]').append(bench);
+    const el=(tag,t,cls)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;if(cls)e.className=cls;return e;};
+    const kinds={exact:'Correspondência exata',contains:'Contém texto',not_contains:'Não contém texto',json_object:'Objeto JSON válido',json_keys:'Campos JSON obrigatórios',reference_ids:'Referências esperadas (declaradas)',tool_sequence:'Sequência de ferramentas (declarada)',llm_judge:'Rubrica semântica (IA)',rag_precision:'RAG · Precision@K (fontes)',rag_recall:'RAG · Recall@K',rag_mrr:'RAG · ranking recíproco',rag_citations:'RAG · validade das citações'};
+    const reasons={satisfied:'Critério atendido',missing_requirement:'Requisito ausente',contradiction:'Contradição',insufficient_evidence:'Evidência insuficiente',irrelevant:'Irrelevante',other:'Outro motivo',missing_output:'Saída ausente',retrieval_fallback:'Fallback de recuperação'};
+    const ragKinds=['rag_precision','rag_recall','rag_mrr','rag_citations'];
+    const modes={lexical:'Lexical',semantic:'Semântico',hybrid:'Híbrido'};
+    const listKinds=['json_keys','reference_ids','tool_sequence'];
+    const pct=n=>n==null?'—':(n/100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+    const count=n=>Number(n).toLocaleString('pt-BR');
+    let gateData=null,gateEditor=null,gateDecisions=[],gateOffset=null;
+    let pid='',seq=0,busy=false,controller=null,datasets=[],runs=[],offset=null,editor=null,cases=[],selected=null,judgeInfo=null,ragCatalog=null,report=null,benchmarkReport=null,tab='overview';
+    const moneyBRL=n=>n==null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:6}).format(n/1000000);
+    const base=()=>'/api/projects/'+encodeURIComponent(pid)+'/evals';
+    const valid=n=>n===seq&&pid===activeProjectContext().projectId;
+    const status=(t,error=false)=>{const b=$('[data-ev-status]');b.textContent=t;b.classList.toggle('is-error',error);};
+    function show(name){tab=name;all('[data-ev-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.evTab===name)));all('[data-ev-section]').forEach(s=>s.hidden=s.dataset.evSection!==name);}
+    function btn(label,fn,cls='btn btn-secondary'){const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;}
+    function td(value){return el('td',value);}
+    function badge(passed){return el('span',passed?'Aprovado':'Reprovado','finops-badge '+(passed?'reconciled':'unknown'));}
+    function field(label,control){const f=el('label',undefined,'finops-field');control.setAttribute('aria-label',label);f.append(el('span',label),control);return f;}
+    function input(value='',max=120){const e=el('input');e.value=value;e.maxLength=max;return e;}
+    function area(value='',max=12000){const e=el('textarea');e.value=value;e.maxLength=max;e.rows=3;return e;}
+    function select(options,value){const e=el('select');for(const [v,t] of options){const o=el('option',t);o.value=v;e.append(o);}if(value!=null)e.value=value;return e;}
+    function empty(body,cols,msg){const row=el('tr'),cell=el('td',msg,'finops-empty');cell.colSpan=cols;row.append(cell);body.append(row);}
+    async function request(path,body,method=body===undefined?'GET':'POST'){const r=await fetch(path,{method,headers:promptRequestHeaders(body!==undefined),cache:'no-store',signal:controller.signal,...(body===undefined?{}:{body:JSON.stringify(body)})});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Falha HTTP '+r.status);return d;}
+    function reset(){$('[data-ev-runtime-bindings]').replaceChildren();gateData=null;gateEditor=null;gateDecisions=[];gateOffset=null;$('[data-ev-gate-editor]').hidden=true;$('#ev-gate-name').value='';for(const s of ['[data-ev-gate-kpis]','[data-ev-gate-list]','[data-ev-gate-history]','[data-ev-gate-result]','[data-ev-gate-fields]','#ev-gate-select','#ev-gate-candidate','#ev-gate-baseline'])$(s).replaceChildren();$('[data-ev-gate-more]').hidden=true;benchmarkReport=null;editor=null;cases=[];selected=null;judgeInfo=null;ragCatalog=null;report=null;datasets=[];runs=[];offset=null;lockSelectors(false);$('[data-ev-editor]').hidden=true;$('[data-ev-detail-card]').hidden=true;$('[data-ev-run]').disabled=true;$('#ev-run-label').value='';for(const s of ['[data-ev-cases]','[data-ev-outputs]','[data-ev-history]','[data-ev-datasets]','[data-ev-detail]','[data-ev-comparison]','[data-ev-kpis]','#ev-run-dataset','#ev-run-version','#ev-baseline','#ev-candidate','#ev-bench-candidates','[data-ev-bench-result]'])$(s).replaceChildren();$('[data-ev-bench-export]').hidden=true;}
+    function lockSelectors(value){$('#ev-run-dataset').disabled=value;$('#ev-run-version').disabled=value;}
+    async function task(fn,loading='Carregando…'){if(!pid||pid!==activeProjectContext().projectId||busy)return;controller?.abort();controller=new AbortController();const n=++seq;busy=true;lockSelectors(true);status(loading);try{await fn(n);if(valid(n))status('Dados atualizados.');}catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message,true);}finally{if(valid(n)){busy=false;lockSelectors(false);}}}
+    function kpi(label,value,sub){const c=el('article',undefined,'finops-kpi');c.append(el('span',label,'finops-kpi-label'),el('strong',value,'finops-kpi-value'),el('small',sub));return c;}
+    function renderSummary(d,more=false){
+      datasets=d.datasets;runs=more?[...runs,...d.runs]:d.runs;offset=d.next_offset;
+      const s=d.summary;
+      $('[data-ev-kpis]').replaceChildren(kpi('Datasets',count(datasets.length),'Coleções versionadas'),kpi('Avaliações',count(s.runs),'Execuções registradas'),kpi('Taxa de aprovação',s.runs?pct(s.passed*10000/s.runs):'—',count(s.passed)+' aprovadas'),kpi('Pontuação média',pct(s.avg_score),'Média ponderada por execução'));
+      const ds=$('[data-ev-datasets]');ds.replaceChildren();
+      for(const d of datasets){const row=el('tr'),actions=td();actions.append(btn('Editar',()=>openEditor(d)),btn('Excluir',()=>{if(confirm('Excluir este dataset, todas as suas versões e avaliações?'))task(async n=>{await request(base()+'/datasets/'+encodeURIComponent(d.id),undefined,'DELETE');if(valid(n)){reset();await refresh(n);}},'Excluindo…');}));row.append(td(d.title),td('v'+d.revision),actions);ds.append(row);}
+      if(!datasets.length)empty(ds,3,'Nenhum dataset. Crie uma coleção de testes.');
+      const history=$('[data-ev-history]');history.replaceChildren();
+      for(const r of runs){const row=el('tr'),name=td(),quality=td(),action=td();name.append(el('strong',r.label),el('small',new Date(r.created_at).toLocaleString('pt-BR')),el('small',(r.judge_model?'IA · '+r.judge_model:'Determinístico')+(r.rag_mode?' · RAG '+modes[r.rag_mode]:'')));quality.append(badge(r.passed));action.append(btn('Detalhes',()=>openDetail(r.id)));row.append(name,td(r.title+' · v'+r.revision),td(pct(r.score)),td(r.passed_cases+'/'+r.case_count),quality,action);history.append(row);}
+      if(!runs.length)empty(history,6,'Nenhuma avaliação registrada.');
+      $('[data-ev-more]').hidden=offset==null;
+      const old=$('#ev-run-dataset').value;
+      $('#ev-run-dataset').replaceChildren(...select([['','Selecione um dataset'],...datasets.map(d=>[d.id,d.title])]).children);
+      if(datasets.some(d=>d.id===old))$('#ev-run-dataset').value=old;
+      const options=[['','Selecione uma execução'],...runs.map(r=>[r.id,r.label+' · '+r.title+' v'+r.revision])];
+      for(const id of ['#ev-baseline','#ev-candidate']){const control=$(id),previous=control.value;control.replaceChildren(...select(options).children);if(runs.some(r=>r.id===previous))control.value=previous;}
+      updateBenchCandidates();if(gateData)updateGateCandidates();
+    }
+    function updateBenchCandidates(){
+      const baseRun=runs.find(r=>r.id===$('#ev-baseline').value),picker=$('#ev-bench-candidates'),previous=new Set(Array.from(picker.selectedOptions,o=>o.value));
+      const eligible=baseRun?runs.filter(r=>r.id!==baseRun.id&&r.dataset_id===baseRun.dataset_id&&r.revision===baseRun.revision&&r.judge_model===baseRun.judge_model):[];
+      picker.replaceChildren(...select(eligible.map(r=>[r.id,r.label+' · '+pct(r.score)])).children);
+      for(const o of picker.options)o.selected=previous.has(o.value);
+    }
+    $('#ev-baseline').addEventListener('change',updateBenchCandidates);
+    async function refresh(n,more=false){const d=await request(base()+'?offset='+String(more?offset:0));if(valid(n))renderSummary(d,more);}
+    function load(){const ctx=activeProjectContext();controller?.abort();seq++;busy=false;pid=ctx.projectId;reset();show('overview');$('[data-ev-project]').textContent=ctx.projectName||'Nenhum projeto selecionado';if(pid)task(n=>refresh(n));else status('Selecione um projeto.');}
+    function newCase(){return {id:'case_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),name:'',input:'',rules:[{kind:'contains',weight:100,required:true,expected:''}]};}
+    function renderCases(){
+      const box=$('[data-ev-cases]');box.replaceChildren();
+      cases.forEach((c,i)=>{
+        const card=el('div',undefined,'eval-case'),head=el('div',undefined,'finops-card-heading');head.append(el('h3','Caso '+(i+1)),btn('Remover caso',()=>{if(cases.length>1){cases.splice(i,1);renderCases();}}));card.append(head);
+        const name=input(c.name);name.oninput=()=>c.name=name.value;
+        const prompt=area(c.input);prompt.oninput=()=>c.input=prompt.value;
+        card.append(field('Nome do caso',name),field('Entrada / contexto de teste',prompt));
+        c.rules.forEach((rule,j)=>{
+          const block=el('div',undefined,'eval-rule'),grid=el('div',undefined,'finops-form-grid finops-three');
+          const kind=select(Object.entries(kinds),rule.kind),weight=input(String(rule.weight));weight.type='number';weight.min=1;weight.max=100;weight.oninput=()=>rule.weight=Number(weight.value);
+          const required=el('input');required.type='checkbox';required.checked=rule.required;required.onchange=()=>rule.required=required.checked;
+          kind.onchange=()=>{rule.kind=kind.value;rule.expected=ragKinds.includes(kind.value)?(kind.value==='rag_citations'?{k:5}:{k:5,minimum:80,sources:[]}):kind.value==='json_object'?null:listKinds.includes(kind.value)?[]:'';renderCases();};
+          const flag=el('label',undefined,'eval-required');flag.append(required,el('span','Obrigatório'));
+          grid.append(field('Critério '+(j+1),kind),field('Peso',weight),flag);
+          block.append(grid);
+          if(ragKinds.includes(rule.kind)){
+            const e=rule.expected,k=input(String(e.k));k.type='number';k.min=1;k.max=10;k.oninput=()=>e.k=Number(k.value);block.append(field('Quantidade de trechos (K)',k));
+            if(rule.kind!=='rag_citations'){
+              const minimum=input(String(e.minimum));minimum.type='number';minimum.min=1;minimum.max=100;minimum.oninput=()=>e.minimum=Number(minimum.value);block.append(field('Métrica mínima (%)',minimum));
+              const options=(ragCatalog?.sources||[]).map(r=>[r.id,r.path+' · '+r.status]);for(const id of e.sources)if(!options.some(o=>o[0]===id))options.push([id,'Fonte removida · '+id]);
+              const picker=select(options);picker.multiple=true;picker.size=Math.min(6,Math.max(2,options.length));for(const o of picker.options)o.selected=e.sources.includes(o.value);picker.onchange=()=>e.sources=Array.from(picker.selectedOptions,o=>o.value);block.append(field('Fontes relevantes esperadas',picker),el('p','Selecione as fontes de referência (Ctrl/Shift para múltiplas). Precisão conta fontes distintas entre os primeiros K trechos. Use a entrada do caso como consulta de busca.','registry-hint'));
+            }else block.append(el('p','Verifica os identificadores K-… da resposta contra os trechos recuperados nesta avaliação. Não comprova a veracidade das afirmações.','registry-hint'));
+          }else if(rule.kind!=='json_object'){const expected=area(listKinds.includes(rule.kind)?(Array.isArray(rule.expected)?rule.expected.join('\n'):''):rule.expected??'');expected.oninput=()=>rule.expected=listKinds.includes(rule.kind)?expected.value.split('\n').map(x=>x.trim()).filter(Boolean):expected.value;block.append(field(listKinds.includes(rule.kind)?'Valores esperados (um por linha)':rule.kind==='llm_judge'?'Rubrica de aprovação (até 2000 caracteres)':'Texto esperado',expected));if(rule.kind==='llm_judge'){expected.maxLength=2000;block.append(el('p','Defina condições claras de aprovação. O julgamento é probabilístico e não comprova fatos externos.','registry-hint'));}}
+          block.append(btn('Remover critério',()=>{if(c.rules.length>1){c.rules.splice(j,1);renderCases();}}));card.append(block);
+        });
+        card.append(btn('Adicionar critério',()=>{if(c.rules.length<8){c.rules.push({kind:'contains',weight:100,required:true,expected:''});renderCases();}}));box.append(card);
+      });
+    }
+    function edit(v){editor=v;cases=v?structuredClone(v.spec.cases):[newCase()];$('#ev-title').value=v?.title||'';$('#ev-title').readOnly=!!v;$('#ev-threshold').value=v?.spec.threshold||80;$('[data-ev-editor-title]').textContent=v?'Nova revisão de '+v.title:'Novo dataset';$('[data-ev-editor]').hidden=false;show('datasets');renderCases();}
+    function openEditor(d){task(async n=>{const v=await request(base()+'/datasets/'+encodeURIComponent(d.id));const catalog=await request(base()+'/rag/sources');if(valid(n)){ragCatalog=catalog;edit(v);}});}
+    async function chooseVersion(n){const id=$('#ev-run-dataset').value,revision=Number($('#ev-run-version').value);selected=null;judgeInfo=null;$('[data-ev-outputs]').replaceChildren();$('[data-ev-run]').disabled=true;if(!id||!revision)return;const v=await request(base()+'/datasets/'+encodeURIComponent(id)+'?revision='+revision);if(!valid(n)||$('#ev-run-dataset').value!==id||Number($('#ev-run-version').value)!==revision)return;selected=v;
+      const hasJudge=v.spec.cases.some(c=>c.rules.some(r=>r.kind==='llm_judge'));
+      const hasRag=v.spec.cases.some(c=>c.rules.some(r=>ragKinds.includes(r.kind)));
+      if(hasRag){const catalog=await request(base()+'/rag/sources');if(!valid(n))return;const mode=select([['lexical','Lexical · local, sem cobrança'],...(catalog.mode==='lexical'?[]:[[catalog.mode,modes[catalog.mode]+' · embeddings OpenAI']])]);mode.id='ev-rag-mode';$('[data-ev-outputs]').append(field('Modo de recuperação RAG',mode),el('p','A recuperação usa o índice real. Até 20 consultas locais ou 5 consultas vetoriais por avaliação. Fallback lexical não aprova um teste vetorial.','finops-notice'));}
+      if(hasJudge){judgeInfo=await request(base()+'/judge');if(!valid(n))return;$('[data-ev-outputs]').append(el('p',judgeInfo.available?'Avaliador: '+judgeInfo.model+' · até uma chamada paga, máximo 5 casos e 20 rubricas. Confirme o envio no momento da execução.':'Configure a OpenAI API para avaliar este dataset.','finops-notice'));}
+      $('[data-ev-run]').textContent=hasJudge?'Avaliar com IA e regras locais':hasRag?'Executar avaliação RAG':'Executar avaliação local';
+      for(const c of v.spec.cases){const card=el('div',undefined,'eval-case');card.dataset.caseId=c.id;card.append(el('h3',c.name),el('p',c.input,'eval-input-preview'),el('p',c.rules.map(r=>kinds[r.kind]+' · peso '+r.weight+(r.required?' · obrigatório':'')).join(' | '),'registry-hint'));
+        if(c.rules.every(r=>['rag_precision','rag_recall','rag_mrr'].includes(r.kind))){card.append(el('p','Recuperação automática · não requer resposta candidata.','registry-hint'));$('[data-ev-outputs]').append(card);continue;}
+        const include=el('input');include.type='checkbox';include.dataset.evInclude='';const label=el('label',undefined,'eval-required');label.append(include,el('span','Incluir resultado deste caso'));
+        const text=area();text.dataset.evText='';const refs=area('',20000);refs.dataset.evRefs='';const tools=area('',20000);tools.dataset.evTools='';
+        const details=el('details',undefined,'finops-details');details.append(el('summary','Evidências declaradas (opcional)'),field('IDs de referência, um por linha',refs),field('Ferramentas, uma por linha em ordem',tools));
+        card.append(label,field('Resposta / saída observada',text),details);text.oninput=()=>include.checked=true;refs.oninput=tools.oninput=()=>include.checked=true;$('[data-ev-outputs]').append(card);
+      }$('[data-ev-run]').disabled=hasJudge&&!judgeInfo?.available;
+    }
+    function chooseDataset(){const d=datasets.find(d=>d.id===$('#ev-run-dataset').value);$('#ev-run-version').replaceChildren(...select(d?Array.from({length:d.revision},(_,i)=>[String(d.revision-i),'Versão '+(d.revision-i)]):[['','—']]).children);task(chooseVersion);}
+    function openDetail(id){task(async n=>{const d=await request(base()+'/runs/'+encodeURIComponent(id));if(!valid(n))return;report=d;show('overview');$('[data-ev-detail-card]').hidden=false;$('[data-ev-detail-label]').textContent=d.label+' · v'+d.revision+' · '+pct(d.score)+(d.judge_model?' · IA: '+d.judge_model:' · Determinístico');const box=$('[data-ev-detail]');box.replaceChildren();if(d.rag_mode)box.append(el('p','RAG · '+modes[d.rag_mode]+' · índice '+d.rag_index_digest.slice(0,12),'registry-hint'));if(d.rag_metrics?.length){const metrics=el('div',undefined,'finops-kpis');for(const m of d.rag_metrics)metrics.append(kpi(kinds[m.kind]+' · K='+m.k,pct(m.mean),count(m.observations)+' observações · '+count(m.fallbacks)+' fallbacks'));box.append(metrics);}if(d.judge_run_id)box.append(el('p','Rastreamento e custo no FinOps: '+d.judge_run_id,'registry-hint'));for(const c of d.results){const row=el('div',undefined,'eval-case');const head=el('div',undefined,'finops-card-heading');head.append(el('strong',(c.name||c.case_id)+' · '+pct(c.score)+(c.missing?' · resultado ausente':'')),badge(c.passed));row.append(head);for(const r of c.rules){const line=el('div',undefined,'finops-stat');line.append(el('span',kinds[r.kind]+' · peso '+r.weight+(r.required?' · obrigatório':'')+(r.reason?' · '+(reasons[r.reason]||r.reason):'')+(r.metric!=null?' · '+pct(r.metric)+' · K='+r.k:'')),badge(r.passed));row.append(line);}if(c.retrieval){const r=c.retrieval,detail=el('details',undefined,'finops-details');detail.append(el('summary','Recuperação · '+modes[r.mode]+' · '+r.hits.length+' trechos'+(r.fallback?' · fallback: '+r.fallback:'')));for(const [i,h] of r.hits.entries())detail.append(el('p','#'+(i+1)+' · '+h.citation+' · fonte '+h.source_id+' · revisão '+h.revision,'eval-input-preview'));row.append(detail);}box.append(row);}});}
+    all('[data-ev-tab]').forEach(b=>b.onclick=()=>{show(b.dataset.evTab);if(b.dataset.evTab==='gates')task(n=>loadGates(n));});
+    $('[data-ev-refresh]').onclick=load;$('[data-ev-more]').onclick=()=>task(n=>refresh(n,true));
+    $('[data-ev-new]').onclick=()=>task(async n=>{const catalog=await request(base()+'/rag/sources');if(valid(n)){ragCatalog=catalog;edit(null);}});$('[data-ev-cancel]').onclick=()=>{$('[data-ev-editor]').hidden=true;editor=null;cases=[];};
+    $('[data-ev-add-case]').onclick=()=>{if(cases.length<50){cases.push(newCase());renderCases();}};
+    $('[data-ev-save]').onclick=()=>{const payload={title:$('#ev-title').value.trim(),spec:{threshold:Number($('#ev-threshold').value),cases:structuredClone(cases)},expected_revision:editor?.revision??null};const target=editor?'/datasets/'+encodeURIComponent(editor.dataset_id):'/datasets';task(async n=>{await request(base()+target,payload);if(valid(n)){$('[data-ev-editor]').hidden=true;editor=null;await refresh(n);}},'Salvando versão…');};
+    $('[data-ev-start]').onclick=()=>show('execute');$('#ev-run-dataset').onchange=chooseDataset;$('#ev-run-version').onchange=()=>task(chooseVersion);
+    $('[data-ev-run]').onclick=()=>{if(!selected||selected.dataset_id!==$('#ev-run-dataset').value||selected.revision!==Number($('#ev-run-version').value))return;const outputs={};const lines=e=>e.value.split('\n').map(x=>x.trim()).filter(Boolean);for(const c of all('[data-ev-outputs] [data-case-id]'))if(c.querySelector('[data-ev-include]')?.checked)outputs[c.dataset.caseId]={text:c.querySelector('[data-ev-text]').value,references:lines(c.querySelector('[data-ev-refs]')),tools:lines(c.querySelector('[data-ev-tools]'))};const payload={dataset_id:selected.dataset_id,revision:selected.revision,label:$('#ev-run-label').value.trim(),outputs};const ragMode=$('#ev-rag-mode')?.value;if(ragMode){if(ragMode!=='lexical'&&!confirm('Autorizar consultas de embeddings OpenAI para avaliar a recuperação '+modes[ragMode]+'? Pode gerar cobrança pelo FinOps.'))return;payload.rag_mode=ragMode;}if(selected.spec.cases.some(c=>c.rules.some(r=>r.kind==='llm_judge'))){if(!judgeInfo?.available)return;if(!confirm('Enviar os casos e respostas selecionados à OpenAI ('+judgeInfo.model+') para julgamento? Pode gerar cobrança. O FinOps aplica o orçamento vigente, se configurado.'))return;payload.judge_model=judgeInfo.model;}task(async n=>{const run=await request(base()+'/runs',payload);if(valid(n)){selected=null;$('[data-ev-outputs]').replaceChildren();$('[data-ev-run]').disabled=true;$('#ev-run-label').value='';$('#ev-run-dataset').value='';await refresh(n);show('overview');status('Avaliação concluída · '+pct(run.score));}},payload.judge_model?'Avaliando com IA…':payload.rag_mode?'Consultando o Knowledge Engine…':'Avaliando localmente…');};
+    $('[data-ev-compare]').onclick=()=>{const a=$('#ev-baseline').value,b=$('#ev-candidate').value;if(!a||!b||a===b){status('Selecione duas execuções diferentes.',true);return;}task(async n=>{const d=await request(base()+'/compare?baseline='+encodeURIComponent(a)+'&candidate='+encodeURIComponent(b));if(!valid(n))return;const box=$('[data-ev-comparison]');box.replaceChildren(el('h3','Variação: '+(d.delta>0?'+':'')+(d.delta/100).toLocaleString('pt-BR')+' p.p.'),el('p',count(d.regressions)+' regressões de aprovação · '+count(d.improvements)+' melhorias de aprovação'));if(d.rag_baseline)box.append(el('p','RAG: '+modes[d.rag_baseline]+' → '+modes[d.rag_candidate]+(d.index_changed?' · Atenção: índice alterado entre execuções.':' · Mesmos metadados do índice.'),'finops-notice'));for(const m of d.rag_metrics||[]){const line=el('div',undefined,'finops-stat');line.append(el('span',kinds[m.kind]+' · K='+m.k+' · '+pct(m.before)+' → '+pct(m.after)),el('strong',m.delta==null?'Sem comparação':(m.delta>0?'+':'')+(m.delta/100).toLocaleString('pt-BR')+' p.p.'));box.append(line);}for(const c of d.changes){const line=el('div',undefined,'finops-stat');line.append(el('span',(c.name||c.case_id)+' · '+(c.delta/100).toLocaleString('pt-BR')+' p.p.'),badge(c.after));box.append(line);}});};
+    const gateLabels={min_score:'Pontuação mínima (%)',min_pass_rate:'Casos aprovados (%)',tolerance:'Tolerância por caso (p.p.)',block_required:'Bloquear falha em critério obrigatório',block_regressions:'Bloquear regressões',block_index_change:'Bloquear alteração no índice RAG',block_fallback:'Bloquear fallback de recuperação',review_judge:'Exigir revisão quando houver julgamento por IA'};
+    const gateReasons={score_below_minimum:'Pontuação inferior ao mínimo',pass_rate_below_minimum:'Taxa de aprovação abaixo do mínimo',required_failed:'Critério obrigatório não atendido',missing_output:'Resultado ausente',regression:'Regressão detectada',index_changed:'Índice de conhecimento alterado',retrieval_fallback:'Fallback de recuperação',retrieval_mode_changed:'Modo de recuperação diferente',probabilistic_judge:'Julgamento probabilístico'};
+    const outcomeLabels={approved:'Aprovado',review:'Revisão necessária',blocked:'Bloqueado'};
+    function gateBadge(outcome){return el('span',outcomeLabels[outcome],'finops-badge '+({approved:'reconciled',review:'pending',blocked:'unknown'}[outcome]));}
+    function updateGateCandidates(){
+      const g=gateData?.gates.find(g=>g.id===$('#ev-gate-select').value),picker=$('#ev-gate-candidate'),previous=picker.value;
+      const ref=g&&runs.find(r=>r.id===g.baseline);
+      const eligible=g?runs.filter(r=>r.id!==g.baseline&&r.dataset_id===g.dataset_id&&r.revision===g.dataset_revision&&(!ref||r.judge_model===ref.judge_model)):[];
+      picker.replaceChildren(...select([['','Selecione a candidata'],...eligible.map(r=>[r.id,r.label+' · '+pct(r.score)])]).children);if(eligible.some(r=>r.id===previous))picker.value=previous;
+      $('[data-ev-gate-run]').disabled=!g||!eligible.length;
+    }
+    function editGate(g){
+      gateEditor=g;$('#ev-gate-name').value=g?.title||'';$('[data-ev-gate-title]').textContent=g?'Editar política · revisão '+g.revision:'Nova política';
+      const eligible=g?runs.filter(r=>r.dataset_id===g.dataset_id&&r.revision===g.dataset_revision):runs;
+      const options=[['','Selecione a referência'],...eligible.map(r=>[r.id,r.label+' · '+r.title+' v'+r.revision])];
+      if(g&&!eligible.some(r=>r.id===g.baseline))options.push([g.baseline,'Referência atual · '+g.baseline]);
+      $('#ev-gate-baseline').replaceChildren(...select(options,g?.baseline||'').children);
+      const box=$('[data-ev-gate-fields]');box.replaceChildren();
+      const policy=g?.policy||gateData.defaults,grid=el('div',undefined,'finops-form-grid finops-three');
+      for(const [key,value] of Object.entries(policy)){
+        const control=el('input');control.dataset.gatePolicy=key;
+        if(typeof value==='boolean'){control.type='checkbox';control.checked=value;const label=el('label',undefined,'eval-required');label.append(control,el('span',gateLabels[key]));box.append(label);}
+        else{control.type='number';control.min=0;control.max=100;control.step='0.01';control.value=String(value/100);grid.append(field(gateLabels[key],control));}
+      }
+      box.prepend(grid);box.append(el('p','Opções de bloqueio desmarcadas encaminham a ocorrência para revisão, não aprovação automática. Resultados ausentes sempre bloqueiam.','registry-hint'));
+      $('[data-ev-gate-editor]').hidden=false;
+    }
+    function displayGateDecision(d){
+      const box=$('[data-ev-gate-result]');box.replaceChildren();
+      const card=el('div',undefined,'eval-case'),head=el('div',undefined,'finops-card-heading');head.append(el('h3',d.gate_title+' · revisão '+d.gate_revision),gateBadge(d.outcome));card.append(head,el('p',d.candidate_label+' × '+d.baseline_label,'registry-hint'));
+      const metrics=el('div',undefined,'finops-kpis');metrics.append(kpi('Pontuação',pct(d.score),'Mínimo '+pct(d.policy.min_score)),kpi('Casos aprovados',pct(d.pass_rate),'Mínimo '+pct(d.policy.min_pass_rate)),kpi('Regressões',count(d.regressions),'Critérios obrigatórios falhos: '+count(d.required_failures)),kpi('Casos ausentes',count(d.missing_cases),'Fallbacks: '+count(d.fallback_cases)));card.append(metrics);
+      if(d.runtime)card.append(el('p','Origem: '+(d.runtime.target==='agentflow'?'AgentFlow':'Builder')+' · execução '+d.runtime.run_id+(d.runtime.node_id?' · nó '+d.runtime.node_id:'')+' · vínculo v'+d.runtime.binding_revision,'registry-hint'));
+      if(!d.reasons.length)card.append(el('p','Todos os critérios da política foram atendidos.','registry-hint'));
+      for(const r of d.reasons){const line=el('div',undefined,'finops-stat');line.append(el('span',gateReasons[r.code]||r.code),gateBadge(r.severity));card.append(line);}
+      card.append(el('small','Decisão registrada em '+new Date(d.created_at).toLocaleString('pt-BR')+' · administrador #'+d.actor,'registry-hint'),btn('Exportar decisão JSON',()=>{if(pid!==activeProjectContext().projectId)return;const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='okestre-quality-gate-'+d.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}));
+      box.append(card);
+    }
+    function renderRuntimeBindings(data){
+      const box=$('[data-ev-runtime-bindings]');box.replaceChildren();
+      for(const b of data.bindings){
+        const card=el('div',undefined,'eval-case'),head=el('div',undefined,'finops-card-heading'),title=b.target==='agentflow'?'AgentFlow':'Builder';
+        const current=gateData.gates.find(g=>g.id===b.gate_id),stale=b.gate_id&&(!current||current.revision!==b.gate_revision);
+        head.append(el('h3',title),el('span',stale?'Revinculação necessária':b.gate_id?'Ativo · v'+b.gate_revision:'Desativado','finops-badge '+(stale?'unknown':b.gate_id?'reconciled':'pending')));card.append(head);
+        const opts=[['','Desativado'],...gateData.gates.map(g=>[g.id,g.title+' · v'+g.revision])];if(b.gate_id&&!current)opts.push([b.gate_id,'Política indisponível']);
+        const picker=select(opts,b.gate_id||'');picker.id='ev-runtime-'+b.target;
+        const node=input(b.node_id||'',64);node.id='ev-runtime-node-'+b.target;
+        card.append(field('Quality Gate — '+title,picker));
+        if(b.target==='agentflow')card.append(field('ID do nó (vazio = todas as etapas IA)',node),el('p','Se o nó não existir no fluxo ativo, a execução será impedida. O vínculo é avaliado quando o nó for executado.','registry-hint'));
+        else card.append(el('p','Valida a resposta final da IA após as operações do editor. Não certifica a interface, código ou artefato visual.','registry-hint'));
+        const save=btn('Salvar vínculo',()=>{const gate=gateData.gates.find(g=>g.id===picker.value);if(picker.value&&!gate){status('Selecione uma política disponível.',true);return;}if(!confirm(gate?'Vincular esta política às próximas execuções de '+title+'?':'Desativar o Quality Gate de '+title+'?'))return;task(async n=>{await request(base()+'/runtime/'+b.target,{gate_id:gate?.id??null,gate_revision:gate?.revision??null,node_id:gate&&b.target==='agentflow'?node.value.trim()||null:null,expected_revision:b.revision});if(valid(n))await loadGates(n);},'Salvando vínculo…');},'btn btn-primary');save.dataset.evRuntimeSave=b.target;card.append(save);box.append(card);
+      }
+    }
+    async function loadGates(n,more=false){
+      const d=await request(base()+'/gates?offset='+String(more?gateOffset:0));if(!valid(n))return;const bindings=await request(base()+'/runtime');if(!valid(n))return;gateData=d;renderRuntimeBindings(bindings);gateDecisions=more?[...gateDecisions,...d.decisions]:d.decisions;gateOffset=d.next_offset;
+      $('[data-ev-gate-kpis]').replaceChildren(kpi('Políticas',count(d.gates.length),'Configurações registradas'),kpi('Aprovadas',count(d.summary.approved),'Decisões'),kpi('Em revisão',count(d.summary.review),'Decisões'),kpi('Bloqueadas',count(d.summary.blocked),'Decisões'));
+      const list=$('[data-ev-gate-list]');list.replaceChildren();
+      for(const g of d.gates){const row=el('tr'),action=td();action.append(btn('Editar',()=>editGate(g)));row.append(td(g.title),td('v'+g.revision),td(pct(g.policy.min_score)),action);list.append(row);}
+      if(!d.gates.length)empty(list,4,'Nenhuma política cadastrada.');
+      const picker=$('#ev-gate-select'),previous=picker.value;picker.replaceChildren(...select([['','Selecione uma política'],...d.gates.map(g=>[g.id,g.title+' · v'+g.revision])]).children);if(d.gates.some(g=>g.id===previous))picker.value=previous;updateGateCandidates();
+      const history=$('[data-ev-gate-history]');history.replaceChildren();for(const d of gateDecisions){const row=el('tr'),decision=td(),action=td();decision.append(gateBadge(d.outcome));action.append(btn('Detalhes',()=>displayGateDecision(d)));row.append(td(d.gate_title+' · v'+d.gate_revision),td(d.candidate_label),decision,td(pct(d.score)),action);history.append(row);}
+      if(!gateDecisions.length)empty(history,5,'Nenhuma decisão registrada.');
+      $('[data-ev-gate-more]').hidden=gateOffset==null;
+    }
+    $('[data-ev-gate-new]').onclick=()=>{if(gateData&&!busy)editGate(null);};
+    $('[data-ev-gate-cancel]').onclick=()=>{$('[data-ev-gate-editor]').hidden=true;gateEditor=null;};
+    $('#ev-gate-select').onchange=updateGateCandidates;
+    $('[data-ev-gate-more]').onclick=()=>task(n=>loadGates(n,true));
+    $('[data-ev-gate-save]').onclick=()=>{const policy={};for(const e of all('[data-gate-policy]')){const value=e.type==='checkbox'?e.checked:Math.round(Number(e.value)*100);if(e.type!=='checkbox'&&(e.value===''||!e.checkValidity())){status('Informe percentuais válidos.',true);return;}policy[e.dataset.gatePolicy]=value;}const body={title:$('#ev-gate-name').value.trim(),baseline:$('#ev-gate-baseline').value,policy,expected_revision:gateEditor?.revision??null},path='/gates'+(gateEditor?'/'+encodeURIComponent(gateEditor.id):'');task(async n=>{await request(base()+path,body);if(valid(n)){gateEditor=null;$('[data-ev-gate-editor]').hidden=true;await loadGates(n);}},'Salvando política…');};
+    $('[data-ev-gate-run]').onclick=()=>{const g=gateData?.gates.find(g=>g.id===$('#ev-gate-select').value),candidate=$('#ev-gate-candidate').value;if(!g||!candidate){status('Selecione política e candidata.',true);return;}task(async n=>{const d=await request(base()+'/gates/'+encodeURIComponent(g.id)+'/decisions',{candidate,expected_revision:g.revision});if(valid(n)){await loadGates(n);if(valid(n))displayGateDecision(d);}},'Verificando qualidade…');};
+    function renderBenchmark(d){
+      benchmarkReport=d;const box=$('[data-ev-bench-result]');box.replaceChildren();$('[data-ev-bench-export]').hidden=false;
+      const ref=d.runs[0],byId=new Map(d.comparisons.map(c=>[c.run_id,c]));
+      box.append(el('p',d.dataset_title+' · v'+d.revision+' · tolerância '+pct(d.tolerance).replace('%',' p.p.'),'registry-hint'));
+      const wrap=el('div',undefined,'finops-table-wrap'),table=el('table',undefined,'finops-table'),thead=el('thead'),header=el('tr'),body=el('tbody');
+      for(const t of ['Execução','Qualidade','Variação','Regressões','Duração','Tokens do juiz','Custo do juiz (R$)'])header.append(el('th',t));thead.append(header);table.append(thead,body);wrap.append(table);box.append(wrap);
+      for(const r of d.runs){const c=byId.get(r.id),row=el('tr'),name=td(),quality=td(),cost=td();name.append(el('strong',r.label),el('small',c?'Candidata':'Referência'));quality.append(el('strong',pct(r.score)),badge(r.passed));cost.append(el('strong',moneyBRL(r.judge_cost_brl_micro)),el('small',({estimated:'Estimado',reconciled:'Reconciliado',unknown:'Não conhecido',not_called:'Sem julgamento'})[r.judge_cost_status]));row.append(name,quality,td(c?(c.delta/100).toLocaleString('pt-BR')+' p.p.':'—'),td(c?count(c.regressions):'—'),td(r.duration_ms==null?'—':(r.duration_ms/1000).toLocaleString('pt-BR',{maximumFractionDigits:3})+' s'),td(r.judge_tokens==null?'—':count(r.judge_tokens)),cost);body.append(row);}
+      box.append(el('p',d.fx?'Referência cambial vigente: '+moneyBRL(d.fx.brl_per_usd)+' por dólar. Valores de julgamento podem mudar com reconciliação/câmbio.':'Configure o câmbio no FinOps para exibir custos em reais.','registry-hint'));
+      const warningLabels={index_changed:'Índice alterado entre execuções',probabilistic_judge:'Julgamento probabilístico',retrieval_mode_changed:'Modo de recuperação diferente',retrieval_fallback:'Fallback de recuperação'};
+      for(const c of d.comparisons){const run=d.runs.find(r=>r.id===c.run_id),card=el('div',undefined,'eval-case'),head=el('div',undefined,'finops-card-heading');head.append(el('h3',run.label+' × '+ref.label),el('span',count(c.regressions)+' regressões','finops-badge '+(c.regressions?'unknown':'reconciled')));card.append(head,el('p',count(c.approval_losses)+' perdas de aprovação · '+count(c.required_losses)+' perdas de critérios obrigatórios · '+count(c.score_improvements)+' melhorias de pontuação','registry-hint'));if(c.warnings.length)card.append(el('p',c.warnings.map(w=>warningLabels[w]||w).join(' · '),'finops-notice'));
+        for(const m of c.paired_rag_metrics){const line=el('div',undefined,'finops-stat');line.append(el('span',kinds[m.kind]+' · K='+m.k+' · '+pct(m.before)+' → '+pct(m.after)),el('strong',count(m.paired)+' pares ('+m.before_count+'/'+m.after_count+' observações)'));card.append(line);}
+        const details=el('details',undefined,'finops-details');details.append(el('summary','Casos e critérios alterados'));
+        for(const x of c.changes){const line=el('div',undefined,'finops-stat');line.append(el('span',x.name+' · '+pct(x.before)+' → '+pct(x.after)),el('strong',x.regression?'Regressão':(x.delta/100).toLocaleString('pt-BR')+' p.p.'));details.append(line);for(const q of x.rule_changes)details.append(el('p',kinds[q.kind]+' · '+(q.required?'Obrigatório · ':'')+(q.before?'Aprovado → Reprovado':'Reprovado → Aprovado'),'registry-hint'));}
+        card.append(details);box.append(card);
+      }
+    }
+    $('[data-ev-benchmark]').onclick=()=>{const baseline=$('#ev-baseline').value,candidates=Array.from($('#ev-bench-candidates').selectedOptions,o=>o.value),raw=$('#ev-bench-tolerance').value,tolerance=Math.round(Number(raw)*100);if(!baseline||!candidates.length||candidates.length>9||raw===''||!Number.isInteger(tolerance)||tolerance<0||tolerance>10000){status('Selecione a referência, de 1 a 9 candidatas e uma tolerância válida.',true);return;}task(async n=>{benchmarkReport=null;$('[data-ev-bench-result]').replaceChildren();$('[data-ev-bench-export]').hidden=true;const d=await request(base()+'/benchmark',{baseline,candidates,tolerance});if(valid(n))renderBenchmark(d);},'Comparando execuções registradas…');};
+    $('[data-ev-bench-export]').onclick=()=>{if(!benchmarkReport||pid!==activeProjectContext().projectId)return;const url=URL.createObjectURL(new Blob([JSON.stringify(benchmarkReport,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='okestre-benchmark-'+benchmarkReport.baseline+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+    $('[data-ev-export]').onclick=()=>{if(!report||pid!==activeProjectContext().projectId)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download='okestre-eval-'+report.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+    window.addEventListener('gitide:active-project-changed',()=>{controller?.abort();seq++;busy=false;pid='';reset();if(panel.classList.contains('is-active'))load();});
+    window.okestreEvals={load};
+  }
+
+  function mountFinOps(panel) {
+    panel.innerHTML="\n<div class=\"registry-studio finops-dashboard\">\n  <header class=\"finops-toolbar\">\n    <div class=\"finops-title\"><span class=\"finops-eyebrow\">GESTÃO FINANCEIRA DE IA</span><strong data-fin-project></strong><small>Custos e orçamento por projeto · BRL</small></div>\n    <div class=\"finops-toolbar-actions\"><label class=\"finops-field\"><span>Competência (UTC)</span><input id=\"fin-period\" type=\"month\"></label><button type=\"button\" class=\"btn btn-secondary\" data-fin-refresh>Atualizar</button></div>\n  </header>\n  <nav class=\"finops-tabs\" aria-label=\"Seções do FinOps\">\n    <button type=\"button\" data-fin-tab=\"overview\" aria-pressed=\"true\">Visão geral</button>\n    <button type=\"button\" data-fin-tab=\"transactions\" aria-pressed=\"false\">Transações</button>\n    <button type=\"button\" data-fin-tab=\"budget\" aria-pressed=\"false\">Orçamento e câmbio</button>\n    <button type=\"button\" data-fin-tab=\"rates\" aria-pressed=\"false\">Tarifas</button>\n    <button type=\"button\" data-fin-tab=\"provider\" aria-pressed=\"false\">Conferência</button>\n  </nav>\n  <div class=\"finops-notice\" data-fin-fx-banner><span data-fin-fx-note>Carregando referência cambial…</span><button class=\"btn btn-secondary\" type=\"button\" data-fin-fx-open>Configurar câmbio</button></div>\n  <div class=\"finops-status\" role=\"status\" data-fin-status></div>\n  <div class=\"finops-kpis\" data-fin-summary aria-label=\"Indicadores financeiros\"></div>\n  <section data-fin-section=\"overview\" class=\"finops-section\">\n    <div class=\"finops-overview-grid\">\n      <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Consumo do orçamento</h3><p>Limite vigente · valores conhecidos e reservas</p></div><button class=\"btn btn-secondary\" type=\"button\" data-fin-budget-open>Gerenciar</button></div><div data-fin-budget-chart></div></article>\n      <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Distribuição de custos</h3><p>Valores contabilizados na competência</p></div></div><div data-fin-distribution></div></article>\n    </div>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Evolução diária</h3><p>Custos conhecidos por dia de admissão da chamada (UTC)</p></div><div class=\"finops-legend\"><span><i class=\"finops-inference\"></i>Inferência</span><span><i class=\"finops-embedding\"></i>Embeddings</span></div></div><div data-fin-daily></div></article>\n    <div class=\"finops-overview-grid\">\n      <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Custos por operação</h3><p>Chamadas e tokens observados</p></div></div><div data-fin-operations></div></article>\n      <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Codex · assinatura</h3><p>Observações de uso, sem cobrança pela API</p></div></div><div data-fin-codex></div></article>\n    </div>\n  </section>\n  <section data-fin-section=\"transactions\" class=\"finops-section\" hidden>\n    <article class=\"registry-editor finops-card\">\n      <div class=\"finops-card-heading\"><div><h3>Histórico financeiro</h3><p data-fin-count>Registros da competência</p></div><div class=\"finops-filters\"><label class=\"finops-field\"><span>Categoria</span><select id=\"fin-filter-kind\"><option value=\"\">Todas</option><option value=\"inference\">Inferência</option><option value=\"embedding\">Embeddings</option></select></label><label class=\"finops-field\"><span>Situação</span><select id=\"fin-filter-status\"><option value=\"\">Todas</option><option value=\"estimated\">Estimado</option><option value=\"reconciled\">Reconciliado</option><option value=\"pending\">Pendente</option><option value=\"unknown\">Desconhecido</option></select></label></div></div>\n      <div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Data / operação</th><th>Modelo / categoria</th><th>Situação</th><th>Tokens</th><th class=\"finops-numeric\">Custo</th><th class=\"finops-numeric\">Reserva</th><th>Ações</th></tr></thead><tbody data-fin-entries></tbody></table></div>\n      <div class=\"finops-card-heading\"><p class=\"registry-hint\">Custos estimados não equivalem à fatura. Reservas pendentes só podem ser reconciliadas após 24 horas e conferência externa.</p><button type=\"button\" class=\"btn btn-secondary\" data-fin-next hidden>Carregar mais</button></div>\n      <section class=\"finops-inline-editor\" data-fin-reconcile-box hidden><div class=\"finops-card-heading\"><h3>Reconciliar transação</h3><button type=\"button\" class=\"btn btn-secondary\" data-fin-reconcile-cancel>Cancelar</button></div><p data-fin-reconcile-description></p><label class=\"finops-field\"><span>Valor conferido (R$)</span><input id=\"fin-reconcile-value\" inputmode=\"decimal\"></label><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-fin-reconcile-save>Confirmar reconciliação</button></div></section>\n    </article>\n  </section>\n  <section data-fin-section=\"budget\" class=\"finops-section\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Referência cambial</h3><p>Conversão em reais para todo o painel</p></div></div><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Reais por 1 dólar (R$)</span><input id=\"fin-fx\" inputmode=\"decimal\" placeholder=\"Informe a taxa de referência\"></label><div class=\"finops-field\"><span>Última atualização</span><strong data-fin-fx-date>—</strong></div></div><p class=\"registry-hint\">Use a cotação de referência adotada pela sua empresa. Não é uma cotação automática. A alteração recalcula a visualização do histórico e o equivalente em reais dos limites existentes; os valores originais e o limite efetivo do provedor não são reescritos. Reaplique o orçamento se desejar manter o mesmo limite nominal em reais.</p><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-fin-fx-save>Salvar referência</button></div></article>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Orçamento mensal</h3><p>Política vigente do projeto, em reais na referência atual</p></div></div><div class=\"finops-form-grid finops-three\"><label class=\"finops-field\"><span>Limite mensal (R$)</span><input id=\"fin-limit\" inputmode=\"decimal\" data-fin-money></label><label class=\"finops-field\"><span>Reserva por inferência (R$)</span><input id=\"fin-inference\" inputmode=\"decimal\" data-fin-money></label><label class=\"finops-field\"><span>Reserva por embedding (R$)</span><input id=\"fin-embedding\" inputmode=\"decimal\" data-fin-money></label></div><p class=\"registry-hint\">Limite zero desativa o bloqueio. A reserva é uma margem por chamada, não um teto de cobrança. Consumo desconhecido bloqueia novas chamadas quando o orçamento está ativo. Codex por assinatura não entra neste orçamento.</p><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-fin-policy data-fin-money>Salvar orçamento</button></div></article>\n  </section>\n  <section data-fin-section=\"rates\" class=\"finops-section\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Tarifas por modelo</h3><p>Valores de referência em reais por milhão de tokens</p></div><button type=\"button\" class=\"btn btn-secondary\" data-fin-new-rate>Nova tarifa</button></div>\n      <div class=\"finops-table-wrap\"><table class=\"finops-table\"><thead><tr><th>Modelo</th><th>Categoria</th><th class=\"finops-numeric\">Entrada</th><th class=\"finops-numeric\">Saída</th><th class=\"finops-numeric\">Cache</th><th>Ações</th></tr></thead><tbody data-fin-rates></tbody></table></div>\n      <div class=\"finops-inline-editor\"><h3 data-fin-rate-heading>Cadastrar tarifa</h3><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>ID exato do modelo</span><input id=\"fin-model\" maxlength=\"120\" placeholder=\"ID do modelo configurado\"></label><label class=\"finops-field\"><span>Categoria</span><select id=\"fin-kind\"><option value=\"inference\">Inferência</option><option value=\"embedding\">Embeddings</option></select></label></div>\n      <div class=\"finops-form-grid finops-three\"><label class=\"finops-field\"><span>Entrada (R$ / 1 milhão)</span><input id=\"fin-input\" inputmode=\"decimal\" data-fin-money></label><label class=\"finops-field\"><span>Saída (R$ / 1 milhão)</span><input id=\"fin-output\" inputmode=\"decimal\" data-fin-money></label><label class=\"finops-field\"><span>Cache (R$ / 1 milhão, opcional)</span><input id=\"fin-cached\" inputmode=\"decimal\" data-fin-money placeholder=\"Sem tarifa diferenciada\"></label></div><p class=\"registry-hint\">Confira as tarifas do seu provedor. Alterações valem para novas reservas; o histórico mantém as tarifas originais. Não inclui impostos ou spread cambial.</p><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-fin-rate data-fin-money>Salvar tarifa</button></div></div>\n      <details class=\"finops-details\"><summary>Importar tarifas JSON em lote</summary><p class=\"registry-hint\">Formato em reais: {\"version\":1,\"currency\":\"BRL\",\"rates\":[{\"model\":\"ID\",\"kind\":\"inference\",\"input\":10,\"output\":40,\"cached_input\":2.5}]}. Valores ilustrativos. Arquivos antigos sem moeda mantêm a moeda original do provedor.</p><div class=\"finops-form-grid\"><label class=\"finops-field\"><span>Arquivo JSON (até 512 KiB)</span><input id=\"fin-rate-file\" type=\"file\" accept=\".json,application/json\"></label><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-secondary\" data-fin-import-rates>Importar tarifas</button></div></div></details>\n    </article>\n  </section>\n  <section data-fin-section=\"provider\" class=\"finops-section\" hidden>\n    <article class=\"registry-editor finops-card\"><div class=\"finops-card-heading\"><div><h3>Conferência com o provedor</h3><p>Comparação informativa de custos, sem alterar transações ou reservas</p></div></div><div data-fin-provider-costs></div>\n      <div class=\"finops-inline-editor\"><label class=\"finops-field\"><span>ID do projeto OpenAI</span><input id=\"fin-provider-project\" placeholder=\"proj_...\" maxlength=\"105\"></label>\n      <details class=\"finops-details\" data-fin-sync><summary>Sincronizar diretamente com a OpenAI</summary><p class=\"registry-hint\">Consulta de leitura dos dias UTC encerrados. A chave administrativa temporária não é salva e nenhuma inferência é executada.</p><label class=\"finops-field\"><span>Chave administrativa da organização</span><input id=\"fin-admin-key\" type=\"password\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"521\"></label><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-primary\" data-fin-sync-costs>Consultar custos na OpenAI</button></div></details>\n      <details class=\"finops-details\"><summary>Importar custos por arquivo JSON</summary><p class=\"registry-hint\">Resposta completa da Costs API, filtrada e agrupada pelo projeto OpenAI, na competência selecionada. A moeda original é preservada e a visualização usa a referência em reais.</p><label class=\"finops-field\"><span>Resposta JSON (até 512 KiB)</span><input id=\"fin-cost-file\" type=\"file\" accept=\".json,application/json\"></label><div class=\"registry-actions\"><button type=\"button\" class=\"btn btn-secondary\" data-fin-import-costs>Importar custos</button></div></details></div>\n    </article>\n  </section>\n</div>";
+
+    const $=s=>panel.querySelector(s), all=s=>Array.from(panel.querySelectorAll(s));
+    const el=(tag,t,cls)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;if(cls)e.className=cls;return e;};
+    const month=()=>new Date().toISOString().slice(0,7);
+    const count=n=>n==null?'—':Number(n).toLocaleString('pt-BR');
+    const fmt=(n,d=2)=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:6});
+    const moneyFmt=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:6});
+    const op={agent:'Agente',page:'Assistente contextual',workflow:'AgentFlow',completion:'Conclusão',builder:'Builder',knowledge:'Conhecimento'};
+    const kinds={inference:'Inferência',embedding:'Embeddings'};
+    const states={estimated:'Estimado',reconciled:'Reconciliado',pending:'Pendente',unknown:'Desconhecido'};
+    let pid='',seq=0,offset=0,controller=null,busy=false,fx=null,reconcile=null;
+    const base=()=>'/api/projects/'+encodeURIComponent(pid)+'/finops';
+    const valid=n=>n===seq&&pid===activeProjectContext().projectId;
+    const status=(t,error=false)=>{const box=$('[data-fin-status]');box.textContent=t;box.classList.toggle('is-error',error);};
+    const money=n=>n==null||!fx?'—':moneyFmt.format(n*fx/1e12);
+    const decimal=n=>n==null||!fx?'':fmt(n*fx/1e12);
+    const parse=v=>{
+      const raw=String(v).trim();
+      if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,6})?$/.test(raw))throw Error('Informe um valor positivo ou zero em formato brasileiro, com vírgula e até seis casas decimais.');
+      const s=raw.replace(/\./g,'').replace(',','.');
+      const [whole,part='']=s.split('.');
+      const value=Number(whole)*1000000+Number(part.padEnd(6,'0'));
+      if(!Number.isSafeInteger(value)||value<0||value>1e14)throw Error('Valor fora dos limites.');
+      return value;
+    };
+    function showTab(name){
+      all('[data-fin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.finTab===name)));
+      all('[data-fin-section]').forEach(s=>s.hidden=s.dataset.finSection!==name);
+      if(name!=='provider')$('#fin-admin-key').value='';
+      if(name!=='transactions')closeReconcile();
+    }
+    function closeReconcile(){reconcile=null;$('[data-fin-reconcile-box]').hidden=true;$('#fin-reconcile-value').value='';}
+    function clearRate(){$('#fin-model').value='';$('#fin-model').readOnly=false;$('#fin-kind').disabled=false;$('#fin-kind').value='inference';$('#fin-input').value='';$('#fin-output').value=fx?'0,00':'';$('#fin-cached').value='';$('[data-fin-rate-heading]').textContent='Cadastrar tarifa';kindChanged();}
+    function kindChanged(){const embed=$('#fin-kind').value==='embedding';$('#fin-output').disabled=!fx||embed;$('#fin-cached').disabled=!fx||embed;if(embed){$('#fin-output').value=fx?'0,00':'';$('#fin-cached').value='';}}
+    function reset(){offset=0;fx=null;closeReconcile();$('[data-fin-fx-note]').textContent='Carregando referência cambial…';$('#fin-limit').value='';$('#fin-inference').value='';$('#fin-embedding').value='';$('#fin-fx').value='';$('[data-fin-fx-date]').textContent='—';clearRate();for(const sel of ['[data-fin-summary]','[data-fin-rates]','[data-fin-provider-costs]','[data-fin-entries]','[data-fin-budget-chart]','[data-fin-distribution]','[data-fin-daily]','[data-fin-operations]','[data-fin-codex]'])$(sel).replaceChildren();$('[data-fin-next]').hidden=true;all('[data-fin-money]').forEach(e=>{e.disabled=true;});}
+    async function request(path,body){const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:promptRequestHeaders(body!==undefined),signal:controller.signal,cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Falha HTTP '+response.status);return data;}
+    function requireFx(){if(!fx)throw Error('Configure a referência cambial antes de editar valores em reais.');return fx;}
+    function empty(box,msg){box.append(el('p',msg,'finops-empty'));}
+    function kpi(label,value,sub,cls){const c=el('article',undefined,'finops-kpi'+(cls?' '+cls:''));c.append(el('span',label,'finops-kpi-label'),el('strong',value,'finops-kpi-value'),el('small',sub));return c;}
+    function track(value,max,cls){const t=el('div',undefined,'finops-track'),b=el('span',undefined,cls||'finops-inference');b.style.width=(max>0?Math.max(0,Math.min(100,value/max*100)):0)+'%';t.append(b);return t;}
+    function stat(label,val){const row=el('div',undefined,'finops-stat');row.append(el('span',label),el('strong',val));return row;}
+    function renderOverview(data){
+      const s=data.summary,p=data.policy,total=s.inference+s.embedding,used=total+s.held,limit=p.monthly_limit;
+      const summary=$('[data-fin-summary]');summary.replaceChildren(
+        kpi('Custo contabilizado',money(total),count(s.requests)+' chamadas registradas'),
+        kpi('Saldo disponível',limit?money(data.available):'Sem limite',limit?'Orçamento vigente':'Bloqueio desativado',data.over_budget?'finops-danger':''),
+        kpi('Reservas em aberto',money(s.held),count(s.pending)+' pendentes · '+count(s.unknown)+' desconhecidas'),
+        kpi('Custo do provedor',money(data.provider_costs?.amount),data.provider_costs?'Cobertura importada / consultada':'Nenhuma conferência'));
+      const budget=$('[data-fin-budget-chart]');budget.replaceChildren();
+      budget.append(el('strong',limit?money(used)+' / '+money(limit):money(used),'finops-big-number'));
+      if(limit){
+        const pct=used/limit*100;
+        budget.append(track(used,limit,data.over_budget?'finops-over':'finops-inference'),stat('Comprometido',fmt(pct,0)+'%'),stat('Saldo',money(data.available)));
+        if(data.over_budget)budget.append(el('p','Orçamento local excedido.','finops-alert'));
+      }else budget.append(el('p','Nenhum limite ativo.','registry-hint'));
+      if(s.unknown)budget.append(el('p','Há registros de consumo desconhecido.','finops-alert'));
+      const distribution=$('[data-fin-distribution]');distribution.replaceChildren();
+      for(const [name,value,cls] of [['Inferência',s.inference,'finops-inference'],['Embeddings',s.embedding,'finops-embedding']]){
+        distribution.append(stat(name,money(value)),track(value,total,cls));
+      }
+      if(!total)empty(distribution,'Nenhum custo conhecido nesta competência.');
+      const daily=$('[data-fin-daily]');daily.replaceChildren();
+      if(!fx)empty(daily,'Defina a referência cambial para visualizar os valores.');
+      else if(!data.daily.length)empty(daily,'Nenhuma chamada registrada nesta competência.');
+      else{
+        const rows=new Map(data.daily.map(x=>[x.day,x])),[year,m]=data.period.split('-').map(Number);
+        const days=new Date(Date.UTC(year,m,0)).getUTCDate(),max=Math.max(1,...data.daily.map(x=>x.inference+x.embedding));
+        const graph=el('div',undefined,'finops-chart');
+        for(let day=1;day<=days;day++){
+          const label=String(day).padStart(2,'0'),v=rows.get(data.period+'-'+label)||{inference:0,embedding:0,requests:0};
+          const column=el('div',undefined,'finops-chart-column');
+          const bars=el('div',undefined,'finops-bars');const a=el('span',undefined,'finops-inference'),b=el('span',undefined,'finops-embedding');
+          a.style.height=v.inference/max*100+'%';b.style.height=v.embedding/max*100+'%';bars.append(a,b);
+          const description=label+'/'+String(m).padStart(2,'0')+' · '+money(v.inference+v.embedding)+' · '+count(v.requests)+' chamadas';
+          column.title=description;column.setAttribute('aria-label',description);column.append(bars,el('small',label));graph.append(column);
+        }
+        daily.append(el('small','Pico diário: '+money(Math.max(...data.daily.map(x=>x.inference+x.embedding))),'registry-hint'),graph);
+      }
+      const ops=$('[data-fin-operations]');ops.replaceChildren();
+      for(const row of data.operations){const item=el('div',undefined,'finops-op-row');item.append(stat(op[row.operation]||row.operation,money(row.amount)),track(row.amount,total),el('small',count(row.requests)+' chamadas · '+count(row.total_tokens)+' tokens reportados'));ops.append(item);}
+      if(!data.operations.length)empty(ops,'Sem operações contabilizadas.');
+      const codex=$('[data-fin-codex]');codex.replaceChildren(kpi('Execuções registradas',count(data.codex.runs),count(data.codex.observed_runs)+' com contadores'));
+      if(data.codex.latest_observation)codex.append(stat('Último contador de thread',count(data.codex.latest_observation.total_tokens)+' tokens'));
+      codex.append(el('p','Codex: os contadores de thread não são somados aos tokens faturados da API.','registry-hint'));
+    }
+    function emptyRow(table,cols,msg){const tr=el('tr'),td=el('td',msg,'finops-empty');td.colSpan=cols;tr.append(td);table.append(tr);}
+    function td(text,cls){return el('td',text,cls);}
+    function renderRates(data){
+      const rates=$('[data-fin-rates]');rates.replaceChildren();
+      for(const r of data.rates){
+        const tr=el('tr'),action=td(),b=el('button','Editar','btn btn-secondary');b.type='button';b.disabled=!fx;
+        b.onclick=()=>{$('#fin-model').value=r.model;$('#fin-model').readOnly=true;$('#fin-kind').value=r.kind;$('#fin-kind').disabled=true;$('#fin-input').value=decimal(r.input_rate);$('#fin-output').value=decimal(r.output_rate);$('#fin-cached').value=decimal(r.cached_rate);$('[data-fin-rate-heading]').textContent='Editar tarifa';kindChanged();$('#fin-input').focus();};
+        action.append(b);tr.append(td(r.model),td(kinds[r.kind]),td(money(r.input_rate),'finops-numeric'),td(money(r.output_rate),'finops-numeric'),td(money(r.cached_rate),'finops-numeric'),action);rates.append(tr);
+      }
+      if(!data.rates.length)emptyRow(rates,6,'Nenhuma tarifa cadastrada.');
+    }
+    function renderProvider(data){
+      const imported=data.provider_costs,box=$('[data-fin-provider-costs]');box.replaceChildren();
+      if(!imported){empty(box,'Nenhuma conferência nesta competência.');return;}
+      $('#fin-provider-project').value=imported.provider_project;
+      const date=t=>new Date(t*1000).toISOString().slice(0,10).split('-').reverse().join('/');
+      box.append(stat('Total do provedor',money(imported.amount)),stat('Total local no mês',money(data.summary.inference+data.summary.embedding)),stat('Cobertura UTC',date(imported.covered_start)+' até '+date(imported.covered_end)+' (fim exclusivo)'),stat('Origem',imported.source==='provider_api'?'Consulta direta à OpenAI':'Importação JSON'),el('p','Coberturas e cobranças podem divergir. Conferido em '+new Date(imported.imported_at).toLocaleString('pt-BR')+' · administrador #'+imported.imported_by,'registry-hint'));
+    }
+    function renderEntries(data,more){
+      const table=$('[data-fin-entries]');
+      if(!more)table.replaceChildren();
+      for(const row of data.entries){
+        const tr=el('tr'),when=td(),model=td(),state=td(),tokens=td(),action=td();
+        when.append(el('strong',new Date(row.started_at).toLocaleDateString('pt-BR')),el('small',op[row.operation]||row.operation));when.title=row.run_id;
+        model.append(el('strong',row.model||'Tarifa ausente'),el('small',kinds[row.kind]));
+        state.append(el('span',states[row.status]||row.status,'finops-badge '+row.status));
+        if(row.status==='reconciled')state.title='Administrador #'+row.reconciled_by+' · estimativa original '+money(row.original_estimate);
+        tokens.append(el('strong',count(row.total_tokens)),el('small','E '+count(row.input_tokens)+' · S '+count(row.output_tokens)+' · C '+count(row.cached_input_tokens)));
+        if(row.status==='unknown'||row.status==='estimated'||(row.status==='pending'&&Date.now()-Date.parse(row.started_at)>86400000)){
+          const b=el('button','Reconciliar','btn btn-secondary');b.type='button';b.disabled=!fx;
+          b.onclick=()=>{if(!fx||pid!==activeProjectContext().projectId)return;reconcile=row;$('[data-fin-reconcile-box]').hidden=false;$('[data-fin-reconcile-description]').textContent=(row.model||'Tarifa ausente')+' · '+states[row.status]+' · confirme o valor conferido com o provedor; zero somente se não houve cobrança.';$('#fin-reconcile-value').value=decimal(row.amount);$('#fin-reconcile-value').focus();};action.append(b);
+        }else action.textContent='—';
+        tr.append(when,model,state,tokens,td(money(row.amount),'finops-numeric'),td(money(row.reserved),'finops-numeric'),action);table.append(tr);
+      }
+      if(!more&&!data.entries.length)emptyRow(table,7,'Nenhuma transação neste filtro.');
+      offset=data.next_offset;$('[data-fin-next]').hidden=offset==null;
+      $('[data-fin-count]').textContent=count(data.filtered_count)+' registros · '+count(Math.min(data.filtered_count,table.querySelectorAll('tr').length-(data.filtered_count?0:1)))+' exibidos';
+    }
+    function render(data,more){
+      fx=data.fx?.brl_per_usd??null;
+      if(!more){
+        all('[data-fin-money]').forEach(e=>{e.disabled=!fx;});kindChanged();
+        const p=data.policy;
+        $('#fin-limit').value=decimal(p.monthly_limit);$('#fin-inference').value=decimal(p.inference_hold);$('#fin-embedding').value=decimal(p.embedding_hold);
+        $('#fin-fx').value=fx?fmt(fx/1000000,4):'';
+        $('[data-fin-fx-date]').textContent=data.fx?new Date(data.fx.updated_at).toLocaleString('pt-BR'):'Não configurada';
+        $('[data-fin-fx-note]').textContent=fx?'Valores em reais · referência de '+moneyFmt.format(fx/1000000)+' por dólar · não inclui impostos ou spread.':'Configure a referência cambial para visualizar e editar valores em reais. Os registros originais estão preservados.';
+        $('[data-fin-fx-banner]').classList.toggle('needs-fx',!fx);
+        clearRate();renderOverview(data);renderRates(data);renderProvider(data);
+      }
+      renderEntries(data,more);
+    }
+    async function load(more=false){
+      controller?.abort();controller=new AbortController();const n=++seq;
+      const ctx=activeProjectContext(),changed=pid!==ctx.projectId;
+      if(changed){pid=ctx.projectId;showTab('overview');$('#fin-filter-kind').value='';$('#fin-filter-status').value='';$('#fin-provider-project').value='';$('#fin-admin-key').value='';}
+      if(changed||!more){reset();}
+      $('[data-fin-project]').textContent=ctx.projectName||'Nenhum projeto selecionado';
+      if(!$('#fin-period').value)$('#fin-period').value=month();
+      if(!pid){busy=false;status('Selecione um projeto.');return;}
+      busy=true;status('Carregando histórico…');
+      const query=new URLSearchParams({period:$('#fin-period').value,offset:String(more?offset||0:0)});
+      if($('#fin-filter-kind').value)query.set('kind',$('#fin-filter-kind').value);
+      if($('#fin-filter-status').value)query.set('status',$('#fin-filter-status').value);
+      try{const data=await request(base()+'?'+query);if(valid(n)){if(more&&fx!==(data.fx?.brl_per_usd??null)){await load();return;}render(data,more);status('Histórico carregado.');}}
+      catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message,true);}
+      finally{if(valid(n))busy=false;}
+    }
+    async function mutate(path,body,message='Salvando…'){
+      if(busy||!pid||pid!==activeProjectContext().projectId)return;
+      controller?.abort();controller=new AbortController();const n=++seq;busy=true;status(message);
+      try{await request(base()+path,body);if(valid(n))await load();}
+      catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message,true);}
+      finally{if(valid(n))busy=false;}
+    }
+    all('[data-fin-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.finTab));
+    $('[data-fin-fx-open]').onclick=$('[data-fin-budget-open]').onclick=()=>showTab('budget');
+    $('[data-fin-refresh]').onclick=()=>load();$('#fin-period').onchange=()=>load();
+    $('#fin-filter-kind').onchange=$('#fin-filter-status').onchange=()=>load();
+    $('[data-fin-next]').onclick=()=>{if(!busy&&offset!=null)load(true);};
+    $('#fin-kind').onchange=kindChanged;$('[data-fin-new-rate]').onclick=()=>{clearRate();$('#fin-model').focus();};
+    $('[data-fin-fx-save]').onclick=()=>{try{const rate=parse($('#fin-fx').value);if(rate<10000||rate>100000000)throw Error('Informe uma taxa de referência válida, entre 0,01 e 100 reais por dólar.');if(!fx||rate===fx||confirm('Alterar a referência recalcula os equivalentes em reais, sem alterar o limite efetivo ou os valores originais. Continuar?'))mutate('/fx',{brl_per_usd:rate});}catch(e){status(e.message,true);}};
+    $('[data-fin-policy]').onclick=()=>{try{const body={fx_rate:requireFx(),monthly_limit:parse($('#fin-limit').value),inference_hold:parse($('#fin-inference').value),embedding_hold:parse($('#fin-embedding').value)};if(confirm('Aplicar orçamento local ao projeto ativo?'))mutate('/policy',body);}catch(e){status(e.message,true);}};
+    $('[data-fin-rate]').onclick=()=>{try{const body={fx_rate:requireFx(),model:$('#fin-model').value.trim(),kind:$('#fin-kind').value,input_rate:parse($('#fin-input').value),output_rate:parse($('#fin-output').value),cached_rate:$('#fin-cached').value.trim()===''?null:parse($('#fin-cached').value)};mutate('/rates',body);}catch(e){status(e.message,true);}};
+    $('[data-fin-reconcile-cancel]').onclick=closeReconcile;
+    $('[data-fin-reconcile-save]').onclick=()=>{if(!reconcile)return;try{const row=reconcile,body={fx_rate:requireFx(),amount:parse($('#fin-reconcile-value').value)};if(confirm('Registrar o valor conferido desta transação?'))mutate('/entries/'+encodeURIComponent(row.id)+'/reconcile',body);}catch(e){status(e.message,true);}};
+    async function importFile(kind){
+      if(busy||!pid||pid!==activeProjectContext().projectId)return;
+      const startPid=pid,n=seq,period=$('#fin-period').value;
+      const input=kind==='rates'?$('#fin-rate-file'):$('#fin-cost-file');
+      const file=input.files[0],providerProject=$('#fin-provider-project').value.trim();
+      try{
+        if(!file||file.size>524288)throw Error('Selecione um JSON de até 512 KiB.');
+        if(kind==='costs'&&!/^proj_[A-Za-z0-9_-]+$/.test(providerProject))throw Error('Informe o ID do projeto OpenAI.');
+        const raw=await file.text();
+        if(!valid(n)||pid!==startPid||period!==$('#fin-period').value)return;
+        if(!confirm(kind==='rates'?'Importar e atualizar as tarifas deste projeto?':'Importar a conferência deste projeto e mês?'))return;
+        await mutate('/import/'+kind,kind==='rates'?{raw,fx_rate:fx}:{raw,period,provider_project:providerProject});
+        input.value='';
+      }catch(e){if(valid(n))status(e.message,true);}
+    }
+    $('[data-fin-import-rates]').onclick=()=>importFile('rates');
+    $('[data-fin-import-costs]').onclick=()=>importFile('costs');
+    const localSync=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    $('[data-fin-sync]').hidden=!localSync;
+    $('[data-fin-sync-costs]').onclick=async()=>{
+      if(!localSync||busy||!pid||pid!==activeProjectContext().projectId)return;
+      const input=$('#fin-admin-key'),key=input.value.trim(),remote=$('#fin-provider-project').value.trim(),period=$('#fin-period').value;
+      input.value='';
+      if(!/^sk-admin-[A-Za-z0-9_-]{8,512}$/.test(key)||!/^proj_[A-Za-z0-9_-]+$/.test(remote)){status('Informe o projeto OpenAI e a chave administrativa.',true);return;}
+      if(!confirm('Consultar os custos do projeto OpenAI informado e atualizar a conferência deste mês?'))return;
+      await mutate('/sync/costs',{period,provider_project:remote,admin_key:key},'Consultando custos na OpenAI…');
+    };
+    window.addEventListener('gitide:active-project-changed',()=>{controller?.abort();seq++;pid='';busy=false;reset();clearRate();$('#fin-provider-project').value='';$('#fin-rate-file').value='';$('#fin-cost-file').value='';$('#fin-admin-key').value='';$('#fin-fx').value='';$('#fin-period').value=month();showTab('overview');if(panel.classList.contains('is-active'))load();});
+    window.okestreFinOps={load};
+  }
+
+  function mountObservability(panel) {
+    panel.innerHTML=`<div class="registry-studio knowledge-studio">
+      <header class="registry-toolbar"><div><strong data-ob-project></strong><small>Rastreamento local por projeto · Em andamento e histórico</small></div><button class="btn btn-secondary" type="button" data-ob-refresh>Atualizar</button></header>
+      <div class="knowledge-summary" data-ob-summary></div>
+      <section class="registry-editor"><h3>Execuções em andamento</h3><p class="registry-hint">Atualização a cada 2 segundos enquanto este painel estiver visível. Exibe as execuções do gateway neste processo.</p><div class="knowledge-sources" data-ob-live></div></section>
+      <section class="registry-editor"><h3>Filtros</h3>
+        <div class="knowledge-input-row"><label for="ob-provider">Provedor</label><select id="ob-provider"><option value="">Todos</option><option value="openai">OpenAI API</option><option value="codex-cli">Codex</option><option value="local">Conhecimento local</option></select>
+        <label for="ob-operation">Operação</label><select id="ob-operation"><option value="">Todas</option><option value="agent">Agente</option><option value="builder">Builder</option><option value="workflow">AgentFlow / Workflow</option><option value="page">Assistente contextual</option><option value="completion">Conclusão</option><option value="knowledge">Conhecimento</option></select></div>
+        <p class="registry-hint">Tokens somente quando informados pelo provedor. Contadores de thread Codex não equivalem a consumo faturado da execução. Duração de adaptador inclui ferramentas. Nenhum prompt, argumento ou resultado é armazenado neste painel.</p>
+        <div role="status" data-ob-status></div>
+        <div class="knowledge-sources" data-ob-runs></div>
+        <button type="button" class="btn btn-secondary" data-ob-next hidden>Carregar mais</button>
+      </section>
+      <section class="registry-editor"><h3>Detalhe da execução</h3><div data-ob-detail></div><button type="button" class="btn btn-secondary" data-ob-export disabled>Exportar trace JSON</button></section>
+      <section class="registry-editor"><h3>Retenção local</h3><label><input id="ob-enabled" type="checkbox"> Registrar novas execuções</label>
+        <div class="knowledge-input-row"><label for="ob-days">Dias de retenção (1–90)</label><input id="ob-days" type="number" min="1" max="90" value="30"><button type="button" class="btn btn-primary" data-ob-save>Aplicar</button></div>
+        <p class="registry-hint">Até 2.000 traces por projeto, 20.000 no perfil e 256 spans por trace. Limpeza ocorre ao gravar, consultar ou alterar a política. Desativar não apaga o histórico. O log de atividades anterior é independente.</p>
+        <button type="button" class="btn btn-secondary" data-ob-clear>Limpar histórico deste projeto</button>
+      </section>
+    </div>`;
+    const $=s=>panel.querySelector(s);
+    let project='',seq=0,cursor=null,detail=null,controller=null;
+    const base=()=>'/api/projects/'+encodeURIComponent(project)+'/observability';
+    const valid=n=>n===seq&&project===activeProjectContext().projectId;
+    const status=t=>{$('[data-ob-status]').textContent=t;};
+    const el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e;};
+    function resetDetail(){detail=null;$('[data-ob-detail]').replaceChildren();$('[data-ob-export]').disabled=true;}
+    async function request(path,method='GET',body){
+      const response=await fetch(path,{method,headers:promptRequestHeaders(body!==undefined),signal:controller?.signal,cache:'no-store',...(body!==undefined?{body:JSON.stringify(body)}:{})});
+      if(!response.ok)throw Error('Falha na consulta (HTTP '+response.status+').');
+      return response.json();
+    }
+    async function select(run){
+      controller?.abort();controller=new AbortController();const n=++seq;resetDetail();
+      try{
+        const data=await request(base()+'/runs/'+encodeURIComponent(run.run_id));
+        if(!valid(n))return;
+        detail=data;const box=$('[data-ob-detail]');
+        box.append(el('strong',data.run_id),el('p',data.operation+' · '+data.provider+' · '+data.outcome+' · '+data.duration_ms+' ms'));
+        if(data.usage_kind)box.append(el('p','Tokens: '+(data.input_tokens??'—')+' entrada / '+(data.output_tokens??'—')+' saída / '+(data.total_tokens??'—')+' total · '+data.usage_kind));
+        for(const span of data.spans){
+          const card=document.createElement('article');card.className='knowledge-source';
+          card.append(el('strong','#'+span.id+' '+span.kind+(span.name?' · '+span.name:'')+' · '+span.outcome),
+            el('small','+'+span.offset_ms+' ms · '+span.duration_ms+' ms'+(span.parent_id?' · pai #'+span.parent_id:'')));
+          const bar=document.createElement('progress');bar.max=Math.max(1,data.duration_ms);bar.value=Math.min(bar.max,span.duration_ms);bar.setAttribute('aria-label','Duração relativa do span');card.append(bar);
+          const meta=['mode','fallback','hits','context_bytes','citations','added','provider_called'].filter(k=>k in span).map(k=>k+': '+span[k]).join(' · ');
+          if(meta)card.append(el('p',meta));box.append(card);
+        }
+        if(data.dropped_spans)box.append(el('p',data.dropped_spans+' spans omitidos pelo limite.'));
+        $('[data-ob-export]').disabled=false;
+      }catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message);}
+    }
+    async function load(more=false){
+      controller?.abort();controller=new AbortController();const n=++seq;
+      const context=activeProjectContext();
+      if(!more||project!==context.projectId){project=context.projectId;cursor=null;resetDetail();$('[data-ob-runs]').replaceChildren();$('[data-ob-summary]').textContent='';}
+      $('[data-ob-project]').textContent=context.projectName;
+      $('[data-ob-next]').hidden=true;
+      if(!project){status('Selecione um projeto.');return;}
+      status('Carregando execuções…');
+      const query=new URLSearchParams({limit:'50'});
+      if($('#ob-provider').value)query.set('provider',$('#ob-provider').value);
+      if($('#ob-operation').value)query.set('operation',$('#ob-operation').value);
+      if(more&&cursor)query.set('before',cursor);
+      try{
+        const data=await request(base()+'?'+query);
+        if(!valid(n))return;
+        $('#ob-enabled').checked=data.policy.enabled;$('#ob-days').value=data.policy.retention_days;
+        const s=data.summary;
+        $('[data-ob-summary]').textContent=s.runs+' execuções · '+s.completed+' concluídas · '+(s.runs-s.completed)+' não concluídas · média '+s.avg_duration_ms+' ms · '+s.tool_calls+' ferramentas';
+        const metrics=$('[data-ob-summary]');
+        metrics.append(el('p','P95: '+(s.p95_duration_ms??'—')+' ms · Tokens OpenAI API reportados: '+(s.api_usage?.total_tokens??'—')+' · '+(s.api_usage?.measured_runs??0)+' execuções medidas'));
+        if(s.outcomes)metrics.append(el('p',Object.entries(s.outcomes).map(([key,value])=>key+': '+value).join(' · ')));
+        for(const run of data.runs){
+          const card=document.createElement('article');card.className='knowledge-source';
+          card.append(el('strong',run.operation+' · '+run.provider+' · '+run.outcome),el('small',new Date(run.started_at).toLocaleString()+' · '+run.duration_ms+' ms · '+run.tool_calls+' ferramentas'));
+          const button=el('button','Ver trace');button.type='button';button.className='btn btn-secondary';button.onclick=()=>select(run);card.append(button);$('[data-ob-runs]').append(card);
+        }
+        cursor=data.next_before;$('[data-ob-next]').hidden=!cursor;
+        status(data.runs.length?'Histórico carregado.':'Nenhuma execução neste filtro.');
+      }catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message);}
+    }
+    async function mutate(path,method,body){
+      if(!project||project!==activeProjectContext().projectId)return;
+      controller?.abort();controller=new AbortController();const n=++seq;
+      try{await request(path,method,body);if(valid(n))await load();}
+      catch(e){if(valid(n)&&e.name!=='AbortError')status(e.message);}
+    }
+    $('[data-ob-refresh]').onclick=()=>load();
+    $('[data-ob-next]').onclick=()=>load(true);
+    $('#ob-provider').onchange=$('#ob-operation').onchange=()=>load();
+    $('[data-ob-save]').onclick=()=>{if(!$('#ob-days').reportValidity())return;mutate(base()+'/policy','POST',{enabled:$('#ob-enabled').checked,retention_days:Number($('#ob-days').value)});};
+    $('[data-ob-clear]').onclick=()=>{if(confirm('Limpar somente os traces do projeto ativo?'))mutate(base(),'DELETE');};
+    $('[data-ob-export]').onclick=()=>{
+      if(!detail||project!==activeProjectContext().projectId)return;
+      const url=URL.createObjectURL(new Blob([JSON.stringify(detail,null,2)],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='okestre-trace-'+detail.run_id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    window.addEventListener('gitide:active-project-changed',()=>{controller?.abort();seq++;project='';resetDetail();$('[data-ob-runs]').replaceChildren();$('[data-ob-summary]').textContent='';if(panel.classList.contains('is-active'))load();});
+    let liveBusy=false;
+    async function refreshLive(){
+      if(liveBusy||!project||project!==activeProjectContext().projectId||!panel.classList.contains('is-active')||!panel.getClientRects().length||document.hidden)return;
+      const pid=project,n=seq;
+      liveBusy=true;
+      try{
+        const response=await fetch(base()+'/live',{headers:promptRequestHeaders(),cache:'no-store',signal:AbortSignal.timeout(5000)});
+        if(!response.ok)throw Error('HTTP '+response.status);
+        const data=await response.json();
+        if(!valid(n)||project!==pid||!panel.classList.contains('is-active'))return;
+        const box=$('[data-ob-live]');box.replaceChildren();
+        if(!data.enabled){box.append(el('p','Rastreamento desativado neste projeto.'));return;}
+        if(!data.runs.length){box.append(el('p','Nenhuma execução em andamento.'));return;}
+        for(const run of data.runs){
+          const card=document.createElement('article');card.className='knowledge-source';
+          card.append(el('strong',run.operation+' · '+run.provider+' · Em andamento'),
+            el('small',run.run_id+' · '+run.duration_ms+' ms · '+run.tool_calls+' ferramentas'));
+          for(const span of run.spans.slice(-20))card.append(el('p','#'+span.id+' '+span.kind+(span.name?' · '+span.name:'')+' · '+span.outcome+' · '+span.duration_ms+' ms'));
+          box.append(card);
+        }
+      }catch(e){if(valid(n)&&project===pid)$('[data-ob-live]').textContent='Rastreamento ao vivo indisponível.';}
+      finally{liveBusy=false;}
+    }
+    window.addEventListener('gitide:active-project-changed',()=>{$('[data-ob-live]').replaceChildren();});
+    setInterval(refreshLive,2000);
+    window.okestreObservability={load};
+  }
+
+  function mountKnowledgePanel(panel) {
+    panel.innerHTML=`<div class="registry-studio knowledge-studio">
+      <header class="registry-toolbar"><div><strong data-kn-project></strong><small>Conhecimento por projeto · Busca textual ou vetorial</small></div><button type="button" class="btn btn-secondary" data-kn-refresh>Atualizar</button></header>
+      <div class="knowledge-summary" data-kn-summary></div>
+      <section class="registry-editor"><h3>Busca vetorial</h3>
+        <label for="kn-mode">Modo de recuperação do projeto</label>
+        <div class="knowledge-input-row"><select id="kn-mode"><option value="lexical">Textual (local)</option><option value="semantic">Semântica</option><option value="hybrid">Híbrida (textual + semântica)</option></select><button type="button" class="btn btn-secondary" data-kn-save-mode>Aplicar modo</button></div>
+        <p class="registry-hint">Semântica e híbrida enviam segmentos durante a geração de embeddings e consultas à OpenAI API, inclusive em execuções Codex, com possíveis custos adicionais. O modelo de embeddings é text-embedding-3-small. Vetores ficam no índice local. O modo textual não chama o provedor. Gere os vetores explicitamente nas fontes já indexadas, em lotes de até 32 segmentos.</p>
+        <p data-kn-vector-status class="registry-hint"></p>
+      </section>
+      <section class="registry-editor"><h3>Adicionar fonte</h3>
+        <form data-kn-register><label for="kn-path">Caminho relativo ao projeto</label>
+        <div class="knowledge-input-row"><input id="kn-path" required maxlength="500" placeholder="docs/requisitos.md" autocomplete="off"><button class="btn btn-primary" type="submit">Cadastrar fonte</button></div></form>
+        <p class="registry-hint">Arquivos UTF-8, Markdown, código, Tiptap (.documents/business-editor/*.json), PDF com texto, DOCX, XLSX e PPTX, até 512 KiB por arquivo e texto extraído. PDF/Office: até 40 páginas, planilhas ou slides; XLSX usa valores armazenados, sem calcular fórmulas. Não há OCR, suporte a formatos Office antigos ou execução de macros. Não cadastre segredos. A indexação cria uma cópia local do texto; remover a fonte não remove o arquivo original. Alterações no arquivo exigem reindexação.</p>
+        <p class="registry-hint">Para permitir consultas do agente e do Builder, habilite search_knowledge em Configurações → API Agents. Somente sessões administrativas podem usar a ferramenta. Trechos recuperados serão enviados ao provedor de IA selecionado quando a ferramenta for chamada; isso pode consumir a cota da conta. No AgentFlow, inclua search_knowledge nas ferramentas permitidas da etapa.</p>
+        <h3>Fontes cadastradas</h3><div data-kn-sources class="knowledge-sources"></div>
+      </section>
+      <section class="registry-editor"><h3>Consultar conhecimento</h3>
+        <form data-kn-search><label for="kn-query">Termos da busca</label>
+        <div class="knowledge-input-row"><input id="kn-query" required maxlength="500" placeholder="arquitetura persistência" autocomplete="off"><button class="btn btn-primary" type="submit">Buscar</button></div></form>
+        <p class="registry-hint">No modo textual todos os termos precisam ocorrer no segmento. Nos modos vetoriais, a consulta utiliza embeddings; a busca textual permanece disponível em caso de indisponibilidade. Fontes alteradas, removidas ou desativadas são ignoradas.</p>
+        <div data-kn-results class="knowledge-sources"></div>
+        <details data-kn-preview hidden><summary>Prévia do contexto estruturado</summary><p data-kn-budget></p><pre data-kn-context></pre></details>
+      </section>
+      <p role="status" aria-live="polite" data-kn-status></p>
+      </div>`;
+    const $=s=>panel.querySelector(s);
+    let project='',generation=0,controller=null,busy=false,rows=[],vectors={mode:'lexical',counts:{}};
+    const matches=()=>String(activeProjectContext().projectId||'')===project;
+    const live=seq=>seq===generation&&matches();
+    const notify=message=>{$('[data-kn-status]').textContent=message;};
+    const node=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;};
+    const button=(label,action)=>{const el=node('button',label,'btn btn-secondary');el.type='button';el.onclick=action;return el;};
+    const url=()=>'/api/projects/'+encodeURIComponent(project)+'/knowledge';
+    function clearResults(){
+      $('[data-kn-results]').replaceChildren();$('[data-kn-preview]').hidden=true;
+      $('[data-kn-context]').textContent='';$('[data-kn-budget]').textContent='';
+    }
+    function update(){
+      panel.querySelectorAll('button,input,select').forEach(el=>el.disabled=busy||(!project&&!el.hasAttribute('data-kn-refresh')));
+    }
+    function render(){
+      const count=rows.reduce((sum,row)=>sum+row.chunk_count,0);
+      $('#kn-mode').value=vectors.mode;
+      $('[data-kn-vector-status]').textContent='Modo ativo: '+({lexical:'textual',semantic:'semântica',hybrid:'híbrida'})[vectors.mode]+' · '+Object.values(vectors.counts||{}).reduce((a,b)=>a+b,0)+' vetores locais';
+      $('[data-kn-summary]').textContent=rows.length+' fontes · '+rows.filter(r=>r.status==='indexed').length+' indexadas · '+count+' segmentos';
+      const entries=rows.map(row=>{
+        const card=document.createElement('article');card.className='knowledge-source';
+        card.append(node('strong',row.relative_path),node('small',({pending:'Pendente',indexed:'Indexada (última leitura)',disabled:'Desativada'})[row.status]+' · '+row.chunk_count+' segmentos · revisão '+row.revision+' · '+(vectors.counts?.[row.source_id]||0)+' vetores'));
+        const actions=document.createElement('div');actions.className='knowledge-actions';
+        if(row.enabled)actions.append(button(row.status==='indexed'?'Reindexar':'Indexar',()=>mutate(row,'index')));
+        if(vectors.mode!=='lexical'&&row.status==='indexed'&&(vectors.counts?.[row.source_id]||0)<row.chunk_count)actions.append(button('Gerar vetores',()=>{if(confirm('Enviar até 32 segmentos desta fonte à OpenAI API? A operação pode gerar cobrança.'))mutate(row,'vectors');}));
+        actions.append(button(row.enabled?'Desativar':'Ativar',()=>mutate(row,'enabled',{enabled:!row.enabled})),
+          button('Remover',()=>{if(confirm('Remover a fonte e seus segmentos do índice? O arquivo original será preservado.'))mutate(row,'remove');}));
+        card.append(actions);return card;
+      });
+      $('[data-kn-sources]').replaceChildren(...(entries.length?entries:[node('p','Nenhuma fonte cadastrada.','registry-hint')]));
+      update();
+    }
+    function start(){
+      controller?.abort();controller=new AbortController();busy=true;update();return ++generation;
+    }
+    async function request(path,data,signal){
+      const res=await fetch(path,{headers:promptRequestHeaders(data!==undefined),cache:'no-store',signal,...(data===undefined?{}:{method:'POST',body:JSON.stringify(data)})});
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok)throw Error(res.status===403?'O conhecimento exige uma sessão administrativa.':typeof result.detail==='string'?result.detail:'Não foi possível concluir a operação.');
+      return result;
+    }
+    async function load(){
+      const next=String(activeProjectContext().projectId||'');
+      const changed=next!==project;const seq=start();project=next;rows=[];vectors={mode:'lexical',counts:{}};
+      if(changed){$('#kn-path').value='';$('#kn-query').value='';}
+      $('[data-kn-project]').textContent=activeProjectContext().projectName;
+      clearResults();render();
+      if(!project){busy=false;notify('Selecione um projeto ativo.');update();return;}
+      notify('Carregando fontes…');
+      try{const data=await request(url()+'/sources',undefined,controller.signal);const vectorData=await request(url()+'/vectors',undefined,controller.signal);
+        if(live(seq)){rows=data.sources;vectors=vectorData;notify('Fontes carregadas.');}
+      }catch(error){if(live(seq))notify(error.message);}
+      finally{if(live(seq)){busy=false;render();}}
+    }
+    async function mutate(row,action,extra={}){
+      if(busy||!matches()||!project)return;
+      const seq=start();clearResults();notify('Processando…');
+      const target=row?url()+'/sources/'+encodeURIComponent(row.source_id)+'/'+action:url()+'/sources';
+      const body=row?{expected_revision:row.revision,...extra}:extra;
+      try{
+        await request(target,body,controller.signal);
+        if(!live(seq))return;
+        const data=await request(url()+'/sources',undefined,controller.signal);const vectorData=await request(url()+'/vectors',undefined,controller.signal);
+        if(!live(seq))return;
+        rows=data.sources;vectors=vectorData;if(!row)$('#kn-path').value='';notify('Operação concluída.');
+      }catch(error){if(live(seq))notify(error.message);}
+      finally{if(live(seq)){busy=false;render();}}
+    }
+    $('[data-kn-register]').onsubmit=e=>{e.preventDefault();mutate(null,'register',{relative_path:$('#kn-path').value.trim()});};
+    $('[data-kn-refresh]').onclick=load;
+    $('[data-kn-save-mode]').onclick=async()=>{
+      if(busy||!matches()||!project)return;
+      const mode=$('#kn-mode').value;
+      if(mode===vectors.mode)return;
+      if(mode!=='lexical'&&!confirm('Ativar busca vetorial neste projeto? Consultas do Knowledge Studio, agentes, Builder e AgentFlow poderão ser enviadas à OpenAI API, mesmo usando Codex, com cobrança independente.')){$('#kn-mode').value=vectors.mode;return;}
+      const seq=start();clearResults();
+      try{const data=await request(url()+'/vectors',{mode},controller.signal);if(live(seq)){vectors=data;notify('Modo de recuperação atualizado.');}}
+      catch(error){if(live(seq))notify(error.message);}
+      finally{if(live(seq)){busy=false;render();}}
+    };
+    $('[data-kn-search]').onsubmit=async e=>{
+      e.preventDefault();if(busy||!matches()||!project)return;
+      const query=$('#kn-query').value.trim();const seq=start();clearResults();notify('Pesquisando no índice do projeto…');
+      try{
+        const data=await request(url()+'/context',{query},controller.signal);
+        if(!live(seq))return;
+        const evidence=JSON.parse(data.context);
+        const result=evidence.map(entry=>{
+          const article=document.createElement('article');article.className='knowledge-source';
+          article.append(node('strong',entry.path),node('small',entry.citation+' · '+(entry.location_kind==='extracted_lines'?'Linhas extraídas ':'Linhas ')+entry.start_line+'–'+entry.end_line),node('pre',entry.text));
+          return article;
+        });
+        $('[data-kn-results]').replaceChildren(...(result.length?result:[node('p','Nenhuma evidência atual disponível. Reindexe as fontes alteradas.','registry-hint')]));
+        $('[data-kn-context]').textContent=JSON.stringify(evidence,null,2);
+        $('[data-kn-budget]').textContent=data.context_bytes+' / '+data.max_context_bytes+' bytes no contexto. '+(data.provider_called?'Provedor de embeddings acionado.':'Nenhum envio à IA para embeddings.');
+        $('[data-kn-preview]').hidden=!result.length;
+        notify(result.length+' evidências recuperadas · '+(data.retrieval?.mode||'lexical')+(data.retrieval?.fallback?' · fallback textual: '+data.retrieval.fallback: '')+'.');
+      }catch(error){if(live(seq))notify(error.message);}
+      finally{if(live(seq)){busy=false;update();}}
+    };
+    window.addEventListener('gitide:active-project-changed',()=>{
+      if(panel.classList.contains('is-active'))load();
+      else {controller?.abort();generation++;project='';busy=false;rows=[];vectors={mode:'lexical',counts:{}};clearResults();render();}
+    });
+    window.okestreKnowledge={load};
+  }
+
   function initSettingsTabs() {
 
     const layout = document.querySelector('#tab-settings .settings-dashboard-layout');
@@ -1118,6 +1917,21 @@
     const skillsPanel = createPanel('skills', false);
     mountSkillsPanel(skillsPanel);
     content.appendChild(skillsPanel);
+    const registryPanel = createPanel('prompt-registry', false);
+    mountPromptRegistry(registryPanel);
+    content.appendChild(registryPanel);
+    const knowledgePanel=createPanel('knowledge',false);
+    mountKnowledgePanel(knowledgePanel);
+    content.appendChild(knowledgePanel);
+    const tracePanel=createPanel('observability',false);
+    mountObservability(tracePanel);
+    content.appendChild(tracePanel);
+    const finopsPanel=createPanel('finops',false);
+    mountFinOps(finopsPanel);
+    content.appendChild(finopsPanel);
+    const evalPanel=createPanel('evals',false);
+    mountEvals(evalPanel);
+    content.appendChild(evalPanel);
     content.appendChild(agentPanel);
     content.appendChild(gptPanel);
     if (window.OKESTRE_INTEGRATED_ENGINE) {

@@ -103,7 +103,10 @@ def test_harness_permissions_and_document_paths(tmp_path):
     assert wf.allowed_tools({"enabled_tools": ["read_file", "write_file", "patch_file", "execute_command", "git_deploy", "execute_db_query"]}, "harness") == ["read_file", "write_file", "patch_file"]
     assert wf.check_write(tmp_path, ".documents/project-charter.md", 0)
     assert wf.check_write(tmp_path, ".documents/requirements/REQ-0001-test.md", 0)
-    assert wf.check_write(tmp_path, ".documents/design/design.md", 1)
+    assert wf.check_write(tmp_path, ".documents/architecture/architecture.md", 1)
+    assert wf.check_write(tmp_path, ".documents/architecture/modules/ARC-0001-test.md", 1)
+    with pytest.raises(wf.WorkflowError):
+        wf.check_write(tmp_path, ".documents/design/design.md", 1)
     assert wf.check_write(tmp_path, ".documents/task/task.md", 2)
     for path in ["../outside.md", "main.py", ".documents/flow/flow.mmd", ".documents/design/design.md",
                  ".documents/requirements/../project-charter.md", "C:/outside.md", ".documents/requirements/REQ-0001-test.md:stream"]:

@@ -14,6 +14,7 @@ class Wire:
         if method=='account/login/start':
             assert params=={'type':'chatgpt'}
             return {'type':'chatgpt','loginId':'one','authUrl':self.shared.get('url','https://auth.openai.com/oauth/authorize?state=example')}
+        if method=='account/rateLimits/read': return self.shared.get('limits',{})
         if method=='account/logout': self.shared['account']=None
         return {}
     def completed(self, login_id):
@@ -96,3 +97,22 @@ def test_isolated_codex_environment(monkeypatch,tmp_path):
     assert os.environ['CODEX_HOME']=='other-cli'
     assert all(key not in env for key in ('OPENAI_API_KEY','CODEX_API_KEY','CODEX_ACCESS_TOKEN'))
     assert os.environ['OPENAI_API_KEY']=='sentinel'
+
+
+def test_limits_are_read_only_and_sanitized(service):
+    account,shared,wires,_,_=service
+    shared['account']={'type':'chatgpt','planType':'plus','accessToken':'secret'}
+    shared['limits']={'rateLimits':{'primary':{'usedPercent':10}},'rateLimitsByLimitId':{'codex':{'primary':{'usedPercent':100,'resetsAt':1900000000,'private':'secret'},'credits':{'hasCredits':False,'unlimited':False,'balance':'private'}}}}
+    result=account.limits()
+    assert result['status']=='connected'
+    assert result['rate_limits']=={'primary':{'usedPercent':100,'resetsAt':1900000000}}
+    assert result['credits']=={'hasCredits':False,'unlimited':False}
+    assert 'secret' not in str(result) and 'private' not in str(result)
+    assert wires[-1].calls==[('account/read',{'refreshToken':False}),('account/rateLimits/read',None)]
+    assert wires[-1].closed
+
+def test_limits_without_connected_account(service):
+    account,_,wires,_,_=service
+    assert account.limits()=={'status':'disconnected'}
+    assert wires[-1].calls==[('account/read',{'refreshToken':False})]
+    assert wires[-1].closed

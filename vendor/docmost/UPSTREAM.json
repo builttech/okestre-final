@@ -1,0 +1,770 @@
+{
+  "repository": "https://github.com/docmost/docmost",
+  "commit": "9974682ab98b9bf1f7eb4f7f62fc475e07738c4a",
+  "files": [
+    {
+      "path": "packages/editor-ext/src/index.ts",
+      "sha256": "47dd3fb3868a6dc3b97d0f89431cbf69fb64fb8f3fe411bb0d457705fa3cef37"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/attachment/attachment-upload.ts",
+      "sha256": "302d819c19d8a66b5b538551363469fcfe376c8fe10ad292e5d0b031fe2b614a"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/attachment/attachment.ts",
+      "sha256": "3ea675a025358c4ae1c6c1601e84058321a1c389478ad5dfa628229df2b821d6"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/attachment/index.ts",
+      "sha256": "dc1bfb10eebdfc89d46956fec9670806be36624002c4e48bcedc118f4754f20b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/audio/audio-upload.ts",
+      "sha256": "30de6f17061b5ebc38b3aee4a032a27cf553b30f38453609ae2d9b77b2c4f14d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/audio/audio.ts",
+      "sha256": "cd3d5f74d5e67db5bf7769960a04c3061256d3fc11ee6f8380588c249f092622"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/audio/index.ts",
+      "sha256": "3bbf82a88f7f953d3236d3a21ae30f24dda57c66cf1d0292a520c6f6fbd0d3af"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/base-embed/base-embed.ts",
+      "sha256": "28b01df6fb90e4758b290a25295ee3d29200c4c3cabcaf15fc0b92edd1a3eb7f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/base-embed/index.ts",
+      "sha256": "b3b066e23036d91d521ec5509653b6a36a121d519c7e0938f262526dd3e39e4e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/callout/callout.ts",
+      "sha256": "26b6547fd04a6513ea5a103487899f4653e7c18dfa64d180657ab37cf121a5c4"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/callout/index.ts",
+      "sha256": "b33752dd0f7dd525833263268dc6199716ee88989d3b89e8624efa581fdce6d8"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/callout/utils.ts",
+      "sha256": "61b8ed7733f72d9d474826a4ba9ff0acd08f95ef1a5cec828b6d5ff7c0a17275"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/columns/column.ts",
+      "sha256": "8b4090166210b77e4f3fee2a866b22cb72f57180b051834071d4d0c32d7466a8"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/columns/columns.ts",
+      "sha256": "30769b2da830b6181491636082c8d61804dcd415d441185f1f7b70341fa36582"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/columns/index.ts",
+      "sha256": "0215825432e472a57f0b8cbc82bdcd2bfac6585c483cb332f005fca3b361798c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/comment/comment-decoration.ts",
+      "sha256": "a7ee3949ae4b7340fe1e1ba5f6622f870e122db1886548eb488fa4af7ce6f987"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/comment/comment-image.ts",
+      "sha256": "64a42ec93c0d398014b6f859fe6fb70cad9c694938e8a5b8f8713722627cebb9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/comment/comment.ts",
+      "sha256": "9a00cafcf170b25f9817a480ca2323e408b5783c47fd2ec5b87e95bf2f992c7e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/custom-code-block/custom-code-block.ts",
+      "sha256": "c0254f8fe33525786bf53c6f2503361cf1ef69adc7285a2a84e58835dbb69503"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/custom-code-block/index.ts",
+      "sha256": "5012114e9d400304168e16736bb14ea44e78d4eb1e0c0984a8a88fcbff0f43ad"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/custom-code-block/lowlight-plugin.ts",
+      "sha256": "25f1ed136f43576aa7be088243b5dfc18db15f8efd4020e77765663c68235d87"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/date.ts",
+      "sha256": "3f5dfd9d60bd0fa8b54346c86bf642c4ba113a9207104cc8efaaa250d8b30984"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/details/details-content.ts",
+      "sha256": "3bff7b548d8b14e8dc5bdf40fd812b5a62f2f2eb58b2ffc49ec2a7d708c6c672"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/details/details-summary.ts",
+      "sha256": "485aee78807634a321ae12bcdfd3b6719821084bc7b49500df46a8d8c28e7ef3"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/details/details.ts",
+      "sha256": "ccb2aa4fe858b2e8bd3f4a58ace8203115d7929296fe7ff94eddbb5a44f29671"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/details/index.ts",
+      "sha256": "b64b1c9a8dc7d5d21e30d2b421966fea62734443478e59e8d2ee19dc94733b73"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/drawio.ts",
+      "sha256": "dee3c0252aff7507c8c345ac4d24eaa1a47cb053823512ea0d46529b5dcbf136"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/embed-provider.ts",
+      "sha256": "58fc6aba78c5ba703f3995878a632922e7009739812bed7be1db76a13bb1c268"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/embed.ts",
+      "sha256": "7f3ee9851d990d64a98490c20fba5a6013094973f7efe1c8dbb205f987981bb3"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/excalidraw.ts",
+      "sha256": "63d8ae0156b0aa53a09593edafb37d8f18de48edc2a77fa86c823ca844d767fa"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/footnote.ts",
+      "sha256": "c6726007c8af8a39f482e06957cc70f82e7f4c9328c91816cd768ced6297d6b1"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/footnotes.ts",
+      "sha256": "8233ec0a6003e967c224387f95c3ae9312d74ad23841721ae82b5814876104d7"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/index.ts",
+      "sha256": "c71f0e3d22ce132756b55117cf984b8de86c120950fa148e1a24f30a10046e88"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/reference.ts",
+      "sha256": "52a565064e877367ac6be636acb407d8a1d6a10c7f4631af2b80c441a7251da2"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/rules.ts",
+      "sha256": "4aae086cb7966cb58fda9a662bc85c704b734cc8d1b970d54766720edda7c4e4"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/utils.ts",
+      "sha256": "2f08999183f803d878c963bc6ba7036bf6c9e177054ff1bf88d415fe874733eb"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/yjs-footnote-layout.ts",
+      "sha256": "109b9dfe3ca9ac157894fe8bd581217bfb114555fd4a013e95cb83774a886a38"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/footnotes/yjs-footnote-order.ts",
+      "sha256": "ff82e2236f04a9fed0cb9d367bac15c35e69612f305f7636ad8730494f6f1cfa"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/heading/heading.ts",
+      "sha256": "ecc2b23a0e6d7a75b71868f2e9b2cfd5fc78e68c75dd7324c5cdd0e2f69cbedb"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/highlight.ts",
+      "sha256": "add6930a6d86ccbf97f298518b108a943240a5bd4299c06d4d1653984129bacd"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/image/image-upload.ts",
+      "sha256": "6dfb0dc8af11c5454514afa853970d2242ceb9281a35620b3454001cf4c3b8cd"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/image/image.ts",
+      "sha256": "bfac8cd80fc9e45eebf7c81a4be1625fdef75d68c27435cf5345547167978eeb"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/image/index.ts",
+      "sha256": "037897acfb8f37565e2ed5d6210d46e561c80c309bce20854dd41cb543a0eb34"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/indent.ts",
+      "sha256": "360fd622741691af347d2e71901db82b19f35551dea66b3148496805d722c859"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/integration-link/index.ts",
+      "sha256": "b28035ad3cb699a52189a5b1b91fddef75ccd9391721f54d779a063c9058866c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/integration-link/integration-card.ts",
+      "sha256": "9c6e321edecb8209329baab2ee9c8a328f17f506e27387d0b1db11bac2e6d60d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/integration-link/integration-link-patterns.ts",
+      "sha256": "8f99085ef7ae1f3abe7f979c1e4d2a3bf04fccc6d6b798e990ee9beff04639dc"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/integration-link/integration-link.ts",
+      "sha256": "a96f554cdbd06da13b80937d9175ec8b6c2fbdfe0ccdc3738cfa006a1cba9c6c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/integration-link/integration-mention.ts",
+      "sha256": "cef53acaae2a1cd5ac908895872b7602e0e9c28dffe76fa81e66e3244f911829"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/items-by-label.ts",
+      "sha256": "7573381dcf195f081a85eb2bdb06f3c5f648f048efa047e1eae21a27ca60a472"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/link-preview/index.ts",
+      "sha256": "a74d5483388c9126c0856cdc36dc6c3050b7220a1409250bb54015af35ed7801"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/link-preview/link-card.ts",
+      "sha256": "92761d0505778c2450d5e45ff95faaf4044fc61960df767525cc77899b9d5b2d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/link-preview/link-mention.ts",
+      "sha256": "30595943b800b889b5e28799bdb3b957127876275e7a080bd643ab83a444ca53"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/link-preview/link-preview.ts",
+      "sha256": "ad9d0591ce7d9148ea3a131d8246a5d3b121dff15cf7f51f1866234465b5c8ba"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/link.ts",
+      "sha256": "71372b58901a69f1fd40f6f952e64b5234b98435a621c4a5872cfac707f3d02e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/list-item.ts",
+      "sha256": "81757b5b1f7d0cf553d579a19a4993aee0ce7cd6c053d598abe50096c0dd1e1f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/index.ts",
+      "sha256": "052f0301c93877ee202b08c14f6fecec45cb15aaf6810e2e232448b4e248aa05"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/basename.ts",
+      "sha256": "11f4a8914741837e5869aaf1e5a6b0053c3a20b9a90a9459df2216a081fdeee5"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/callout.marked.ts",
+      "sha256": "1af43ba8e17a8d7e232d6735d699767840cf74d3ee700d55d9e2b5c48bfb441a"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/footnotes.marked.ts",
+      "sha256": "c85dafa9437c61bf8573f15803691b9ff8bf71a6a377cc1eb50d296a89f789bd"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/marked.utils.ts",
+      "sha256": "7228b17fcc69042a8100b92d64273d7b250513c64290604d890d80bdcfbf90ff"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/math-block.marked.ts",
+      "sha256": "5ba5a6a5885351d45b0da52cb6a154c14bcc84147967593749e2faf6d9fbe50c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/math-inline.marked.ts",
+      "sha256": "bdf7f5b270104f895bf06d3d9bf2b49283be83c4a77704e5a5748b2c09751393"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/turndown.d.ts",
+      "sha256": "a88bbe0a44b8f4c4d27efc1bb9d5878a3b7bfbed7ffe3c3077789441dd887570"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/markdown/utils/turndown.utils.ts",
+      "sha256": "086253506baaa63c6dba707910ba064edfc2ab2460bd2ad6f774710a9710aff8"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/math/index.ts",
+      "sha256": "2022ebfd959505b839734aac8255694dba2c149c1ae241fc4e30b4bd02e0343f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/math/math-block.ts",
+      "sha256": "7cd7b8b22dfce51f187dd2726bef191f1448762f4d6502121aef8f03bec1fda2"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/math/math-inline.ts",
+      "sha256": "f11094132ca80a4356ba55e1ecabc701e081d3bc4d9910e480dbb3ca15c076f9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/media-utils.ts",
+      "sha256": "57588b8d3b83588bf7be6e6bb1d5f19860496192e3e7c5a7a7552fbe33a39c0c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/mention.ts",
+      "sha256": "67d2b725ddba52e263c4f5da297bcd5c3cc5682846133d2a647b684afdc68838"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/microsoft/index.ts",
+      "sha256": "a2a1c57af194e8f05c8bfc2db279c109c4754ec6fe1466220e1a0c58e5206964"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/microsoft/microsoft-file.ts",
+      "sha256": "ebd57f6d1a9b5bbf9784165ac7f1fa69602b42c9dd15e8207fa9dc9fabe61ae6"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/microsoft/microsoft-folder.ts",
+      "sha256": "d20432bc265ad782aea706ad6cc62eedbc062fd055305afad4eafddbe9b4f395"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/page-break/index.ts",
+      "sha256": "f083d42a9f523b50b2df7a28dac8d1186e6938c1a3069e3d72ae3ee5de350067"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/page-break/page-break.ts",
+      "sha256": "96a240440c90c6b3e14690cc3f54dbc80747866d5da5fd736581795e8a25e2b4"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/pdf/index.ts",
+      "sha256": "aac9eb74b40758daccb751a560f79ec5a2dbdeabef6312aaddea20696d600927"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/pdf/pdf-upload.ts",
+      "sha256": "ead27a50417c35388309ef24af51f3848a1b7d5507b3f6ff898e0dfc6ed4a956"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/pdf/pdf.ts",
+      "sha256": "a0d45001b0e800d23f978dd2bd2260ce3d38d2bf690a0f1a89f96af034e735ce"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/README.md",
+      "sha256": "f3d90d1e28712c07fb12813ead4166003616363c44ff115984fa7effda2356ba"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/index.ts",
+      "sha256": "becab3b98e9738a9541b1d70a7053fbbe0d18fb44a0c37535aeec1af4c1af712"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/numbering.ts",
+      "sha256": "89e1b8e24124c241078f65201ab44d1e11af09fc88a5572849286dfc5e03be61"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/schema.ts",
+      "sha256": "d29207bc6c515e136991b6d62776ab63e73841bef8a3d6bbaea079c56ef7c8fe"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/serializer.ts",
+      "sha256": "37ea1292f605eb0985996315f241e0c7027b58d2471286c8e33c50806e4e4a53"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/types.ts",
+      "sha256": "285e5ee64d3dc10c539572f9710c9be49798a9372b949fe5136273853af0c8d6"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/prosemirror-docx/utils.ts",
+      "sha256": "e414ff0a5968fb8cb46ba2f2b8c6c5bcb7b7cfd1d7cc53d12fbe98c79f797b25"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recently-updated.ts",
+      "sha256": "70d23488640b2194bb68ddeb4e91880f3ff732ac1b05238524948d0ec459ed59"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/diffJsonArrays.ts",
+      "sha256": "9f9486bc78bf02967bccbb2174f61d963ad1aaacafab1ae535e3acb4ca7287f6"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/getFromPath.ts",
+      "sha256": "9454d8e1c583237b5897bde9d045b544093e91eb7ddc1784326de4c44142df3b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/getReplaceStep.ts",
+      "sha256": "2786038bbddbe00539c679038344b0e44cb803aef54885c25811f3a6336203be"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/index.ts",
+      "sha256": "edd9791aa7d2b8afa6afa9fc45e693f72f6512d52c114aa1b18013d3fce578ec"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/patchCopy.ts",
+      "sha256": "ec0912850bf52fcc83357198d6bc58097c011571400fc43b655ab3e4baaa0cd3"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/recreateTransform.ts",
+      "sha256": "7987b6915e7fbe74ac6f1169cc0b951495ee7fde0ecd43ab5bc870c0413ca3a8"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/removeMarks.ts",
+      "sha256": "bb9348f566522b0e9cb4637b745956200b0bbf65fbc3a10588a626f471e07f03"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/simplifyTransform.ts",
+      "sha256": "0c166e6a131c22c7a2495f0016dd5e873905227eeb06438631cd988bf678b16c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/recreate-transform/types.ts",
+      "sha256": "0fb69c933e9033fa32904b7536106396beafa3116067e72ba1847b72e40bec5b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/resizable-nodeview.ts",
+      "sha256": "a773e54e2cad4695707b0fd05ff6812e78a858ccf6483d954416c8d4a1add25b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/search-and-replace/index.ts",
+      "sha256": "74d1f9a6f4992781b8b751e2d236db906994a0c7f258c2ffd7e1d46423f1558c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/search-and-replace/search-and-replace.ts",
+      "sha256": "1635db0ca362b2910b6e0bf10e28650e01ef83750c83f161bd7a79a70ebabe7b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/section-anchor.ts",
+      "sha256": "e6d4b28e252de9b054aa9a908539b6ec7ec5afd75974b7b1dca331199b7c1249"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/selection.ts",
+      "sha256": "f46d357e002b3f5dd15eb5ba235d2fc57cdaef57f01988ec849db38d8a205655"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/shared-storage/index.ts",
+      "sha256": "e3716e49b5e74942924807dbcc43b76e547d148b0e92e116d97bd0d29f64b4bb"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/shared-storage/shared-storage.ts",
+      "sha256": "a161f451b351f64750f1daa76b897bfb6adfa6b5bef172333b61e39bbc807b98"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/status.ts",
+      "sha256": "d5524f85866c8978b7a0ae4824cbada6379d5f47ddfdd6ad3aa49e17cc854dde"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/subpages/index.ts",
+      "sha256": "d6a9d711beadcf95071c3abc1d9c73b80614e68e2ef4a77a6c89aafae751de86"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/subpages/subpages.ts",
+      "sha256": "d3f59a5e7e1147ce40db25e7cd320111a787244c9f2870c6a278bf4e3e6edb15"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/cell.ts",
+      "sha256": "8d9b08688b244be5acdf5cb88abe46bcc211b615f79d56058141441193550853"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/calc-drag-over.ts",
+      "sha256": "a4bbc8644b24c4950983d2794f51919a8ebe29cd5085ef80f8ce8270703eb499"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/dnd-extension.ts",
+      "sha256": "d5896d36f0b26fefd363a3b606abd6042702c37229d5b8c14709fb9bf30e8d9d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/index.ts",
+      "sha256": "7c300c04b6b4ed86ed4aa4f6e01086b94d5214df2928c8cf9e0e59d19b8586e2"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/preview/drop-indicator-controller.ts",
+      "sha256": "314760e9ab438811f272900acdd5845e91e226146353350eab634a26ed8debd9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/preview/preview-controller.ts",
+      "sha256": "331e0f5802ed025720ae6d6942f90457c74b462e4e692d2d456f69974ffcd13d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/preview/render-preview.ts",
+      "sha256": "d757fe017487835e636f1df381ca413dbcd1079aa16f8507018c5f31218e0fef"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/dnd/utils.ts",
+      "sha256": "457f309b69920aa11bc21a942b10e371721d61b3f506f60b5a940493d522eb5b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/header-pin/controller.ts",
+      "sha256": "76d0389c9e9bf9dd4d6168626876e245dcd789791d683094051e34dde0bd7974"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/header-pin/extension.ts",
+      "sha256": "a611deb867314292bb8fa9b138237391700103c6174ed35c950651b75d472a8f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/header-pin/index.ts",
+      "sha256": "d04012fc215d9cfe8e6174bf8ee1e120d32291f00a8d1608f6fdcfa04d313241"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/header-pin/offset.ts",
+      "sha256": "639179691197b29603fc2f3494c57648d52b37806d2bd5202da26f8922d4d80f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/header.ts",
+      "sha256": "f45614504683ac96abf9be844fe2239c88fa381fdf21cd8768eb259c3e51739b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/index.ts",
+      "sha256": "6d7090b351c0080521989da084da16a1fa8b4aacb5316330e77292cd446fbafe"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/row.ts",
+      "sha256": "0cd16dcbab896334799b1536bad551fa31446b902caa984c3172fc6140ad31f2"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/table-readonly-sort.ts",
+      "sha256": "0fc96a493ad049725df84c45326e9284b4962903f498e41bc07e9e1b5a713940"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/table-view.ts",
+      "sha256": "b87278ff21c2388e8135990c2e8247910cf4a70d55be31ea68d4a3f46fd23214"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/table.ts",
+      "sha256": "0034b433d88a2809418d7ab86165163d1a1797a3a64803786be121a4776325a9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/cell-edge-arrow.ts",
+      "sha256": "4cdc4447d5ada3a110b22dbe75750ec0d318ed7aeec782d5ba7cf7668533988a"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/col-style.ts",
+      "sha256": "f4a2e1ca694a166fb3b226a50cdc3817796b30b7c6ded8d775dfb2a56ece8aaa"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/column-widths.ts",
+      "sha256": "e77bf4de6f12ef85a290074af2b63b89a84c79e7d5bf887ad6d35ec6d6d0b644"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/convert-array-of-rows-to-table-node.ts",
+      "sha256": "8eaf1d40f3ed7fac81c834c05d57ef582e745d337ab3550764d95da29a8fa1d9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/convert-table-node-to-array-of-rows.ts",
+      "sha256": "05fac0677d83b30a2310bf65b6bb176f3a83997748efe7165fceae40e2f4c4c3"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/get-cells-in-column.ts",
+      "sha256": "f8519ac64b9f2b26f1681883f49445efc5d31b160ad0df857252c1fa04b300ff"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/get-cells-in-row.ts",
+      "sha256": "9dd3f13b85c5cc8a21fcd3323dea3dba4f21b799ea40588b553169d89e9f3eb4"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/get-selection-range-in-column.ts",
+      "sha256": "826f3ba5db15b9d11214725a436e5630ac4b685fa4f343cec1f6d2528e38cde7"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/get-selection-range-in-row.ts",
+      "sha256": "25048f96968f075eca7081efb796752d73ca2002a8ce4e41c639e56d9b94d150"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/index.ts",
+      "sha256": "79217dff7ce07c9d649c63f3f3c337146e469159f04bc1bd8fc41ee2a26859f8"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/move-column.ts",
+      "sha256": "ec03d384f5b3572dcbb60f32c9ac6dd0034676f33faab868651397e347f1e45e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/move-row-in-array-of-rows.ts",
+      "sha256": "6dfa7e84d1240639d8132018a67ce9fbe55f44841e4bbf0ebbcc39c69ca6b1ca"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/move-row.ts",
+      "sha256": "db5638ed4febc1f18d1f062dbebb1f0a32eb0774848ac593675c6f6ecf690526"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/query.ts",
+      "sha256": "aec2f3c4148e086236dfcea0ddb532d0da7c9c479f61691aad3aaf87c2b9a0ef"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/transpose.ts",
+      "sha256": "f0947220e03eeec26835019bb76f131778ff7e19bd87c49186a95ba62b01506b"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/utils/types.ts",
+      "sha256": "964608b0569866c730fa8e73c441ec4fa56c7a2f0583658772b2ad2cce678f8f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/yjs-column-order.test.mjs",
+      "sha256": "49e2df18255c84a68abebffe721d60921c8cf4c57bf2a329cb365a1efbc7e7bd"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/yjs-column-order.ts",
+      "sha256": "429c5e8e87d4c440d326c349616be3105d866af2543959547994de6ed5c3f634"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/yjs-table-layout-read.ts",
+      "sha256": "c46dc5d0f0ad84de3db09a584efc7e0299077f1d4379aa6d646abf7691c2ceaf"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/table/yjs-table-layout.ts",
+      "sha256": "91a757a295cd1894c326fd1c0b8f1ed8f11a91caa643669600f5393bbe7b8d4d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/index.ts",
+      "sha256": "6f82b4f160f3632c4636efd07cddbb3fa9ca4eca025a3799e40b333421c1633c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tab-label.ts",
+      "sha256": "eceb6dfd44a61cf4d9f7a4a10a834c65e5f8a9d94e3d147a7388e947c4e54c09"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tab-panel.ts",
+      "sha256": "810f2b37790a21bf57c5bd7e8aa8d7a653dae3504b2e352389c1741d3211ab03"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tab.ts",
+      "sha256": "0d2c4f8e553b122e0a6bf20e29fa536fa684116eba5666b466e20af1ddeecc9e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tabs-state.ts",
+      "sha256": "ad1babc1ecd481b8fced861b66c54d44250b6a8071856b543e895e8c7852da51"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tabs.ts",
+      "sha256": "fb13ec8b764ba2953ca1617f95e325a1d764f19a2ddd7e5421f3aa2af6aef84c"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/tabs/tabs.utils.ts",
+      "sha256": "99f9805ceca59b343a458a6e156329f1d1ebf33ce334a4f0edc010b1808dd2a9"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/template-placeholder.ts",
+      "sha256": "dbf647bf5cb6320327fc6b1a754270e900af9384a10f6b0a7c1275a043b4e763"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/template-variable.ts",
+      "sha256": "5f7e79016a16c44a4ab4bb0f10c62f2c1c004062d732dd68c5789fc2b050b32d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/text-color.ts",
+      "sha256": "9e1cb32b4c8fffe752defcc6c59b1ef94a70aa7daf7288cb3efc0055e85ded64"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/trailing-node.ts",
+      "sha256": "6b6bd7cb73b159905360c05281dc4fb833bf3abf9733d0e9c527ee2e8606a36e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/transclusion/constants.ts",
+      "sha256": "ca67325d829e9c2f8f5df17f8c30f5cafc7b67f94c53015c69f7dd9a5bfa1016"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/transclusion/index.ts",
+      "sha256": "0544178ee2e5045ceb8b5603b5f091119aef565cdec77b71f84b4fe019a152a3"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/transclusion/transclusion-reference.ts",
+      "sha256": "2b4b7621b1275c02e1728f6e9f33d18f2206347903250f53ee6eaf8a27001838"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/transclusion/transclusion-source.ts",
+      "sha256": "24d9db6a271ed4fbbac22ff7823d8392002310119f80c90bb09f22a12110816e"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/types.ts",
+      "sha256": "35b9ca5e91125dc1983c2d2b88f596a60303d5ff3007b8e006439ded663f4045"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/unique-id/index.ts",
+      "sha256": "50e64a1435646ee1ca979fe42d9ebe3eb8c37cc8469fb6381829d020b5366a6f"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/unique-id/unique-id.ts",
+      "sha256": "d211b2bf266593094f237fb86c388ad6c35196426b1a97688cd7a9249597d905"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/unique-id/unique-id.util.ts",
+      "sha256": "b624d6072d92e166130c004381374399ce0e2da59602fc973cb0fb82dd53a64d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/utils.ts",
+      "sha256": "011003cb3cab63f616bb02de5d171bc9afd2ee3849d9af6eee08f7a1fde15a2a"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/video/index.ts",
+      "sha256": "aba78f4c98fc8164251c5ae7207b1630b8ffe6d886536846ffec60ed57ca38a6"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/video/video-upload.ts",
+      "sha256": "c59ac72e6686154aebcc6ce422819f2c55f8876d52897e57a6970068bf17ac6d"
+    },
+    {
+      "path": "packages/editor-ext/src/lib/video/video.ts",
+      "sha256": "272fbd904e69d6054e91b3fce26bb5e19ae21e1b5f96a48138da2e3edeb78a6b"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+    },
+    {
+      "path": "packages/editor-ext/package.json",
+      "sha256": "d7d0adccd5a54827b494e62fa96aca8840efb1fd26e6ca0df68406fe53ec04d5"
+    },
+    {
+      "path": "apps/client/src/features/editor/extensions/extensions.ts",
+      "sha256": "cae5721d2c5f6e75ff839671d33d94fe0282fbeb30228b07c6c050fb7eabd6ed"
+    },
+    {
+      "path": "apps/client/src/features/editor/extensions/slash-command.ts",
+      "sha256": "1ef24574edb068bd80475f20713d4d974950235221fbc86fe8a0781bda425cb4"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/bubble-menu/bubble-menu.module.css",
+      "sha256": "bd79d23e18febda9d62b5d75373544273148f358e99a4c396fa96b1397e76e4a"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/bubble-menu/color-selector.tsx",
+      "sha256": "737a25a226f89a67816f41deddbe0c4f8fc32b5a0bb5a3c76e9cc21ebe9f8740"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/bubble-menu/text-alignment-selector.tsx",
+      "sha256": "b40656f5e210295c908e4d49eaefa8bdee42f2d1cbc99ba7aea9c7d900d2fbd7"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/fixed-toolbar.module.css",
+      "sha256": "7c85c6c78f0a41542d07b7647a12230586f10712847faa37f895070c180e16ba"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/fixed-toolbar.utils.ts",
+      "sha256": "eb35374ce5a7a703d23e9df260a2e1bdf9277b0c4b813e22632bd73593ccedf9"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/use-toolbar-state.ts",
+      "sha256": "085081b9706c3174f8ff26ab279ab104553374f32d3ffe64cde7ba1dce885150"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/alignment-group.tsx",
+      "sha256": "9257568087a72d7dba32d36110b42f34edbe216476444671b1cda54d1fbca1aa"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/block-type-group.tsx",
+      "sha256": "bde43e87e46db050be2147bed217fdee82c1a924173393ed527aec36117f9efb"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/color-group.tsx",
+      "sha256": "d83e5a57b3425c980b8770357f196cd9deff14f1488238b9c367496b5af74f31"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/history-group.tsx",
+      "sha256": "803075a4598201c50b90be339a5704e964546da8176e2a084b2b87f345141019"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/inline-marks-group.tsx",
+      "sha256": "34fa2760b63957ef1ce09c0817e77808f594fecbf618561fe8fd236a5abc601a"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/lists-group.tsx",
+      "sha256": "c1f4d24efffbb62f4d7d85ddeda1d999127f901a873f1d57ae6327c53d97c1ad"
+    },
+    {
+      "path": "apps/client/src/components/icons/icon-columns-4.tsx",
+      "sha256": "b6ba06d3a4302487c5634eb591e290f5990a560e888c06480990fe335536b70c"
+    },
+    {
+      "path": "apps/client/src/components/icons/icon-columns-5.tsx",
+      "sha256": "7aa05539ae77f5ea66ae11ea9045f59dc67be5ad6faa7b45cf703de60774551f"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/bubble-menu/node-bubble-menu.tsx",
+      "sha256": "429936ecb99e904f84106e212f4508a74ad570e8bcf9ca7ce15b3432013511ad"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/callout/callout-menu.tsx",
+      "sha256": "cb06bc6496d958e15cc2c7934557948d26d74963585cf0b39013a3ac4360f8fd"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/columns/columns-menu.tsx",
+      "sha256": "7b9375b7c256eaf02f1ac48984992b7bccee10c01663809ddb8c3d26050493f4"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/common/toolbar-menu.module.css",
+      "sha256": "d9416f18cc52a7085c6da803be281ff9e7ccd7563ca4652c72cded814419f9cb"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/table/table-menu.tsx",
+      "sha256": "34c006833fec4b5a285928bcc2cf5735fa7fe78ccf29254a79b5414b8e63ca97"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/media-group.tsx",
+      "sha256": "21cdd7b0073613bf4482ee06346a101736fa0a6b6857c2dc7dfc84935337ffce"
+    },
+    {
+      "path": "apps/client/src/features/editor/components/fixed-toolbar/groups/quick-inserts-group.tsx",
+      "sha256": "7abf08dfec239d9b2ace6ff4f15c9249378e4d784d95bb52939271dc430ca5d7"
+    }
+  ]
+}

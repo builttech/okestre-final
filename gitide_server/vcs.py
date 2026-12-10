@@ -2,7 +2,7 @@ import os
 import hashlib
 import fnmatch
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from gitide_server.database import Project, FileSnapshot, ActivityLog
 
@@ -182,7 +182,7 @@ def write_project_file(db: Session, project: Project, filepath: str, content: st
             content=content,
             hash=new_hash,
             activity_log_id=activity_log_id,
-            timestamp=datetime.utcnow()
+            timestamp=datetime.now(timezone.utc).replace(tzinfo=None)
         )
         db.add(snapshot)
         db.commit()
@@ -226,7 +226,7 @@ def delete_project_file(db: Session, project: Project, filepath: str, activity_l
         content=content,
         hash=compute_sha256(content),
         activity_log_id=activity_log_id,
-        timestamp=datetime.utcnow()
+        timestamp=datetime.now(timezone.utc).replace(tzinfo=None)
     )
     db.add(snapshot)
     
@@ -322,7 +322,7 @@ def detect_and_snapshot_workspace_changes(db: Session, project: Project, activit
                 content=current_content,
                 hash=current_hash,
                 activity_log_id=activity_log_id,
-                timestamp=datetime.utcnow()
+                timestamp=datetime.now(timezone.utc).replace(tzinfo=None)
             )
             db.add(new_snap)
             detected_changes.append({
@@ -342,7 +342,7 @@ def detect_and_snapshot_workspace_changes(db: Session, project: Project, activit
                     content="",
                     hash=empty_hash,
                     activity_log_id=activity_log_id,
-                    timestamp=datetime.utcnow()
+                    timestamp=datetime.now(timezone.utc).replace(tzinfo=None)
                 )
                 db.add(new_snap)
                 detected_changes.append({

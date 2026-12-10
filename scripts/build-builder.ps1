@@ -139,15 +139,74 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao padronizar icones das categorias do Builder.' }
     & node (Join-Path $PSScriptRoot 'prepare-builder-toolbar.mjs') $stage
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao padronizar barra superior do Builder.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/project/thinking-orbs.test.tsx src/code/project/ai-chat-bubbles.interaction.test.tsx src/code/project/ai-chat-bubbles.integration.test.ts src/editor/tools/ObjectListControl.menu-item.test.tsx
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao do Thinking Orbs ou dos blocos do AI Chat Bubbles.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/canvas/cms-relation-patch.test.ts src/canvas/renderer-patch-skip.test.ts src/code/generation/cms-relations.test.tsx src/code/generation/cms-row-resolve.test.ts src/code/generation/bind-cms-field.test.ts src/code/generation/cms-query.test.tsx src/code/generation/cms-query-context.test.tsx src/code/stores/cms-cache.test.ts src/code/features/cms-page-bindings.test.ts src/canvas/code-component-bundle.test.tsx src/preview-sandbox/project-sender.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao dos relacionamentos dinamicos do CMS.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-element-effects.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar efeitos por elemento.' }
+      & node (Join-Path $PSScriptRoot 'prepare-builder-external-preview.mjs') $stage
+      if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar preview externo.' }
+      & node (Join-Path $PSScriptRoot 'prepare-builder-path.mjs') $stage
+      if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar o editor Path.' }
+      Copy-Item -LiteralPath (Join-Path $workspace 'builder/segment-cut.test.ts') -Destination (Join-Path $stage 'src/svg-editor/core/segment-cut.test.ts') -Force
+      & node node_modules/vitest/vitest.mjs run src/svg-editor/core/PathModel.test.ts src/svg-editor/core/segment-cut.test.ts
+      if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao do corte de segmentos.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-text-effects.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Text Effects.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/text-effects-catalog.test.ts') -Destination (Join-Path $stage 'src/code/project/text-effects-catalog.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run src/code/project/text-effects-catalog.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Text Effects.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-cursors.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Cursors.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/cursors-catalog.test.ts') -Destination (Join-Path $stage 'src/code/project/cursors-catalog.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run src/code/project/cursors-catalog.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Cursors.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-noises.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Noises.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/noises-catalog.test.ts') -Destination (Join-Path $stage 'src/code/project/noises-catalog.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run src/code/project/noises-catalog.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Noises.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-interaction-animation.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Interaction Animation.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-interaction-reuse.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Interaction Reuse.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-variable-disconnect.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Variable Disconnect.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-cms-variant-record.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar CMS Variant Record.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-cursor-library.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Cursor Library.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-overlay-menu.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Overlay Menu.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-native-overlay-runtime.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Native Overlay Runtime.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/interaction-animation.test.ts') -Destination (Join-Path $stage 'src/code/variants/interaction-animation.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run src/code/variants/interaction-animation.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Interaction Animation.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-3d.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar 3D Elements.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-three.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar WebGL & Models.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/scene-3d-catalog.test.ts') -Destination (Join-Path $stage 'src/code/project/scene-3d-catalog.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/project/scene-3d-catalog.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de 3D Elements.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-clip-cutouts.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar recortes personalizados.' }
+    & node node_modules/vitest/vitest.mjs run src/shared/okestre-clip-cutouts.test.ts src/shared/clippath-utils.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Clip Path.' }
     & node builder-vite-build.mjs $destination
     if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Builder Visual.' }
 } finally { Pop-Location }
 Copy-Item -LiteralPath $storage -Destination (Join-Path $destination 'local-store.mjs') -Force
 Copy-Item -LiteralPath (Join-Path $workspace 'builder/server.mjs') -Destination $destination -Force
+Copy-Item -LiteralPath (Join-Path $workspace 'builder/agent-mentions.js') -Destination $destination -Force
+Copy-Item -LiteralPath (Join-Path $workspace 'builder/visual-actions.js') -Destination $destination -Force
 Copy-Item -LiteralPath (Join-Path $workspace 'builder/project-binding.mjs') -Destination $destination -Force
 foreach ($entry in @('LICENSE','NOTICE','LUCIDE_LICENSE.txt')) {
     Copy-Item -LiteralPath (Join-Path $stage $entry) -Destination $destination -Force
 }
+Copy-Item -LiteralPath (Join-Path $stage 'src/code/project/default-code-components/thinking-orbs/LICENSE') -Destination (Join-Path $destination 'THINKING_ORBS_LICENSE.txt') -Force
 # Include corresponding adapted source and notices, excluding dependencies, secrets and Git data.
 $archiveEntries = @('assistant.html','src','public','scripts','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','vite.sandbox.config.ts','vite.preview.config.ts','builder-vite-build.mjs','LICENSE','NOTICE','LUCIDE_LICENSE.txt','README.md') | ForEach-Object { Join-Path $stage $_ }
 Compress-Archive -LiteralPath $archiveEntries -DestinationPath (Join-Path $destination 'builder-source.zip') -Force

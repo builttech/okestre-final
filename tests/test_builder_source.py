@@ -25,6 +25,40 @@ def test_external_edits_block_entire_sync(tmp_path):
     assert (tmp_path/'frontend/styles.css').read_text()=='original'
 
 
+def test_route_reports_pending_sync_without_blocking_editor(tmp_path):
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    # Execute the actual route without starting the application's services.
+    tree = ast.parse(Path('gitide_server/main.py').read_text('utf-8'))
+    route = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'sync_builder_source')
+    route.decorator_list = []
+    route.args.defaults = []
+    for arg in route.args.args:
+        arg.annotation = None
+    scope = {'HTTPException': HTTPException}
+    exec(compile(ast.Module(body=[route], type_ignores=[]), '<route>', 'exec'), scope)
+    sync_source(tmp_path, {'app/page.tsx': 'original'})
+    page = tmp_path/'frontend/app/page.tsx'
+    page.write_text('external')
+    payload = SimpleNamespace(files={'app/page.tsx': 'builder'}, assets={}, directories=[])
+    call = lambda: scope['sync_builder_source'](payload, SimpleNamespace(path=tmp_path), None)
+    result = call()
+    assert result['ok'] is True and result['synced'] is False
+    assert result['code'] == 'external_source_conflict'
+    assert result['conflicts'] == ['app/page.tsx']
+    assert page.read_text() == 'external'
+    assert call() == result  # Retries never adopt or overwrite the external file.
+    page.write_text('original')
+    assert call()['ok'] is True
+    assert page.read_text() == 'builder'
+    payload.files = {'../escape': 'bad'}
+    with pytest.raises(HTTPException) as error:
+        call()
+    assert error.value.status_code == 409
+
+
 @pytest.mark.parametrize('path',['../escape','/absolute','C:/file','app/../../escape','app\\file','.env','.git/config','node_modules/a'])
 def test_reject_paths(tmp_path,path):
     with pytest.raises(ValueError):sync_source(tmp_path,{path:'bad'})

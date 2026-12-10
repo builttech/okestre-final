@@ -1,0 +1,51 @@
+/* AgentFlow surfaces are scoped; generic Mermaid editors retain their layout. */
+#project-flow-app .fc-header{padding:14px 20px;min-height:64px}
+#project-flow-app .fc-header small,#project-flow-app .fc-badge{display:none}
+#project-flow-app .fc-header h2{font-size:18px;margin:0 0 5px}
+#project-flow-app .fc-library{width:96px;padding:10px;overflow:auto}
+#project-flow-app .fc-palette{display:grid;grid-template-columns:1fr;gap:7px}
+#project-flow-app .fc-palette button{min-height:56px;padding:6px;font:12px var(--shell-font, sans-serif);border-radius:8px}
+#project-flow-app .fc-palette svg{height:22px}
+#project-flow-app .fc-library>p,#project-flow-app .fc-library>small{display:none}
+#project-flow-app .fc-workspace{grid-template-columns:116px minmax(0,1fr) 280px}
+#project-flow-app .fc-inspector{width:auto;padding:16px;border-left:1px solid var(--shell-border)}
+#project-flow-app .fc-toolbar{flex-wrap:wrap;padding:8px;gap:6px}
+#project-flow-app .fc-toolbar button{font-size:12px;border-radius:7px}
+#project-flow-app .fc-code-panel{left:0;right:auto;width:320px;max-width:45%;border-right:1px solid var(--shell-border);box-shadow:4px 0 15px #0001}
+#project-flow-app .fc-code-panel textarea{font:12px/1.6 Consolas,monospace;tab-size:2}
+#project-flow-app .af-node{background:var(--shell-panel,#fff);border:1px solid var(--shell-border,#bbb);border-radius:10px;box-shadow:0 2px 5px #0001;box-sizing:border-box}
+#project-flow-app .af-node.is-selected{border-color:#7564ed;box-shadow:0 0 0 2px #7564ed33}
+#project-flow-app .af-node .fc-shape-outline{visibility:hidden}
+#project-flow-app .af-node>span{position:absolute;top:12px;left:12px;right:12px;height:24px;transform:none;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--shell-text)!important}
+#project-flow-app .af-node-instruction{position:absolute;top:40px;left:12px;right:12px;bottom:8px;overflow:hidden;line-height:1.4;font-size:10px;color:var(--shell-muted);text-align:left}
+.af-runs{position:fixed;top:100px;right:24px;bottom:24px;width:450px;max-width:calc(100vw - 48px);overflow:auto;z-index:10000;padding:20px;background:var(--shell-panel,#fff);color:var(--shell-text);border:1px solid var(--shell-border);border-radius:12px;box-shadow:0 12px 40px #0003;text-align:left}
+.af-runs header{display:flex;justify-content:space-between;align-items:center}
+.af-runs textarea{display:block;width:100%;min-height:90px;box-sizing:border-box;margin:12px 0}
+.af-runs p{font-size:12px!important;line-height:1.6}
+.af-runs article{padding:16px 0;border-top:1px solid var(--shell-border);margin-top:16px}
+.af-runs small{display:block!important;margin-top:8px}
+.af-runs pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:250px;overflow:auto}
+.af-runs li{font-size:12px;margin:8px 0}
+.af-runs button{margin:4px}
+#project-flow-app .fc-palette{grid-template-columns:minmax(0,1fr)!important}
+#project-flow-app .fc-palette button{width:100%!important;min-width:0!important;word-break:normal!important;overflow-wrap:normal!important;white-space:nowrap!important;display:flex!important;flex-direction:column;align-items:center;gap:5px;font:11px/1.3 var(--shell-font,sans-serif)!important}
+#project-flow-app .fc-palette svg{width:32px!important;height:22px!important;flex-shrink:0}
+#project-flow-app .fc-library h3{font:600 10px/1.4 var(--shell-font,sans-serif)!important;letter-spacing:0!important}
+#project-flow-app .fc-library-title{flex-wrap:wrap}
+#project-flow-app :is(input,textarea,select){background:var(--shell-panel,#202020)!important;color:var(--shell-text)!important;border:1px solid var(--shell-border)!important;border-radius:7px!important;font:12px/1.5 var(--shell-font,sans-serif)!important;padding:8px!important}
+#project-flow-app .fc-code-panel textarea{font:12px/1.6 Consolas,monospace!important}
+#project-flow-app .af-node-instruction{font:10px/1.4 var(--shell-font,sans-serif)!important;letter-spacing:0!important}
+#project-flow-app .fc-library>button{font:10px var(--shell-font,sans-serif)!important;white-space:normal;max-width:100%;padding:6px}
+#project-flow-app .fc-palette button{font-size:0!important;min-height:40px!important;height:40px!important;padding:8px!important;justify-content:center}
+#project-flow-app .fc-palette svg{width:28px!important;height:24px!important}
+#project-flow-app .fc-canvas-wrap:has(.fc-code-panel) #pf-fc-canvas{margin-left:330px;width:calc(100% - 330px)}
+#project-flow-app .fc-code-panel{box-sizing:border-box}
+@media(max-width:1100px){#project-flow-app .fc-workspace{grid-template-columns:96px minmax(0,1fr)}#project-flow-app .fc-canvas-wrap:has(.fc-code-panel) #pf-fc-canvas{margin-left:0;width:100%}#project-flow-app .fc-code-panel{max-width:90%}}
+#project-flow-app .af-node[data-run-state=completed]{border-color:#2b9c70;box-shadow:0 0 0 1px #2b9c7040}
+#project-flow-app .af-node[data-run-state=running]{border-color:#7564ed;box-shadow:0 0 0 3px #7564ed33}
+#project-flow-app .af-node[data-run-state=waiting_approval]{border-color:#c78c28;box-shadow:0 0 0 2px #c78c2833}
+#project-flow-app .af-node[data-run-state=interrupted]{border-color:#db5a5a}
+#project-flow-app .af-node[data-run-state=skipped]{opacity:.55}
+html[data-ui=okestre] #project-flow-app button:not(:disabled){background:var(--shell-panel,#fff);color:var(--shell-text);border-color:var(--shell-border)}
+html[data-ui=okestre] #project-flow-app button:not(:disabled):hover{background:var(--shell-hover)}
+html[data-ui=okestre] #project-flow-app button.fc-primary:not(:disabled){background:var(--shell-text);color:var(--shell-bg)}

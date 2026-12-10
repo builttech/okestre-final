@@ -9,6 +9,13 @@ import uuid
 _lock = threading.RLock()
 
 
+class SourceConflict(ValueError):
+    """Export is pending; the separately persisted visual project is still usable."""
+    def __init__(self, files):
+        self.files = sorted(files)
+        super().__init__('Front-end alterado fora do Builder. Nenhum arquivo foi sobrescrito: ' + ', '.join(self.files[:12]))
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -76,7 +83,7 @@ def sync_source(workspace, files, assets=None, directories=None):
             elif current != wanted and ((name in previous and current != previous[name]) or (name not in previous and current is not None)):
                 conflicts.append(name)
         if conflicts:
-            raise ValueError('Front-end alterado fora do Builder. Nenhum arquivo foi sobrescrito: ' + ', '.join(sorted(conflicts)[:12]))
+            raise SourceConflict(conflicts)
         metadata.mkdir(exist_ok=True)
         # Keep the previous managed version for recovery, including removed files.
         changes = [name for name, target in paths.items() if target.is_file() and (name not in data or target.read_bytes() != data[name])]

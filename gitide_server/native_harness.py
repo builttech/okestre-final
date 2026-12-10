@@ -5,23 +5,23 @@ from pathlib import Path
 from . import skill_workflows
 
 COMMAND = "harness-preparar"
-VERSION = 1
+VERSION = 2
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 ARTIFACTS = (
     ("harness-tap", "TAP", "project-charter.md", ".documents/project-charter.md"),
     ("harness-req", "Requisitos macro", "REQ-01-template.md", ".documents/requirements/REQ-0001-titulo.md"),
     ("harness-rf", "Requisitos funcionais", "RF-01-01-template.md", ".documents/functional-requirements/RF-0001-01-titulo.md"),
-    ("harness-design", "Design", "design.md", ".documents/design/design.md"),
-    ("harness-dri", "DRI", "dri.md", ".documents/dri/dri.md"),
+    ("harness-architecture", "Arquitetura do projeto", "architecture.md", ".documents/architecture/architecture.md"),
+    ("harness-module-architecture", "Arquitetura modular", "architecture-module.md", ".documents/architecture/modules/ARC-0001-modulo.md"),
     ("harness-tasks", "Task List", "task.md", ".documents/task/task.md"),
     ("harness-task-details", "Task Details", "task.details.md", ".documents/task/task.details.md"),
     ("harness-e2e-list", "Test List", "test.md", ".documents/test/test.md"),
     ("harness-e2e-details", "Test Details", "test.details.md", ".documents/test/test.details.md"),
 )
 ESTIMATE = ("harness-estimativa", "Estimativa", None, ".documents/estimativa/estimativas.json")
-RULES = """CONTRATO NATIVO HARNESS Okestre (versão 1):
-Use o fluxo oficial ativo do projeto e GPT_INSTRUCTIONS.md; se inconsistentes, interrompa e relate. Consulte Discovery em .discovery/saida somente para leitura, preserve fontes e não invente dados. TAP → REQs → RFs → Design → DRI quando aplicável → Task List → Task Details → Estimativa → aprovação única.
-Os templates instalados abaixo são o formato vigente: REQ macro em .documents/requirements (19 seções); RF em .documents/functional-requirements (18 seções); .documents/spec é legado, não criar novos REQs ali. Preserve IDs existentes e use REQ-0001, RF-0001-01, TASK-RF-0001-01-001, RI-0001. Não renumere IDs históricos. O exemplo de RF com três dígitos no template REQ não obriga criar três RFs nem mudar IDs. Crie somente itens sustentados pelas fontes. Preencha todas as seções do template, inclusive DRI seção 18. Use 'Não aplicável — motivo' ou 'Pendente — informação faltante', nunca placeholders ou fatos inventados. Design, DRI e Task Details são acumulativos; leia antes de aplicar patch pontual. Não altere tarefas já concluídas nem marque novas como concluídas.
+RULES = """CONTRATO NATIVO HARNESS Okestre (versão 2):
+O projeto e workspace são vinculados pelo runtime, não pelo texto do usuário ou do modelo. Nunca tente outro ID ou workspace. Consulte Discovery em .discovery/saida somente para leitura, preserve fontes e não invente dados. TAP → REQs macro → RFs detalhados → Arquitetura global e modular → Task List → Task Details → Estimativa → aprovação única.
+Este contrato substitui a sequência antiga Design/DRI; preserve os arquivos históricos como fontes, sem exigir ou gerar novos Design/DRI. Se o fluxo ativo divergir, informe a necessidade de revisão; não o sobrescreva. REQ tem seis seções; RF concentra regras, UX, estados, permissões e critérios BDD. Preserve IDs REQ/RF/TASK históricos. Novos IDs: REQ-0001, RF-0001-01, TASK-RF-0001-01-001. Arquitetura única ARC-0000 em .documents/architecture/architecture.md; um ARC-NNNN-slug.md por módulo em .documents/architecture/modules, com ID estável e referência no catálogo global. Leia a arquitetura e o código existente antes de atualizar. Separe estado atual e plano; preserve decisões e histórico, atualize pontualmente o mesmo documento, não duplique por task. Após execução e testes, reconcilie as arquiteturas afetadas com evidência real. Task Details vincula REQ, RF, ARC, testes e atualização documental. Preencha todas as seções; use 'Não aplicável — motivo' ou 'Pendente — informação faltante', nunca fatos inventados. Preserve tarefas concluídas; não marque novas como concluídas.
 Para estimar utilize a funcionalidade Estimativas/Act IA (pricing/generate), não invente ou sobrescreva o store ou espelhos. O contrato por task aberta contém id, complexity (low/medium/high), task_type (implementation/correction/adjustment), technical_area (frontend/backend/fullstack/infra/qa/docs/general), manual_hours e ai_hours positivos, rationale concreta de pelo menos 20 caracteres. A ferramenta calcula totais, custos, snapshots e histórico; preserve items, closed_snapshots, runs e history. Não declare estimativa salva sem retorno real.
 Testes E2E usam TEST-E2E-001 e mesmos IDs na lista e detalhes. Status: Não executado, Em execução, Aprovado, Reprovado, Bloqueado. Só [x] com execução e evidência real.
 A aprovação única do pacote é separada: "Aprovado executar o pacote Harness". Não peça aprovações intermediárias nem execute código, deploy ou testes por inferência de autorização. A Skill não amplia permissões. Se estiver em consulta, apresente propostas; para preparar arquivos use /harness-preparar com escopo explícito. A geração documental nativa não executa código nem altera estimativas; use Estimativas para completar o pacote."""
@@ -103,10 +103,17 @@ def validate_write(root, args, stage, tool):
         template = "REQ-01-template.md"
     elif "/functional-requirements/" in relative:
         template = "RF-01-01-template.md"
-    elif relative.endswith("/design.md"):
-        template = "design.md"
-    elif relative.endswith("/dri.md"):
-        template = "dri.md"
+    elif relative == ".documents/architecture/architecture.md":
+        template = "architecture.md"
+        if not re.search(r"^#\s+ARC-0000\b", proposed, re.M):
+            raise ValueError("Arquitetura global exige ARC-0000.")
+    elif "/architecture/modules/" in relative:
+        template = "architecture-module.md"
+        identifier = path.name.split("-", 2)[0] + "-" + path.name.split("-", 2)[1]
+        if identifier == "ARC-0000" or not re.search(r"^#\s+" + re.escape(identifier) + r"\b", proposed, re.M):
+            raise ValueError("ID de arquitetura modular inválido.")
+        if any(p.name != path.name for p in path.parent.glob(identifier + "-*.md")):
+            raise ValueError("ID de arquitetura modular duplicado.")
     elif relative.endswith("/task.details.md"):
         template = "task.details.md"
     if template in ("REQ-01-template.md", "RF-01-01-template.md"):
@@ -135,10 +142,8 @@ def validate_write(root, args, stage, tool):
             raise ValueError("Novas tasks devem usar IDs RF/QA válidos e permanecer abertas.")
     if template:
         source, _ = _template(template)
-        if template == "dri.md" and re.search(r"\bDRI\s*[:—-]\s*não aplicável\b", proposed, re.I) and not re.search(r"^#\s+RI-", proposed, re.M) and not re.search(r"^#\s+RI-", old, re.M):
-            return
-        if template in ("dri.md", "task.details.md"):
-            prefix = "RI-" if template == "dri.md" else "TASK-"
+        if template == "task.details.md":
+            prefix = "TASK-"
             pattern = r"^#\s+(" + prefix + r"[A-Z0-9-]+)\b.*$"
             def sections(text):
                 matches = list(re.finditer(pattern, text, re.M))

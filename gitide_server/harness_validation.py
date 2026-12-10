@@ -84,10 +84,28 @@ def validate(root):
             issues.append(name + ": identificação do RF não encontrada.")
     for parent in sorted(set(reqs) - parents):
         issues.append("REQ-" + parent + ": sem RF vinculado pelo identificador.")
-    design = read(".documents/design/design.md")
-    # DRI may be explicitly not applicable, but never inferred from absence.
-    if not re.search(r"\bDRI\s*[:—-]\s*não aplicável\b", design, re.I):
-        read(".documents/dri/dri.md")
+    from .native_harness import _template
+    def architecture(relative, identifier, template):
+        text = read(relative)
+        if text:
+            if not re.search(r"^#\s+" + re.escape(identifier) + r"\b", text, re.M):
+                issues.append(relative + ": ID de arquitetura inválido.")
+            headings = re.findall(r"^## \d+\. .+$", _template(template)[0], re.M)
+            for heading in headings:
+                match = re.search(r"^" + re.escape(heading) + r"\s*\n(.*?)(?=^#{1,2}\s|\Z)", text, re.M | re.S)
+                if not match or not match[1].strip():
+                    issues.append(relative + ": seção ausente ou vazia: " + heading)
+        return text
+
+    global_arch = architecture(".documents/architecture/architecture.md", "ARC-0000", "architecture.md")
+    modules = {}
+    for name in documents(".documents/architecture/modules", r"ARC-\d{4,}-[^/]+\.md"):
+        identifier = "-".join(name.split("-")[:2])
+        if identifier == "ARC-0000" or identifier in modules:
+            issues.append("ID de arquitetura modular reservado ou duplicado: " + identifier)
+        modules[identifier] = architecture(".documents/architecture/modules/" + name, identifier, "architecture-module.md")
+        if not re.search(r"\b" + re.escape(identifier) + r"\b", global_arch):
+            issues.append(identifier + ": ausente no catálogo de arquitetura global.")
     task_list = read(".documents/task/task.md")
     details = read(".documents/task/task.details.md")
     pending = []
@@ -122,6 +140,13 @@ def validate(root):
         match = re.match(r"TASK-(RF-\d+-\d+)-", identifier)
         if match and match[1] not in rfs:
             issues.append(identifier + ": RF associado ausente.")
+        section = re.search(r"^#[ \t]+" + re.escape(identifier) + r"(?=[ \t]|$)[^\n]*\n(.*?)(?=^#[ \t]|\Z)", details, re.M | re.S)
+        block = section[1] if section else ""
+        linked = set(re.findall(r"\bARC-\d{4,}\b", block)) - {"ARC-0000"}
+        if not linked or not linked.issubset(modules):
+            issues.append(identifier + ": vincule a arquitetura modular existente.")
+        if match and linked and not any(re.search(r"\b" + re.escape(match[1]) + r"\b", modules.get(arc, "")) for arc in linked):
+            issues.append(identifier + ": RF não vinculado à arquitetura modular.")
         item = items.get(identifier)
         if not isinstance(item, dict) or any(
                 type(item.get(field)) not in (int, float) or not 0 < item[field] < 100000

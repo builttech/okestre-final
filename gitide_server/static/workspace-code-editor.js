@@ -66,6 +66,7 @@
             api = window.monaco;
             editor = api.editor.create(host,{
               theme:theme(),model:null,automaticLayout:true,readOnly:true,domReadOnly:true,
+              scrollbar:{vertical:'hidden',horizontal:'hidden',verticalScrollbarSize:0,horizontalScrollbarSize:0,handleMouseWheel:true},
               fontSize:13,lineNumbers:'on',minimap:{enabled:false},scrollBeyondLastLine:false,
               wordWrap:'on',tabSize:2,padding:{top:8},bracketPairColorization:{enabled:true},
               folding:true,renderLineHighlight:'line',colorDecorators:true,
@@ -95,6 +96,22 @@
     canSave() {return !!editor && !!path && writable && !loading && dirty();},
     matches(file,id) {return !!path && path===file && project===String(id);},
     value() {return model?.getValue() ?? '';},
+    aiSnapshot() {
+      if(!model||!path||loading)return null;
+      const content=model.getValue();
+      if(content.length>60000)throw Error('Arquivo excede o limite visual.');
+      return {project,path,revision:model.getVersionId(),content,dirty:dirty(),writable};
+    },
+    aiReplace(file,content,expected,signal) {
+      if(signal?.aborted||loading||!model||!path||file!==path||project!==expected.project||path!==expected.path||model.getVersionId()!==expected.revision||model.getValue()!==expected.content||String(state.activeProjectId)!==project||state.activeTab!=='tab-files')throw Error('Arquivo ou editor mudou. Consulte o estado novamente.');
+      if(typeof content!=='string'||content.length>60000)throw Error('Conteúdo inválido.');
+      if(!writable)toggle.click();
+      if(!writable)throw Error('Editor bloqueado.');
+      editor.pushUndoStop();
+      if(!editor.executeEdits('okestre-ai',[{range:model.getFullModelRange(),text:content,forceMoveMarkers:true}]))throw Error('Monaco recusou a alteração.');
+      editor.pushUndoStop();update();
+      return {ok:true,message:'Alteração aplicada ao Monaco como rascunho. Salve no projeto quando revisar.'};
+    },
     saved(value) {baseline=value;update();},
     layout() {editor?.layout();},
     // Exposed for integration tests and the native workspace only.

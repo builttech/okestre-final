@@ -1,4 +1,4 @@
-param([string]$Python = ".venv-sdk\Scripts\python.exe", [string]$OutputDirectory = "outputs/electron-backend", [string]$BrowserDirectory = "outputs/desktop-browser")
+param([string]$Python = ".venv-sdk\Scripts\python.exe", [string]$OutputDirectory = "outputs/electron-backend", [string]$BrowserDirectory = "outputs/desktop-browser", [switch]$UsePreparedMonaco)
 $ErrorActionPreference = "Stop"
 $projectDirectory = Split-Path -Parent $PSScriptRoot
 Push-Location $projectDirectory
@@ -6,7 +6,12 @@ try {
     $desktopExecutable = [IO.Path]::GetFullPath((Join-Path $projectDirectory "$OutputDirectory/OkestreBackend/OkestreBackend.exe"))
     $runningDesktop = Get-Process OkestreBackend -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $desktopExecutable }
     if ($runningDesktop) { throw "Feche o Okestre Desktop antes de atualizar a pasta oficial. Os dados em LOCALAPPDATA permanecem preservados." }
-    & "$PSScriptRoot/prepare-workspace-monaco.ps1"
+    if ($UsePreparedMonaco) {
+        $monaco = Join-Path $projectDirectory "gitide_server/static/vendor/monaco"
+        $pkg = Get-Content -Raw -LiteralPath (Join-Path $monaco "package.json") | ConvertFrom-Json
+        if ($pkg.version -ne "0.55.1" -or -not (Test-Path -LiteralPath (Join-Path $monaco "vs/loader.js"))) { throw "Monaco local indisponivel ou incompativel." }
+        Write-Output "Workspace Monaco local: $($pkg.version)"
+    } else { & "$PSScriptRoot/prepare-workspace-monaco.ps1" }
     & npm.cmd run build:documents
     if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar o editor de documentos." }
     $dataArguments = @()

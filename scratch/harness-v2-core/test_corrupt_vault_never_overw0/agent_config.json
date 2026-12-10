@@ -1,0 +1,5 @@
+{
+  "provider": "openai",
+  "execution_policies": {},
+  "api_key_protected": "dpapi:v1:AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAAxflo7c2kyEiv1dkxYU4bmQAAAAACAAAAAAAQZgAAAAEAACAAAADuf8/ifXvPrjmP0cFcb4MQA7OkeZ8E01zXJL2rkkdzjwAAAAAOgAAAAAIAACAAAABj3SEZSW7wx4C45e3sf4ZBEmPiXq5g7+4y9qn6sfzgZxAAAAD8bMx3JX+Jyt+KucqlxmpnQAAAAPiSEeFR0pvRkUx90fMjEqhhjjkP+3EeUEs7No5XhqAans7kYiWn0Feng3IecRWxWSlBgzIziCU9DYsnAdziGjs="
+}

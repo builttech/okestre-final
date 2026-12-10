@@ -7,7 +7,14 @@ from okestre_desktop.builder import BuilderManager
 
 def test_builder_auth_scope_revision_and_restart(tmp_path):
     manager = BuilderManager(tmp_path, 'http://127.0.0.1:45678')
-    first = manager.start(1)
+    project_root = tmp_path / 'actual-project'
+    project_root.mkdir()
+    original = project_root / 'screen.tsx'
+    original.write_text('export const endpoint = "/existing-api";', encoding='utf-8')
+    first = manager.start(1, 'Actual project', project_root)
+    assert manager.items[1]['project_root'] == str(project_root.resolve())
+    assert '--project-root' in manager.items[1]['process'].args
+    assert str(project_root.resolve()) in manager.items[1]['process'].args
     try:
         with httpx.Client(follow_redirects=True) as client:
             assert client.get(first['origin'] + '/api/local/projects').status_code == 401
@@ -32,11 +39,12 @@ def test_builder_auth_scope_revision_and_restart(tmp_path):
             assert len(client.get(other['origin'] + '/api/local/projects').json()['projects']) == 1
             assert client.get(other['origin'] + '/api/local/projects/okestre').json()['project'] is None
         manager.close()
-        restarted = manager.start(1)
+        restarted = manager.start(1, 'Actual project', project_root)
         with httpx.Client(follow_redirects=True) as client:
             client.get(restarted['url'])
             assert client.get(restarted['origin'] + '/api/local/projects/' + bound).json()['project'] == project
         assert (tmp_path / 'builder/projects/1/backups/canvaly-latest.sqlite').is_file()
+        assert original.read_text(encoding='utf-8') == 'export const endpoint = "/existing-api";'
     finally:
         manager.close()
 

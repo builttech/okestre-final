@@ -146,8 +146,10 @@ class Runtime:
                         with existing.SessionLocal() as db:
                             project=db.get(existing.Project,int(data['project_id']))
                             if project is None or project.storage_kind=='device':raise ValueError('Projeto indisponível.')
-                        return JSONResponse(await run_in_threadpool(self.builder.start,project.id,project.name))
-                    account_actions={'codex_status':'status','codex_connect':'connect','codex_cancel':'cancel','codex_reopen':'reopen','codex_disconnect':'disconnect'}
+                        actor = existing.get_current_user_from_request(request)
+                        return JSONResponse(await run_in_threadpool(self.builder.start,project.id,project.name,project.path,
+                                                                  knowledge_allowed=bool(actor and actor.role=='root')))
+                    account_actions={'codex_status':'status','codex_limits':'limits','codex_connect':'connect','codex_cancel':'cancel','codex_reopen':'reopen','codex_disconnect':'disconnect'}
                     if name in account_actions:
                         return JSONResponse({'ok':True,'data':await run_in_threadpool(getattr(self.codex_account,account_actions[name]))})
                     if name=='qa_pair':return JSONResponse(self.qa_bridge.issue())

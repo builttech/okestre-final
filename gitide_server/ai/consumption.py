@@ -25,6 +25,7 @@ class ConsumptionBudget:
     total_result_chars = 48000
     read_lines = 200
     max_calls = 12
+    detect_repeats = True
     observed_tokens = 60000
     timeout_seconds = 180
 
@@ -57,13 +58,13 @@ class ConsumptionBudget:
 
     def before_tool(self, name, args):
         if self.calls >= self.max_calls:
-            raise BudgetExceeded('Limite de 12 chamadas de ferramentas atingido.')
+            raise BudgetExceeded(f'Limite de {self.max_calls} chamadas de ferramentas atingido.')
         if self.returned_chars >= self.total_result_chars:
             raise BudgetExceeded('Limite de contexto de resultados atingido.')
         key = (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
         self.repeats = self.repeats + 1 if key == self.previous else 1
         self.previous = key
-        if self.repeats >= 3:
+        if self.detect_repeats and self.repeats >= 3:
             raise BudgetExceeded('A mesma chamada foi repetida sem progresso. Execução interrompida.')
         self.calls += 1
 

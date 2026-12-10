@@ -40,6 +40,44 @@ if integrated:
  r.local_engine.relay_factory=Relay
  r.local_engine.resolve=lambda data,path,body:{"project_id":71,"subscribed":True}
 
+if len(sys.argv)>5 and sys.argv[5]=='mock-frontend':
+ from gitide_server import agent
+ from gitide_server.ai import runtime
+ from agents.testing import ModelStep, ScriptedModel, assistant_message, function_call
+ original=agent.run_agent_loop
+ async def visual(*args,**kwargs):
+  config=dict(args[2],provider='openai')
+  assert config['frontend_only'] and all(t.startswith('ui_') for t in config['enabled_tools'])
+  def call(name,args,i):return ModelStep(output=[function_call(name,args,call_id='ui'+str(i))])
+  if 'padding visual' in args[3]:
+   layer=args[3].split('padding visual ',1)[-1]
+   steps=[call('ui_navigate',{'page':'tab-builder-visual'},1),call('ui_state',{},2),call('ui_builder_select',{'layer_id':layer},3),call('ui_state',{},4),call('ui_builder_layout',{},5),call('ui_state',{},6),call('ui_builder_padding',{'field':'Padding Horizontal','value':32},7)]
+  elif 'formulário visual' in args[3]:
+   steps=[call('ui_navigate',{'page':'tab-discovery'},1),call('ui_state',{},2)]
+   if 'ui_form_fill' in config['enabled_tools']:steps.append(call('ui_form_fill',{'field':'discovery_url','value':'https://example.org/document'},3))
+  elif 'workflow visual' in args[3]:
+   steps=[call('ui_navigate',{'page':'tab-project-flow'},1),call('ui_state',{},2),call('ui_workflow_edit',{'node_id':'n_2','field':'title','value':'Revisão visual'},3),call('ui_state',{},4),call('ui_form_fill',{'field':'workflow_name','value':'Processo visual'},5)]
+  elif 'definição visual' in args[3]:
+   aid,rev=args[3].split()[-1].split(':')
+   steps=[call('ui_navigate',{'page':'tab-agent-studio'},1),call('ui_state',{},2),call('ui_open_agent',{'agent_id':aid,'revision':int(rev)},3),call('ui_state',{},4),call('ui_agent_edit',{'block':'instructions','field':'instructions','value':'Revisar evidências no editor.'},5)]
+  elif 'painel visual' in args[3]:
+   steps=[call('ui_navigate',{'page':'tab-builder-visual'},1),call('ui_state',{},2),call('ui_builder_panel',{'panel':'library'},3)]
+  elif 'diagrama ER visual' in args[3]:
+   source='erDiagram\\n CUSTOMER {\\n int id PK\\n }\\n ORDER {\\n int id PK\\n }\\n CUSTOMER ||--o{ ORDER : "places"'
+   steps=[call('ui_navigate',{'page':'tab-diagrams'},1),call('ui_state',{},2),call('ui_er_open',{'filepath':''},3),call('ui_state',{},4),call('ui_er_apply',{'title':'Modelo ER visual','source':source},5)]
+  elif 'fluxograma' in args[3]:
+   source='flowchart TB\\n A(["Início"])\\n B(["Fim"])\\n A --> B'
+   steps=[call('ui_navigate',{'page':'tab-flowcharts'},1),call('ui_state',{},2),call('ui_flowchart',{'operation':'create','title':'Fluxo visual','source':source},3)]
+  elif 'documento' in args[3]:
+   steps=[call('ui_state',{},1),call('ui_document',{'kind':'charter','markdown':'# TAP Visual\\n\\nAlteração pelo frontend.'},2)]
+  else:
+   steps=[call('ui_open_file',{'filepath':'sample.txt'},1),call('ui_state',{},2),call('ui_code_replace',{'filepath':'sample.txt','content':'Alterado pelo Monaco'},3)]
+  steps.append(ModelStep(output=[assistant_message('Execução visual encerrada.')]))
+  runtime.model_client=lambda cfg:(ScriptedModel(steps),None)
+  async for event in original(args[0],args[1],config,args[3],**kwargs):yield event
+ agent.run_agent_loop=visual
+ original_config=agent.load_agent_config
+ agent.load_agent_config=lambda:dict(original_config(),enabled_tools=['read_file','write_file','patch_file'])
 if len(sys.argv)>5 and sys.argv[5]=='mock-agent':
  from gitide_server import agent
  async def mock_run(*args, **kwargs):

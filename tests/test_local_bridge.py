@@ -126,6 +126,30 @@ def live(tmp_path, request):
     engine.dispose()
 
 
+def test_relay_keeps_session_for_equivalent_config_and_reconnects_for_permissions(live, caplog):
+    import logging
+    caplog.set_level(logging.INFO)
+    config, _, _, _ = live.enroll()
+    data = config.load()
+    identifier = data["device_id"]
+    channel = live.bridge.channels[identifier]
+    # Saving identical protected content changes mtime, but not effective access.
+    config.save(data)
+    time.sleep(1.4)
+    assert live.bridge.channels[identifier] is channel
+    data["desktop_auto_share"] = "read"
+    config.save(data)
+    time.sleep(1.4)
+    assert live.bridge.channels[identifier] is channel
+    root = next(iter(data["roots"]))
+    data["roots"][root]["writable"] = False
+    config.save(data)
+    eventually(lambda: live.bridge.online(identifier) and live.bridge.channels[identifier] is not channel)
+    assert not live.bridge.channels[identifier].roots[root]["writable"]
+    assert "configuration_changed" in caplog.text
+    assert data["token"] not in caplog.text
+
+
 @pytest.mark.parametrize("live", ["auto-register"], indirect=True)
 def test_connect_automatically_registers_all_announced_projects(live):
     first, folder, marker, _ = live.enroll(bind=False)

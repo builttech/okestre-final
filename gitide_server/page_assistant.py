@@ -16,6 +16,11 @@ class HistoryItem(BaseModel):
 
 class PageRequest(BaseModel):
     page: str = Field(max_length=60)
+    agent_ref: str | None = Field(default=None,max_length=35)
+    agent_refs: list[str] = Field(default_factory=list,max_length=3)
+    team_mode: Literal["sequential","parallel","supervisor"] = "sequential"
+    confirmed_agent_plan: dict | None = None
+    agent_write: bool = Field(default=False,strict=True)
     canvas: CanvasContext | None = None
     document: DocumentContext | None = None
     prompt: str = Field(min_length=1, max_length=12000)

@@ -1,6 +1,6 @@
 {
   "name": "okestre-desktop",
-  "version": "1.10.15",
+  "version": "1.10.70",
   "private": true,
   "description": "Okestre Desktop para Windows",
   "author": "Okestre",
@@ -9,7 +9,7 @@
     "start": "electron .",
     "dev:web": ".venv-sdk\\Scripts\\python.exe okestre-web.py",
     "dev:builder": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-builder.ps1",
-    "build:documents": "esbuild scripts/documents-editor.mjs --bundle --minify --format=iife --target=chrome120 --outfile=gitide_server/static/documents-editor.bundle.js",
+    "build:documents": "node scripts/prepare-docmost-source.mjs && node scripts/build-documents.mjs",
     "build:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-electron.ps1",
     "pack:windows": "electron-builder --win --x64 --dir --publish never",
     "dist:windows": "electron-builder --win nsis --x64 --publish never",
@@ -41,12 +41,15 @@
     ],
     "win": {
       "icon": "resources/brand/okestre.ico",
+      "signExecutable": false,
       "target": [
         "nsis"
       ],
       "artifactName": "Okestre-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
+      "installerIcon": "resources/brand/okestre.ico",
+      "uninstallerIcon": "resources/brand/okestre.ico",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
@@ -73,6 +76,27 @@
     "esbuild": "0.28.2"
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "@braintree/sanitize-url": "7.1.2",
+    "@mantine/core": "9.9.0",
+    "@mantine/hooks": "9.9.0",
+    "@tabler/icons-react": "3.55.0",
+    "@tiptap/extension-color": "3.35.1",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/extension-subscript": "3.35.1",
+    "@tiptap/extension-superscript": "3.35.1",
+    "@tiptap/extension-text-align": "3.35.1",
+    "@tiptap/extension-text-style": "3.35.1",
+    "@tiptap/extension-typography": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "clsx": "2.1.1",
+    "date-fns": "4.4.0",
+    "electron-updater": "6.8.11",
+    "i18next": "27.2.11",
+    "katex": "0.19.1",
+    "nanoid": "6.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3",
+    "uuid": "14.0.3"
   }
 }

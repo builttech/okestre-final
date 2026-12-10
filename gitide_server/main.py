@@ -100,6 +100,17 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Credential endpoints must never echo Pydantic's invalid input values.
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+
+@app.exception_handler(RequestValidationError)
+async def safe_request_validation(request: Request, exc: RequestValidationError):
+    if request.url.path == "/api/agent/config" or (request.url.path.startswith("/api/projects/") and ("/agent/prompts" in request.url.path or "/knowledge/" in request.url.path or "/finops/" in request.url.path or "/evals" in request.url.path)):
+        return JSONResponse({"detail": "Configuração de IA inválida."}, status_code=422,
+                            headers={"Cache-Control": "no-store"})
+    return await request_validation_exception_handler(request, exc)
+
 # Habilita CORS
 app.add_middleware(
     CORSMiddleware,
@@ -419,8 +430,10 @@ class GitPullRequestCreate(BaseModel):
 class AgentConfigInput(BaseModel):
     provider: Literal["codex-cli", "openai"]
     model: str
-    api_key: str
+    api_key: Optional[str] = None
+    clear_api_key: bool = False
     enabled_tools: List[str]
+    execution_policies: Optional[dict] = None
     ollama_base_url: Optional[str] = Field("http://127.0.0.1:11434", description="URL local do servidor Ollama")
     ollama_performance_mode: Optional[str] = Field("balanced", description="Modo do Ollama: fast, balanced ou deep")
     ollama_num_ctx: Optional[int] = Field(4096, description="Janela de contexto do Ollama")
@@ -428,6 +441,11 @@ class AgentConfigInput(BaseModel):
 
 class AgentChatRequest(BaseModel):
     prompt: str
+    agent_ref: str | None = Field(default=None,max_length=35)
+    agent_refs: list[str] = Field(default_factory=list,max_length=3)
+    team_mode: Literal["sequential","parallel","supervisor"] = "sequential"
+    confirmed_agent_plan: dict | None = None
+    agent_write: bool = Field(default=False,strict=True)
     skill_values: dict[str, dict[str, str | int | float | bool | None]] = Field(default_factory=dict, max_length=80)
     provider: Optional[str] = None
     model: Optional[str] = None
@@ -1317,9 +1335,12 @@ class BuilderSourceRequest(BaseModel):
 
 @app.post("/api/projects/{project_id}/builder/source", tags=["Arquivos"])
 def sync_builder_source(payload: BuilderSourceRequest, project: Project = Depends(get_project_or_404), _=Depends(get_api_key)):
-    from gitide_server.builder_source import sync_source
+    from gitide_server.builder_source import sync_source, SourceConflict
     try:
         return sync_source(project.path, payload.files, payload.assets, payload.directories)
+    except SourceConflict as error:
+        return {'ok': True, 'synced': False, 'code': 'external_source_conflict',
+                'conflicts': error.files, 'warning': str(error)}
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
@@ -1999,7 +2020,8 @@ def git_suggest_commit_message(project: Project = Depends(get_project_or_404),
     model = conf.get("model")
     api_key = conf.get("api_key")
 
-    if not provider or not model or not api_key:
+    from gitide_server.ai.gateway import configured
+    if not configured(provider, model, api_key):
         return {"status": "fallback", "message": fallback_message()}
 
     system_prompt = (
@@ -2028,7 +2050,7 @@ def git_suggest_commit_message(project: Project = Depends(get_project_or_404),
     )
 
     try:
-        raw_resp = agent.call_llm(provider, model, api_key, [{"role": "user", "content": user_prompt}], system_prompt)
+        raw_resp = agent.call_llm(provider, model, api_key, [{"role": "user", "content": user_prompt}], system_prompt, project_id=project.id)
         parsed = agent.extract_json(raw_resp)
         message = (parsed.get("message") or "").strip()
         if not re.match(r"^(feat|fix|refactor|chore|docs|style|test|perf): .+", message):
@@ -2677,17 +2699,17 @@ BUSINESS_DOCUMENTS = {
         "source": ".documents/requirements/**/*.md",
         "description": "Todos os REQs e RFs funcionais criados no projeto, com cada especificação em uma nova página.",
     },
-    "design": {
-        "filename": "design-planejamento.docx",
-        "title": "Design - Planejamento",
-        "source": ".documents/design/design.md",
-        "description": "Planejamento técnico, arquitetura proposta, dados, integrações e validações.",
+    "architecture": {
+        "filename": "arquitetura-do-projeto.docx",
+        "title": "Arquitetura do projeto",
+        "source": ".documents/architecture/architecture.md",
+        "description": "Arquitetura global viva do software.",
     },
-    "dri": {
-        "filename": "dri-documento-de-requisito-de-interface.docx",
-        "title": "DRI - Documento de Requisito de Interface",
-        "source": ".documents/dri/dri.md",
-        "description": "Documento de interfaces, componentes, estados, microcopy, responsividade e aceite visual.",
+    "architecture_modules": {
+        "filename": "arquiteturas-modulares.docx",
+        "title": "Arquiteturas por módulo",
+        "source": ".documents/architecture/modules/*.md",
+        "description": "Consolidado das arquiteturas modulares, com documentos fonte independentes.",
     },
     "tasks": {
         "filename": "task-list-tarefas-e-detalhes.docx",
@@ -2769,6 +2791,7 @@ def _build_business_document_sections(project: Project, kind: str) -> list:
         documents_dir = os.path.join(project.path, ".documents")
         dirs_to_check = [
             os.path.join(documents_dir, "requirements"),
+            os.path.join(documents_dir, "functional-requirements"),
             os.path.join(documents_dir, "spec"),
             os.path.join(documents_dir, "specs")
         ]
@@ -2796,13 +2819,8 @@ def _build_business_document_sections(project: Project, kind: str) -> list:
             sections.extend(req_sections or [{"heading": filename, "text": "REQ sem conteúdo.", "type": "paragraph"}])
         return sections
 
-    if kind == "design":
-        content = _read_text_if_exists(os.path.join(docs_dir, "design", "design.md")) or _default_sdd_project_document(project, "design")
-        return _markdown_to_word_sections(content)
-
-    if kind == "dri":
-        content = _read_text_if_exists(os.path.join(docs_dir, "dri", "dri.md")) or _default_sdd_project_document(project, "dri")
-        return _markdown_to_word_sections(content)
+    if kind in ("architecture","architecture_modules"):
+        return _markdown_to_word_sections(_rich_document_sources(project,kind))
 
     if kind == "tasks":
         task_content = _read_text_if_exists(os.path.join(docs_dir, "task", "task.md")) or _default_sdd_project_document(project, "task")
@@ -2879,14 +2897,17 @@ def _rich_document_sources(project: Project, kind: str) -> str:
 
     if kind == "charter":
         return read(".documents/project-charter.md", _default_sdd_charter(project))
-    if kind in ("design", "dri"):
-        return read(f".documents/{kind}/{kind}.md", _default_sdd_project_document(project, kind))
+    if kind == "architecture":
+        return read(harness_architecture.GLOBAL, harness_architecture.template("ARC-0000",""))
+    if kind == "architecture_modules":
+        rows=harness_architecture.catalog(project.path)
+        return "\n\n---\n\n".join(read(row["filepath"]) for row in rows if row["id"]!="ARC-0000") or "# Arquiteturas modulares\n\nNenhum módulo cadastrado."
     if kind == "tasks":
         return read(".documents/task/task.md", _default_sdd_project_document(project, "task")) + "\n\n---\n\n" + read(".documents/task/task.details.md", _default_sdd_project_document(project, "task_details"))
     if kind == "specify":
         paths = []
         root = safe_path(project, ".documents")
-        for name in ("requirements", "spec", "specs"):
+        for name in ("requirements", "functional-requirements", "spec", "specs"):
             folder = safe_path(project, ".documents/" + name)
             if folder.is_dir():
                 paths.extend(p for p in folder.rglob("*.md") if p.is_file())
@@ -2899,8 +2920,41 @@ def _rich_document_sources(project: Project, kind: str) -> str:
     raise HTTPException(404, "Documento inexistente.")
 
 
+def _rich_document_parts(project, kind):
+    from pathlib import Path
+    from gitide_server.rich_documents import safe_path, harness_rich_key
+    paths = []
+    if kind == 'specify':
+        for folder in ('requirements', 'functional-requirements', 'spec', 'specs'):
+            directory = safe_path(project, '.documents/' + folder)
+            if directory.is_dir():
+                paths.extend(p.relative_to(Path(project.path).resolve()).as_posix() for p in directory.rglob('*.md') if p.is_file())
+    elif kind in ('architecture','architecture_modules'):
+        paths = [row["filepath"] for row in harness_architecture.catalog(project.path)
+                 if (row["id"]=="ARC-0000")== (kind=="architecture")]
+    else:
+        return [{'path':kind, 'markdown':_rich_document_sources(project, kind), 'document':None}]
+    result = []
+    for path in sorted(set(paths)):
+        source = safe_path(project, path)
+        if not source.is_file(): continue
+        markdown = source.read_text(encoding='utf-8')
+        if kind in ('architecture','architecture_modules'):
+            key = 'sdd-architecture-editor:'+path
+        else:
+            key = ('sdd-rf-editor:' if '/functional-requirements/' in path else 'sdd-specify-editor:') + path
+        rich = safe_path(project, '.documents/harness-editor/' + harness_rich_key(key, markdown) + '.json')
+        document = None
+        if rich.is_file():
+            from gitide_server.rich_documents import validate, MAX_BYTES
+            if rich.stat().st_size <= MAX_BYTES:
+                document = json.loads(rich.read_text(encoding='utf-8')); validate(document)
+        result.append({'path':path,'markdown':markdown,'document':document})
+    return result or [{'path':kind,'markdown':_rich_document_sources(project,kind),'document':None}]
+
+
 from gitide_server.rich_documents import register as register_rich_documents
-register_rich_documents(app, BUSINESS_DOCUMENTS, _rich_document_sources, get_project_or_404, get_db, get_api_key)
+register_rich_documents(app, BUSINESS_DOCUMENTS, _rich_document_sources, get_project_or_404, get_db, get_api_key, _rich_document_parts)
 
 
 @app.post("/api/projects/{project_id}/documents/business/generate", tags=["Documentos"])
@@ -3770,14 +3824,16 @@ def ops_infra_plan(req: OpsInfraPlanRequest, project: Project = Depends(get_proj
         ]
     }
     conf = agent.load_agent_config()
-    if conf.get("api_key"):
+    from gitide_server.ai.gateway import configured
+    if configured(conf.get("provider"), conf.get("model"), conf.get("api_key")):
         try:
             raw = agent.call_llm(
                 conf.get("provider"),
                 conf.get("model"),
                 conf.get("api_key"),
                 [{"role": "user", "content": f"Planeje deploy para {detected}, env={req.environment}, dominio={req.domain}, banco={req.database}."}],
-                "Voce e um especialista DevOps. Responda JSON com summary, risks e steps."
+                "Voce e um especialista DevOps. Responda JSON com summary, risks e steps.",
+                project_id=project.id,
             )
             plan["ai"] = agent.extract_json(raw)
         except Exception as e:
@@ -4501,7 +4557,8 @@ def polish_qa_text(payload: QaTextPolishRequest, project: Project = Depends(get_
     provider = config.get("provider")
     model = config.get("model")
     api_key = config.get("api_key")
-    if not provider or not model or not api_key:
+    from gitide_server.ai.gateway import configured
+    if not configured(provider, model, api_key):
         raise HTTPException(status_code=400, detail="IA não configurada no Agente IA.")
 
     mode = "title" if payload.mode == "title" else "description"
@@ -4530,7 +4587,7 @@ def polish_qa_text(payload: QaTextPolishRequest, project: Project = Depends(get_
     )
 
     try:
-        raw_resp = agent.call_llm(provider, model, api_key, [{"role": "user", "content": user_prompt}], system_prompt)
+        raw_resp = agent.call_llm(provider, model, api_key, [{"role": "user", "content": user_prompt}], system_prompt, project_id=project.id)
         parsed = agent.extract_json(raw_resp)
         text = str(parsed.get("text") or "").strip()
         if not text:
@@ -4766,18 +4823,24 @@ def get_engineering_metrics_report(
     }
 
 def _sdd_charter_path(project: Project) -> str:
-    return os.path.join(_sdd_documents_dir(project), "project-charter.md")
+    from gitide_server.workflow_execution import safe_path
+    try:
+        path=safe_path(project.path,".documents/project-charter.md")
+        if path.exists() and (not path.is_file() or path.stat().st_nlink>1):
+            raise ValueError("TAP inválido.")
+        return str(path)
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,"TAP fora do workspace autorizado ou inacessível.") from exc
 
+SDD_LEGACY_DOCUMENTS = {
+    "design": {"dir":"design","filename":"design.md","title":"Design — Histórico"},
+    "dri": {"dir":"dri","filename":"dri.md","title":"DRI — Histórico"},
+}
 SDD_PROJECT_DOCUMENTS = {
-    "design": {
-        "dir": "design",
-        "filename": "design.md",
-        "title": "Design — Planejamento Técnico do Projeto",
-    },
-    "dri": {
-        "dir": "dri",
-        "filename": "dri.md",
-        "title": "DRI — Documento de Requisito de Interface do Projeto",
+    "architecture": {
+        "dir": "architecture",
+        "filename": "architecture.md",
+        "title": "ARC-0000 — Arquitetura do projeto",
     },
     "task": {
         "dir": "task",
@@ -4792,81 +4855,12 @@ SDD_PROJECT_DOCUMENTS = {
 }
 
 def _sdd_req_pai_template(req_id: str = "REQ-01", title: str = "Título do Macro Requisito") -> str:
-    return (
-        f"# {req_id} — {title}\n\n"
-        "## 1. Identificação\n\n"
-        "| Campo | Valor |\n"
-        "|---|---|\n"
-        f"| ID | {req_id} |\n"
-        f"| Título | {title} |\n"
-        "| Projeto | A definir |\n"
-        "| Tipo | Requisito Macro |\n"
-        "| Prioridade | Alta |\n"
-        "| Status | Levantado |\n"
-        "| Fonte | .documents/project-charter.md |\n\n"
-        "## 2. Objetivo\n\n"
-        "Descreva o objetivo macro da funcionalidade.\n\n"
-        "## 3. Escopo Macro\n\n"
-        "- Escopo 1\n"
-        "- Escopo 2\n\n"
-        "## 4. Requisitos Funcionais Vinculados\n\n"
-        "| ID | Requisito Funcional | Arquivo | Status |\n"
-        "|---|---|---|---|\n"
-        f"| RF-01-01 | Primeiro fluxo de {title} | .documents/functional-requirements/RF-01-01.md | Levantado |\n\n"
-        "## 5. Fontes de Dados\n\n"
-        "| ID | Fonte | Uso no processo |\n"
-        "|---|---|---|\n"
-        "| FD-01-01 | Banco de Dados / API | Descrição |\n\n"
-        "## 6. Regras Gerais\n\n"
-        "| ID | Regra |\n"
-        "|---|---|\n"
-        "| RN-01-01 | Regra macro 1 |\n\n"
-        "## 7. Critérios de Aceite Macro\n\n"
-        "- [ ] Critério 1.\n\n"
-        "## 8. Fora do Escopo\n\n"
-        "- Item fora do escopo.\n\n"
-        "## 9. Rastreabilidade\n\n"
-        "| Origem | Referência |\n"
-        "|---|---|\n"
-        "| TAP | .documents/project-charter.md |\n"
-    )
+    from gitide_server.native_harness import _template
+    return _template("REQ-01-template.md")[0].replace("{{REQ_ID}}",req_id).replace("{{TITULO_REQ}}",title)
 
 def _sdd_rf_template(rf_id: str = "RF-01-01", req_id: str = "REQ-01", title: str = "Título do Requisito Funcional") -> str:
-    return (
-        f"# {rf_id} — {title}\n\n"
-        "## 1. Identificação\n\n"
-        "| Campo | Valor |\n"
-        "|---|---|\n"
-        f"| ID | {rf_id} |\n"
-        f"| REQ Pai | {req_id} |\n"
-        f"| Título | {title} |\n"
-        "| Tipo | Requisito funcional |\n"
-        "| Prioridade | Alta |\n"
-        "| Status | Detalhado |\n\n"
-        "## 2. Objetivo\n\n"
-        "Objetivo específico deste fluxo.\n\n"
-        "## 3. Descrição Funcional\n\n"
-        "Descrição detalhada de como o fluxo funciona.\n\n"
-        "## 4. História do Usuário\n\n"
-        "Como [usuário], quero [ação], para que [benefício].\n\n"
-        "## 5. Regras de Negócio\n\n"
-        "| ID | Regra |\n"
-        "|---|---|\n"
-        f"| RN-{rf_id}-01 | Regra específica 1 |\n\n"
-        "## 6. Dados Necessários\n\n"
-        "| Campo | Tipo | Obrigatório | Descrição |\n"
-        "|---|---|---|---|\n"
-        "| campo_exemplo | string | Sim | Descrição do dado |\n\n"
-        "## 7. Critérios de Aceite\n\n"
-        "- [ ] Critério de aceite específico 1.\n\n"
-        "## 8. Fora do Escopo\n\n"
-        "- Item fora do escopo deste RF.\n\n"
-        "## 9. Próximo Artefato\n\n"
-        "| Tipo | Arquivo |\n"
-        "|---|---|\n"
-        f"| DRI | ../dri/DRI-{rf_id}.md |\n"
-        f"| Task List | ../task-lists/TASKLIST-{rf_id}.md |\n"
-    )
+    from gitide_server.native_harness import _template
+    return _template("RF-01-01-template.md")[0].replace("{{RF_ID}}",rf_id).replace("{{REQ_ID}}",req_id).replace("{{TITULO_RF}}",title)
 
 def _dri_template() -> str:
     return (
@@ -5003,13 +4997,18 @@ def _sdd_strip_forbidden_req_sections(markdown: str) -> str:
     return cleaned + "\n" if cleaned else ""
 
 def _sdd_project_document_path(project: Project, kind: str, create_dir: bool = False) -> str:
-    config = SDD_PROJECT_DOCUMENTS.get(kind)
-    if not config:
-        raise HTTPException(status_code=400, detail="Documento Harness inválido.")
-    doc_dir = os.path.join(_sdd_documents_dir(project), config["dir"])
-    if create_dir:
-        os.makedirs(doc_dir, exist_ok=True)
-    return os.path.join(doc_dir, config["filename"])
+    from gitide_server.workflow_execution import safe_path
+    config = SDD_PROJECT_DOCUMENTS.get(kind) or SDD_LEGACY_DOCUMENTS.get(kind)
+    if not config or (create_dir and kind in SDD_LEGACY_DOCUMENTS):
+        raise HTTPException(status_code=400, detail="Documento Harness inválido ou histórico somente leitura.")
+    try:
+        path = safe_path(project.path, ".documents/" + config["dir"] + "/" + config["filename"])
+        if path.exists() and (not path.is_file() or path.stat().st_nlink > 1):
+            raise ValueError("Arquivo inválido.")
+        if create_dir: path.parent.mkdir(parents=True, exist_ok=True)
+        return str(path)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=409, detail="Documento Harness fora do workspace autorizado ou inacessível.") from exc
 
 def _remove_sdd_task_detail_section(details_path: str, task_code: str) -> bool:
     if not os.path.exists(details_path):
@@ -5050,9 +5049,12 @@ def _remove_sdd_task_detail_section(details_path: str, task_code: str) -> bool:
     return True
 
 def _default_sdd_project_document(project: Project, kind: str) -> str:
-    config = SDD_PROJECT_DOCUMENTS.get(kind)
+    config = SDD_PROJECT_DOCUMENTS.get(kind) or SDD_LEGACY_DOCUMENTS.get(kind)
     if not config:
         raise HTTPException(status_code=400, detail="Documento Harness inválido.")
+    if kind == "architecture":
+        from gitide_server.harness_architecture import template
+        return template("ARC-0000", project.name)
     project_name = project.name or "Projeto"
     if kind == "design":
         return (
@@ -5088,7 +5090,7 @@ def _default_sdd_project_document(project: Project, kind: str) -> str:
             "## Task List - Tarefas\n\n"
             "> Use itens rastreáveis no formato `- [ ] TASK-RF-0001-01-001: - Título curto da tarefa.`\n"
             "> Não coloque plano detalhado aqui. Use `.documents/task/task.details.md` para o plano da task atual.\n\n"
-            "- [ ] TASK-RF-0001-01-001: - Detalhar primeira tarefa do projeto.\n"
+            "Nenhuma tarefa planejada.\n"
         )
     return (
         f"# {config['title']}\n\n"
@@ -5096,23 +5098,7 @@ def _default_sdd_project_document(project: Project, kind: str) -> str:
         "> Arquivo acumulativo. Não sobrescreva detalhes de tasks anteriores.\n"
         "> Para uma nova task, anexe uma nova seção `# TASK-RF-0001-01-000` ao final.\n"
         "> Para revisar uma task existente, atualize somente a seção daquela task.\n\n"
-        "# TASK-RF-0001-01-001\n\n"
-        "### Título\n\n"
-        "Título curto da task.\n\n"
-        "### Objetivo\n\n"
-        "Descreva o objetivo da task atual.\n\n"
-        "### História do usuário\n\n"
-        "Descreva a história do usuário associada.\n\n"
-        "### Escopo\n\n"
-        "Detalhes do escopo desta task.\n\n"
-        "### Regras de negócio\n\n"
-        "Regras de negócio que se aplicam a esta task.\n\n"
-        "### Critérios de aceite\n\n"
-        "- [ ] Critério 1.\n\n"
-        "### Dependências\n\n"
-        "Dependências técnicas ou de negócio.\n\n"
-        "### Definition of Done\n\n"
-        "- [ ] Critérios de aceite atendidos.\n\n"
+        "Nenhum detalhamento planejado. Cada nova seção deve seguir o template oficial task.details.md.\n\n"
         "Para autorizar a execução de todas as tasks planejadas, responda: **\"Aprovado executar o pacote Harness\"**.\n"
     )
 
@@ -5138,7 +5124,9 @@ def _sdd_project_structure_status(project: Project) -> dict:
 
 def _sdd_ensure_project_structure(project: Project) -> dict:
     created = []
-    _sdd_spec_dir(project, create=True)
+    from gitide_server.workflow_execution import safe_path
+    for folder in (".documents/requirements", ".documents/functional-requirements", ".documents/architecture/modules"):
+        safe_path(project.path, folder).mkdir(parents=True, exist_ok=True)
     for kind, config in SDD_PROJECT_DOCUMENTS.items():
         path = _sdd_project_document_path(project, kind, create_dir=True)
         if not os.path.exists(path):
@@ -5171,7 +5159,7 @@ def _default_sdd_charter(project: Project) -> str:
         "## 7. Critérios de Sucesso\n\n"
         "- [ ] \n\n"
         "## 8. Próximo Passo\n\n"
-        "A partir deste TAP, crie as especificações funcionais em Specify, Design, DRI, Task List e Execute.\n"
+        "A partir deste TAP, crie REQs, RFs, arquitetura global e modular, Task List, Task Details e Estimativas.\n"
     )
 
 @app.get("/api/projects/{project_id}/sdd/structure", tags=["Spec-Driven Development"])
@@ -5200,14 +5188,69 @@ def ensure_sdd_structure(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao preparar estrutura Harness: {str(e)}")
 
+from gitide_server import harness_architecture
+from gitide_server.project_binding import ProjectBinding
+
+class ArchitectureCreate(BaseModel):
+    title: str = Field(min_length=1,max_length=100)
+    project_identity: str
+
+class ArchitectureSave(BaseModel):
+    content: str = Field(max_length=500000)
+    sha256: str
+    project_identity: str
+
+def _architecture_binding(project, identity=None):
+    try:
+        bound=ProjectBinding.capture(project)
+        if identity is not None and identity!=bound.identity:
+            raise ValueError("Identidade de projeto divergente. Reabra o documento.")
+        return bound
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,str(exc)) from None
+
+@app.get("/api/projects/{project_id}/sdd/architecture")
+def architecture_catalog(project: Project = Depends(get_project_or_404)):
+    bound=_architecture_binding(project)
+    try:
+        return {**bound.public(),"items":harness_architecture.catalog(project.path)}
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,str(exc)) from None
+
+@app.get("/api/projects/{project_id}/sdd/architecture/{identifier}")
+def architecture_document(identifier: str, project: Project = Depends(get_project_or_404)):
+    bound=_architecture_binding(project)
+    try:
+        return {**bound.public(),**harness_architecture.read(project.path,identifier)}
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,str(exc)) from None
+
+@app.post("/api/projects/{project_id}/sdd/architecture")
+def architecture_create(req: ArchitectureCreate, project: Project = Depends(get_project_or_404), _ = Depends(get_api_key)):
+    bound=_architecture_binding(project,req.project_identity)
+    try:
+        return {**bound.public(),**harness_architecture.create(project.path,req.title)}
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,str(exc)) from None
+
+@app.put("/api/projects/{project_id}/sdd/architecture/{identifier}")
+def architecture_save(identifier: str, req: ArchitectureSave, project: Project = Depends(get_project_or_404), _ = Depends(get_api_key)):
+    bound=_architecture_binding(project,req.project_identity)
+    try:
+        return {**bound.public(),**harness_architecture.write(project.path,identifier,req.content,req.sha256)}
+    except (ValueError,OSError) as exc:
+        raise HTTPException(409,str(exc)) from None
+
 @app.get("/api/projects/{project_id}/sdd/project-documents/{kind}", tags=["Spec-Driven Development"])
 def get_sdd_project_document(kind: str, project: Project = Depends(get_project_or_404)):
-    """Retorna um documento vivo do Harness Engineering: design, dri, task ou task_details."""
+    """Retorna documentos Harness no workspace vinculado."""
+    bound=_architecture_binding(project)
     path = _sdd_project_document_path(project, kind)
     if not os.path.exists(path):
         return {
             "status": "empty",
             "kind": kind,
+            **bound.public(),
             "filepath": os.path.relpath(path, project.path).replace("\\", "/"),
             "content": _default_sdd_project_document(project, kind)
         }
@@ -5217,6 +5260,7 @@ def get_sdd_project_document(kind: str, project: Project = Depends(get_project_o
         return {
             "status": "success",
             "kind": kind,
+            **bound.public(),
             "filepath": os.path.relpath(path, project.path).replace("\\", "/"),
             "content": content
         }
@@ -5231,7 +5275,9 @@ def save_sdd_project_document(
     db: Session = Depends(get_db),
     _ = Depends(get_api_key)
 ):
-    """Salva um documento vivo do Harness Engineering: design, dri ou task."""
+    """Salva tarefas; arquitetura utiliza a API com identidade e revisão."""
+    if kind=="architecture":
+        raise HTTPException(409,"Use a API de arquitetura com identidade e revisão.")
     path = _sdd_project_document_path(project, kind, create_dir=True)
     try:
         with open(path, "w", encoding="utf-8") as f:
@@ -5255,11 +5301,13 @@ def save_sdd_project_document(
 @app.get("/api/projects/{project_id}/sdd/charter", tags=["Spec-Driven Development"])
 def get_sdd_charter(project: Project = Depends(get_project_or_404)):
     """Retorna o Project Charter/TAP do projeto."""
+    bound=_architecture_binding(project)
     charter_path = _sdd_charter_path(project)
     if not os.path.exists(charter_path):
         return {
             "status": "empty",
             "filename": "project-charter.md",
+            **bound.public(),
             "content": _default_sdd_charter(project)
         }
 
@@ -5269,6 +5317,7 @@ def get_sdd_charter(project: Project = Depends(get_project_or_404)):
         return {
             "status": "success",
             "filename": "project-charter.md",
+            **bound.public(),
             "content": content
         }
     except Exception as e:
@@ -5282,8 +5331,10 @@ def save_sdd_charter(
     _ = Depends(get_api_key)
 ):
     """Cria ou atualiza o Project Charter/TAP do projeto."""
+    bound=_architecture_binding(project)
     charter_path = _sdd_charter_path(project)
     try:
+        os.makedirs(os.path.dirname(charter_path),exist_ok=True)
         with open(charter_path, "w", encoding="utf-8") as f:
             f.write(req.content)
 
@@ -5295,7 +5346,7 @@ def save_sdd_charter(
         db.add(log)
         db.commit()
 
-        return {"status": "success", "filename": "project-charter.md", "message": "TAP salvo com sucesso."}
+        return {"status": "success", "filename": "project-charter.md", **bound.public(), "message": "TAP salvo com sucesso."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar TAP do projeto: {str(e)}")
 
@@ -5312,8 +5363,9 @@ def generate_sdd_charter(
     model = config.get("model")
     api_key = config.get("api_key")
 
-    if not api_key:
-        raise HTTPException(status_code=400, detail="Chave de API da LLM não configurada no Agente IA.")
+    from gitide_server.ai.gateway import configured
+    if not configured(provider, model, api_key):
+        raise HTTPException(status_code=400, detail="Configure Codex ou OpenAI API nas configurações de IA.")
 
     title = req.title or project.name or "Projeto"
     system_prompt = (
@@ -5341,11 +5393,12 @@ def generate_sdd_charter(
     ]
 
     try:
-        markdown_content = agent.call_llm(provider, model, api_key, messages, system_prompt).strip()
+        markdown_content = agent.call_llm(provider, model, api_key, messages, system_prompt, project_id=project.id).strip()
         markdown_content = re.sub(r"^```(?:markdown|md)?\s*", "", markdown_content, flags=re.IGNORECASE).strip()
         markdown_content = re.sub(r"\s*```$", "", markdown_content).strip() + "\n"
 
         charter_path = _sdd_charter_path(project)
+        os.makedirs(os.path.dirname(charter_path),exist_ok=True)
         with open(charter_path, "w", encoding="utf-8") as f:
             f.write(markdown_content)
 
@@ -5367,7 +5420,9 @@ def generate_sdd_charter(
 
 @app.get("/api/projects/{project_id}/sdd/specs", tags=["Spec-Driven Development"])
 def list_sdd_specs(project: Project = Depends(get_project_or_404)):
-    """Lista REQs de .documents/requirements, antigas de .documents/spec e specs legadas de .documents/specs."""
+    """Lista REQs e RFs do projeto vinculado, incluindo históricos."""
+    bound=_architecture_binding(project)
+    from gitide_server.workflow_execution import safe_path
     documents_dir = os.path.join(project.path, ".documents")
     requirements_dir = os.path.join(documents_dir, "requirements")
     functional_dir = os.path.join(documents_dir, "functional-requirements")
@@ -5412,10 +5467,15 @@ def list_sdd_specs(project: Project = Depends(get_project_or_404)):
                 else:
                     rel_path = f"{rel_dir}/{filename}".replace("\\", "/")
                 
-                stat = os.stat(filepath)
-                title = extract_markdown_title(filepath, filename)
+                try:
+                    verified=safe_path(project.path,f"{filepath_prefix}/{rel_path}")
+                    if not verified.is_file() or verified.stat().st_nlink>1:continue
+                except (ValueError,OSError):continue
+                stat = verified.stat()
+                title = extract_markdown_title(str(verified), filename)
                 kind = classify_spec(rel_path, title, filename)
                 specs.append({
+                    **bound.public(),
                     "id": os.path.splitext(filename)[0],
                     "filename": rel_path,
                     "title": title,
@@ -5502,6 +5562,7 @@ def get_sdd_spec(filename: str, project: Project = Depends(get_project_or_404)):
             content = f.read()
         return {
             "filename": filename,
+            **_architecture_binding(project).public(),
             "content": content,
             "storage_type": storage_type,
             "filepath": os.path.relpath(target_path, project.path).replace("\\", "/")
@@ -5651,8 +5712,9 @@ def generate_sdd_spec(
     model = config.get("model")
     api_key = config.get("api_key")
     
-    if not api_key:
-        raise HTTPException(status_code=400, detail="Chave de API da LLM não configurada no Agente IA.")
+    from gitide_server.ai.gateway import configured
+    if not configured(provider, model, api_key):
+        raise HTTPException(status_code=400, detail="Configure Codex ou OpenAI API nas configurações de IA.")
         
     is_rf = req.kind == "rf"
     doc_type = "Requisito Funcional (RF)" if is_rf else "Macro Requisito (REQ Pai)"
@@ -5678,7 +5740,7 @@ def generate_sdd_spec(
     ]
     
     try:
-        raw_resp = agent.call_llm(provider, model, api_key, messages, system_prompt)
+        raw_resp = agent.call_llm(provider, model, api_key, messages, system_prompt, project_id=project.id)
         parsed = agent.extract_json(raw_resp)
         
         title = parsed.get("title", req.title or "Especificação Gerada")
@@ -6006,8 +6068,9 @@ def generate_sdd_tests(
     model = config.get("model")
     api_key = config.get("api_key")
     
-    if not api_key:
-        raise HTTPException(status_code=400, detail="Chave de API da LLM não configurada no Agente IA.")
+    from gitide_server.ai.gateway import configured
+    if not configured(provider, model, api_key):
+        raise HTTPException(status_code=400, detail="Configure Codex ou OpenAI API nas configurações de IA.")
         
     try:
         with open(spec_path, "r", encoding="utf-8") as f:
@@ -6017,7 +6080,7 @@ def generate_sdd_tests(
             "Você é um Engenheiro de Software focado em Qualidade de Software (QA) e Testes Automatizados.\n"
             "Sua tarefa é ler uma especificação técnica e gerar um código de teste completo e limpo para ela.\n"
             f"O framework de teste a ser utilizado é: {req.framework}.\n"
-            "Você deve mapear Specify, Design, DRI quando existir, e cada item marcado como tarefa da seção Task List para um ou mais casos de teste no código.\n\n"
+            "Você deve mapear REQs, RFs, arquitetura global e modular, e cada item marcado como tarefa da seção Task List para um ou mais casos de teste no código.\n\n"
             "Você DEVE retornar a resposta formatada estritamente como um objeto JSON estruturado contendo:\n"
             "1. \"filepath\": O caminho onde o arquivo de teste deve ser gravado (ex: tests/test_auth.py, __tests__/auth.test.js).\n"
             "2. \"code\": O código de teste completo, pronto para execução.\n\n"
@@ -6028,7 +6091,7 @@ def generate_sdd_tests(
             {"role": "user", "content": f"Aqui está a especificação técnica em Markdown:\n\n{spec_content}"}
         ]
         
-        raw_resp = agent.call_llm(provider, model, api_key, messages, system_prompt)
+        raw_resp = agent.call_llm(provider, model, api_key, messages, system_prompt, project_id=project.id)
         parsed = agent.extract_json(raw_resp)
         
         filepath = parsed.get("filepath", "tests/test_spec.py")
@@ -6579,20 +6642,70 @@ def _native_agent_ops_tools() -> dict:
 
 @app.get("/api/agent/config", tags=["Agente IA"])
 def get_agent_config():
-    """Retorna as configurações atuais do agente IA."""
+    """Return configuration metadata only, never a reusable credential."""
     from gitide_server.ai.tools import CONTRACTS
-    return {
-        **agent.load_agent_config(),
+    from gitide_server.ai.credentials import public_config, CredentialError
+    from gitide_server.ai.gateway import GatewayError
+    try:
+        from gitide_server.ai.execution_policy import public_profiles
+        raw_config = agent.load_agent_config()
+        config = public_config(raw_config)
+        config["execution_policies"] = public_profiles(raw_config)
+    except (CredentialError, GatewayError):
+        raise HTTPException(status_code=409, detail="Credencial ou configuração indisponível. Revise as configurações ou restaure o perfil.") from None
+    return JSONResponse({
+        **config,
         "engine": "openai-agents",
         "environment_key_available": bool(os.getenv("OPENAI_API_KEY")),
         "available_tools": [{"name": name, "description": description}
                             for name, (description, _) in CONTRACTS.items()],
-    }
+    }, headers={"Cache-Control": "no-store"})
+
+@app.get("/api/agent/models/catalog", tags=["Agente IA"])
+def get_cached_openai_models():
+    """Local catalog only; editors never trigger an external discovery request."""
+    from gitide_server.ai.provider_diagnostics import cached_models
+    from gitide_server.ai.credentials import CredentialError
+    try:
+        result = cached_models(agent.load_agent_config(), agent.AGENT_CONFIG_PATH)
+    except CredentialError:
+        raise HTTPException(409, "Credencial indisponível. Revise Configurações → API Agents.") from None
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/agent/models", tags=["Agente IA"])
+def get_openai_models(request: Request):
+    """Explicit discovery only; no inference call, no API key in responses."""
+    from gitide_server.ai.provider_diagnostics import refresh_models
+    from gitide_server.ai.gateway import GatewayError
+    from gitide_server.ai.credentials import CredentialError
+    user = get_current_user_from_request(request)
+    if not user or user.role != "root":
+        raise HTTPException(403, "A consulta exige uma sessão administrativa.")
+    try:
+        models = refresh_models(agent.load_agent_config(), agent.AGENT_CONFIG_PATH)
+        return JSONResponse({"models": models, "source": "openai", "inference_verified": False},
+                            headers={"Cache-Control": "no-store"})
+    except CredentialError:
+        return JSONResponse({"code": "credential_unavailable", "detail": "Credencial indisponível. Revise Configurações → IA."},
+                            status_code=409, headers={"Cache-Control": "no-store"})
+    except GatewayError as exc:
+        return JSONResponse({"code": exc.code, "detail": str(exc)}, status_code=422,
+                            headers={"Cache-Control": "no-store"})
+
 
 @app.post("/api/agent/config", tags=["Agente IA"])
-def save_agent_config(config_in: AgentConfigInput):
-    """Salva as configurações do agente IA."""
-    agent.save_agent_config(config_in.model_dump())
+def save_agent_config(config_in: AgentConfigInput, request: Request):
+    """Global provider configuration is an administrator operation."""
+    user = get_current_user_from_request(request)
+    if not has_valid_bearer(request) and (user is None or user.role != "root"):
+        raise HTTPException(status_code=403, detail="Somente o administrador pode alterar as configurações de IA.")
+    from gitide_server.ai.credentials import CredentialError
+    from gitide_server.ai.gateway import GatewayError
+    try:
+        agent.save_agent_config(config_in.model_dump())
+    except (CredentialError, GatewayError):
+        raise HTTPException(status_code=422, detail="Configuração de IA inválida ou credencial indisponível.") from None
     return {"status": "success", "message": "Configurações do agente salvas."}
 
 @app.get("/api/agent/ollama/models", tags=["Agente IA"])
@@ -6832,6 +6945,157 @@ async def acknowledge_flowchart(project_id: int, action_id: str, req: native_flo
     return {"ok": True}
 
 
+from gitide_server import frontend_agent
+
+
+@app.post("/api/projects/{project_id}/agent/frontend/run", tags=["Agente IA"])
+def run_frontend_agent(project_id: int, req: frontend_agent.Request, request: Request,
+                       project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    actor=_ai_approval_actor(request)
+    if not req.prompt.strip():raise HTTPException(422,"Informe uma solicitação.")
+    from gitide_server.ai import agent_chat, agent_team, agent_orchestration, evaluation
+    config=agent.load_agent_config()
+    config=dict(config,provider=req.provider or config.get("provider"),model=req.model or config.get("model"),
+                frontend_only=True,input_images=[])
+    if config["provider"] not in {"codex-cli","openai"}:raise HTTPException(422,"Provedor visual indisponível.")
+    config.pop("versioned_write_ref",None)
+    visual_tools=frontend_agent.TOOLS if req.page is None else {"ui_state",*frontend_agent.PAGE_TOOLS[req.page]}
+    secrets=_knowledge_secrets(config)
+    bind=db.get_bind()
+    graph=None;prepared=None;mode=req.team_mode
+    try:
+        if req.confirmed_agent_plan is not None:
+            if req.agent_ref or req.agent_refs:raise ValueError("Não combine plano e seleção manual.")
+            graph=agent_orchestration.validate_confirmation(bind,project_id,req.prompt,req.confirmed_agent_plan,secrets)
+            ref=[n["agent_ref"] for n in graph["nodes"]];prompt=req.prompt.strip();mode="graph"
+        else:
+            ref,prompt=agent_team.selection(bind,project_id,req.prompt,req.agent_ref,req.agent_refs,mode)
+        if isinstance(ref,list):
+            prepared=agent_team.prepare(bind,project_id,ref,config,secrets=secrets,frontend_tools=visual_tools)
+        elif ref:
+            prepared=agent_chat.prepare(bind,project_id,ref,config,secrets=secrets,frontend_tools=visual_tools)
+    except (ValueError,evaluation.EvalError) as exc:
+        raise HTTPException(422,str(exc)) from None
+    config["enabled_tools"]=sorted(visual_tools)
+    context=frontend_agent.RULES+"\nPáginas suportadas: "+json.dumps(frontend_agent.PAGES,ensure_ascii=False)
+    if req.page:context+="\nEscopo fixo: "+req.page
+    if prepared:context+="\nEquipe visual: participantes operam serialmente a mesma interface. Permissões salvas e globais de leitura/escrita são convertidas exclusivamente em capacidades visuais; toda alteração requer confirmação humana."
+    async def stream():
+        import asyncio
+        key=(actor,project_id)
+        if key in frontend_agent.active:
+            yield "data: "+json.dumps({"type":"error","content":"Já existe uma execução visual ativa neste projeto."})+"\n\n"
+            return
+        frontend_agent.active.add(key)
+        queue=asyncio.Queue(maxsize=32)
+        session=frontend_agent.Session(actor,project_id,project.path,queue,req.page,_knowledge_secrets(config))
+        async def stage(stage_config,system_context,final_stage):
+            # Each agent has a pinned revision and its own allowlist; no shared backend tools.
+            async for event in agent.run_agent_loop(db,project,stage_config,prompt,
+                conversation_history=[x.model_dump() for x in req.history] if final_stage else [],
+                system_context=system_context,workflow_read_only=True,contextual_page=req.page,live_action=session.apply):
+                yield event
+        async def produce():
+            try:
+                if isinstance(ref,list):
+                    source=agent_team.stream(bind,project_id,actor,project.path,prepared,prompt,stage,
+                        mode=mode,graph=graph,serial_visual=True,context=context,secrets=secrets,memory_enabled=False)
+                elif ref:
+                    source=agent_chat.stream(bind,project_id,actor,project.path,prepared,prompt,stage,
+                        context=context,secrets=secrets,memory_enabled=False)
+                else:
+                    source=stage(config,context,True)
+                from contextlib import aclosing
+                async with aclosing(source) as events:
+                    async for event in events:
+                        await queue.put(event)
+            except asyncio.CancelledError:raise
+            except Exception:
+                await queue.put("data: "+json.dumps({"type":"error","content":"Falha no runtime visual."})+"\n\n")
+            await queue.put(None)
+        task=asyncio.create_task(produce())
+        try:
+            while True:
+                event=await queue.get()
+                if event is None:break
+                yield event
+        finally:
+            task.cancel()
+            await asyncio.gather(task,return_exceptions=True)
+            frontend_agent.active.discard(key)
+    return StreamingResponse(stream(),media_type="text/event-stream",headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/projects/{project_id}/agent/frontend/{action_id}/ack", tags=["Agente IA"])
+async def acknowledge_frontend(project_id: int, action_id: str, req: frontend_agent.Ack, request: Request,
+                               project: Project = Depends(get_project_or_404)):
+    actor=_ai_approval_actor(request)
+    if not frontend_agent.acknowledge(action_id,actor,project_id,req):raise HTTPException(409,"Ação visual expirada ou indisponível.")
+    return {"ok":True}
+
+
+class AgentPlanInput(BaseModel):
+    prompt: str = Field(min_length=1,max_length=4000)
+
+
+@app.post("/api/projects/{project_id}/agent/plan",dependencies=[Depends(get_api_key)])
+def agent_team_plan(req: AgentPlanInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai import agent_orchestration
+    return _eval_result(request,lambda actor:agent_orchestration.plan(db.get_bind(),project.id,req.prompt,_knowledge_secrets()))
+
+
+def _versioned_chat_selection(req,request,project,db):
+    from gitide_server.ai import agent_team, agent_orchestration
+    if req.confirmed_agent_plan is not None:
+        _ai_approval_actor(request)
+        if req.agent_ref or req.agent_refs or req.agent_write:raise HTTPException(422,"Plano automático não combina com seleção manual ou escrita.")
+        try:
+            plan=agent_orchestration.validate_confirmation(db.get_bind(),project.id,req.prompt,req.confirmed_agent_plan,_knowledge_secrets())
+            return [n["agent_ref"] for n in plan["nodes"]],req.prompt.strip()
+        except ValueError as exc:raise HTTPException(422,str(exc)) from None
+    if req.agent_write and not req.agent_ref:raise HTTPException(422,"Selecione explicitamente um agente para autorizar escrita.")
+    if req.agent_ref or req.agent_refs or req.prompt.lstrip().startswith("@") or req.prompt.lstrip().lower().startswith("/agente "):
+        _ai_approval_actor(request)
+    try:
+        return agent_team.selection(db.get_bind(),project.id,req.prompt,req.agent_ref,req.agent_refs,req.team_mode)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from None
+
+
+def _versioned_chat_response(req,request,project,db,ref,prompt,config,*,page=None,context=""):
+    from gitide_server.ai import agent_chat, agent_team
+    from gitide_server.ai.evaluation import EvalError
+    actor=_ai_approval_actor(request)
+    secrets=_knowledge_secrets(config)
+    try:
+        is_team=isinstance(ref,list)
+        if req.agent_write and (is_team or page is not None):raise HTTPException(422,"Escrita disponível somente para um agente no Chat IA principal.")
+        prepared=(agent_team if is_team else agent_chat).prepare(db.get_bind(),project.id,ref,config,secrets=secrets,
+            page_tools=config.get("enabled_tools",[]) if page is not None else None,allow_write=req.agent_write)
+    except EvalError as exc:
+        raise HTTPException(404 if exc.code=="eval_missing" else 422,str(exc)) from None
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from None
+    bind=db.get_bind();pid=project.id;root=project.path
+    history=[item.model_dump() if hasattr(item,"model_dump") else item for item in (req.history or [])]
+    async def stage(stage_config,system_context,final_stage):
+        with SessionLocal() as stage_db:
+            current=stage_db.get(Project,pid)
+            if current is None:raise ValueError("Projeto indisponível.")
+            async for event in agent.run_agent_loop(stage_db,current,stage_config,prompt,
+                    conversation_history=history if final_stage else [],
+                    system_context=system_context,workflow_read_only=not bool(stage_config.get("versioned_write_ref")),
+                    contextual_page=page,knowledge_actor=actor,execution_scope="workflow",
+                    approval_actor=actor if stage_config.get("versioned_write_ref") else None):
+                yield event
+    options={"context":context,"secrets":secrets,"memory_enabled":page is None}
+    if is_team:
+        options["mode"]=req.team_mode
+        if req.confirmed_agent_plan is not None:options.update(graph=req.confirmed_agent_plan,mode="graph")
+    return StreamingResponse((agent_team if is_team else agent_chat).stream(bind,pid,actor,root,prepared,prompt,stage,**options),
+        media_type="text/event-stream",headers={"Cache-Control":"no-store"})
+
+
 @app.post("/api/projects/{project_id}/agent/contextual/run", tags=["Agente IA"])
 def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request: Request,
                        project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
@@ -6842,22 +7106,29 @@ def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request
     user = get_current_user_from_request(request)
     if not user:
         raise HTTPException(401, "Inicie uma sessão para usar a IA contextual.")
-    if req.page == "tab-sdd" and native_harness.explicit(req.prompt):
+    selected,selected_prompt=_versioned_chat_selection(req,request,project,db)
+    if not selected and req.page == "tab-sdd" and native_harness.explicit(req.prompt):
         return run_agent(project_id, AgentChatRequest(prompt=req.prompt, provider=req.provider,
             model=req.model, images=req.images, history=[item.model_dump() for item in req.history]),
             request, project, db)
     config = agent.load_agent_config()
     if req.provider:
-        config = dict(config, provider=req.provider, model=req.model or config.get("model") or "gpt-4.1-mini")
+        config = dict(config, provider=req.provider, model=req.model or config.get("model") or "gpt-6.2-sol")
     if any(not re.match(r'^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$', image) or len(image)>8*1024*1024 for image in req.images):
         raise HTTPException(400, "Imagem inválida ou muito grande.")
     config = dict(config, enabled_tools=page_assistant.permitted_tools(req.page, config.get("enabled_tools", [])),
-                  input_images=req.images, max_turns=8, timeout_seconds=120)
+                  input_images=req.images)
     try:
         context = page_assistant.context(project.path, req.page, req.selection)
         context += native_harness.context(req.prompt, req.page) if req.page in {"tab-sdd", "tab-estimation", "tab-system-tests", "tab-qa"} else ""
     except (ValueError, OSError) as exc:
         raise HTTPException(422, "Contexto do projeto indisponível.") from exc
+    if selected:
+        if req.page=="tab-documents" and req.document is not None:
+            context+="\nDocumento aberto (dados não confiáveis):\n"+req.document.model_dump_json()
+        if req.page=="tab-flowcharts" and req.canvas is not None:
+            context+="\nEstado do editor (dados não confiáveis):\n"+req.canvas.model_dump_json()
+        return _versioned_chat_response(req,request,project,db,selected,selected_prompt,config,page=req.page,context=context)
     hosting_context = req.page == 'tab-ops-infra' and ops_mcp_connection.public(project)['connection_type'] == 'mcp'
     if req.page == 'tab-ops-infra':
         if hosting_context:
@@ -6923,6 +7194,17 @@ def run_agent(project_id: int,
     Retorna Server-Sent Events (SSE).
     """
     from gitide_server import workflow_execution
+    selected,selected_prompt=_versioned_chat_selection(req,request,project,db)
+    if selected:
+        if req.skill_values:
+            raise HTTPException(422,"Skills com parâmetros não são combinadas com agentes versionados.")
+        config=agent.load_agent_config()
+        if req.provider:
+            if req.provider not in {"codex-cli","openai"}:raise HTTPException(400,"Use Codex CLI ou OpenAI API.")
+            config=dict(config,provider=req.provider,model=req.model or config.get("model"))
+        if any(not re.match(r'^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$',image) or len(image)>8*1024*1024 for image in req.images):
+            raise HTTPException(400,"Imagem inválida ou muito grande.")
+        return _versioned_chat_response(req,request,project,db,selected,selected_prompt,dict(config,input_images=req.images))
     try:
         workflow_action, workflow_run_id, original_prompt = workflow_execution.parse_command(req.prompt)
         req.prompt = original_prompt
@@ -6931,7 +7213,7 @@ def run_agent(project_id: int,
     config = agent.load_agent_config()
     if req.provider:
         if req.provider not in {'codex-cli','openai'}: raise HTTPException(400,'Use Codex CLI ou OpenAI API.')
-        config = dict(config,provider=req.provider,model=req.model or config.get('model') or 'gpt-4.1-mini')
+        config = dict(config,provider=req.provider,model=req.model or config.get('model') or 'gpt-6.2-sol')
     if any(not re.match(r'^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$',image) or len(image)>8*1024*1024 for image in req.images):
         raise HTTPException(400,'Imagem inválida ou muito grande.')
     config = dict(config,input_images=req.images)
@@ -6984,13 +7266,25 @@ def run_agent(project_id: int,
             if req.images:
                 raise agent_skills.skill_workflows.WorkflowError("Workflows visuais não aceitam imagens na solicitação.")
             graph = workflow_execution.load_graph(project.path, lambda path: vcs.read_project_file(project.path, path))
+            if any(n['type']=='agent' for n in graph['nodes']):
+                raise agent_skills.skill_workflows.WorkflowError('Este Workflow utiliza agentes versionados. Execute pelo painel Workflow para aplicar suas permissões e Quality Gates.')
             checkpoint_store = workflow_execution.Store(project.path, project.id, user.id if user else None, SESSION_SECRET)
             signature = workflow_execution.fingerprint(graph, skill_context, req.prompt, config, req.skill_values)
         except (agent_skills.skill_workflows.WorkflowError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
     async def stream_with_skills():
         if workflow:
+            bound=ProjectBinding.capture(project)
             async def run_stage(stage_config, stage_context, index):
+                from sqlalchemy.orm import Session as BindingSession
+                with BindingSession(bind=db.get_bind()) as check_db:
+                    row=check_db.get(Project,bound.project_id)
+                    try:
+                        if row is None:raise ValueError("Projeto removido.")
+                        bound.verify(row)
+                    except (ValueError,OSError):
+                        yield "data: "+json.dumps({"type":"error","code":"project_binding","content":"Projeto alterado entre etapas. Execução interrompida."},ensure_ascii=False)+"\n\n"
+                        return
                 async for event in agent.run_agent_loop(
                     db, project, stage_config, req.prompt,
                     conversation_history=req.history or [],
@@ -7021,10 +7315,708 @@ def run_agent(project_id: int,
             extra_tools=extra_tools,
             extra_tool_descriptions=_native_agent_ops_tool_descriptions(),
             system_context=runtime_context,
+            approval_actor=user.id if user and user.role == "root" else None,
+            knowledge_actor=user.id if user and user.role == "root" else None,
         ):
             yield event
 
     return StreamingResponse(stream_with_skills(), media_type="text/event-stream")
+
+
+class AIApprovalDecision(BaseModel):
+    approved: bool = Field(strict=True)
+
+
+def _ai_approval_actor(request):
+    user = get_current_user_from_request(request)
+    if not user or user.role != "root":
+        raise HTTPException(403, "A revisão exige uma sessão administrativa.")
+    return user.id
+
+
+@app.get("/api/projects/{project_id}/agent/approvals/{ticket}", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def inspect_ai_approval(ticket: str, request: Request, project: Project = Depends(get_project_or_404)):
+    from gitide_server.ai.approvals import APPROVALS
+    from gitide_server.ai.policy import PolicyError
+    actor = _ai_approval_actor(request)
+    try:
+        result = APPROVALS.inspect(project.id, actor, ticket)
+    except PolicyError as exc:
+        raise HTTPException(404, str(exc)) from None
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/projects/{project_id}/agent/approvals/{ticket}", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def decide_ai_approval(ticket: str, decision: AIApprovalDecision, request: Request, project: Project = Depends(get_project_or_404)):
+    from gitide_server.ai.approvals import APPROVALS
+    from gitide_server.ai.policy import PolicyError
+    actor = _ai_approval_actor(request)
+    try:
+        return APPROVALS.decide(project.id, actor, ticket, decision.approved)
+    except PolicyError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+# Project-scoped Prompt Registry. A generic bearer alone cannot edit templates.
+class PromptPublishInput(BaseModel):
+    body: str = Field(min_length=1, max_length=8192)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+class PromptActivateInput(BaseModel):
+    version: int = Field(ge=0, strict=True)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+def _prompt_actor(request):
+    user = get_current_user_from_request(request)
+    if not user or user.role != "root":
+        raise HTTPException(403, "O registro de prompts exige sessão administrativa.")
+    return user.id
+
+
+def _prompt_result(action):
+    from gitide_server.ai.prompt_registry import RegistryError
+    try:
+        result = action()
+    except RegistryError as exc:
+        status_code = 409 if exc.code == "revision_conflict" else 404 if exc.code in {"prompt_missing", "invalid_scope"} else 422
+        return JSONResponse({"code": exc.code, "detail": str(exc)}, status_code=status_code,
+                            headers={"Cache-Control": "no-store"})
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/projects/{project_id}/agent/prompts", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def list_prompt_templates(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.prompt_registry import Registry, DEFAULTS
+    _prompt_actor(request)
+    store = Registry(db.get_bind())
+    return _prompt_result(lambda: {"templates": [store.resolve(project.id, key).metadata() for key in DEFAULTS]})
+
+
+@app.get("/api/projects/{project_id}/agent/prompts/{key}", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def get_prompt_history(key: str, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.prompt_registry import Registry
+    _prompt_actor(request)
+    return _prompt_result(lambda: Registry(db.get_bind()).history(project.id, key))
+
+
+@app.get("/api/projects/{project_id}/agent/prompts/{key}/versions/{version}", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def get_prompt_version(key: str, version: int, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.prompt_registry import Registry
+    _prompt_actor(request)
+    return _prompt_result(lambda: Registry(db.get_bind()).resolve(project.id, key, version).public())
+
+
+@app.post("/api/projects/{project_id}/agent/prompts/{key}/publish", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def publish_prompt_version(key: str, req: PromptPublishInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.prompt_registry import Registry
+    from gitide_server.ai.policy import credential_values
+    from gitide_server.ai.credentials import CredentialError
+    actor_id = _prompt_actor(request)
+    try:
+        secrets = credential_values(agent.load_agent_config())
+    except CredentialError:
+        raise HTTPException(409, "Configuração de credenciais indisponível.") from None
+    return _prompt_result(lambda: Registry(db.get_bind()).publish(
+        project.id, key, req.body, req.expected_revision, actor_id, secrets=secrets).public())
+
+
+@app.post("/api/projects/{project_id}/agent/prompts/{key}/activate", tags=["Agente IA"], dependencies=[Depends(get_api_key)])
+def activate_prompt_version(key: str, req: PromptActivateInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.prompt_registry import Registry
+    actor_id = _prompt_actor(request)
+    return _prompt_result(lambda: Registry(db.get_bind()).activate(
+        project.id, key, req.version, req.expected_revision, actor_id).public())
+
+
+# Knowledge Engine — explicit, project-scoped local ingestion and search.
+class KnowledgeSourceInput(BaseModel):
+    relative_path: str = Field(min_length=1, max_length=500)
+
+
+class KnowledgeRevisionInput(BaseModel):
+    expected_revision: int = Field(ge=1, strict=True)
+
+
+class KnowledgeEnableInput(KnowledgeRevisionInput):
+    enabled: bool = Field(strict=True)
+
+
+class KnowledgeSearchInput(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    limit: int = Field(default=10, ge=1, le=10, strict=True)
+
+
+def _knowledge_actor(request):
+    user = get_current_user_from_request(request)
+    if not user or user.role != "root":
+        raise HTTPException(403, "O conhecimento exige uma sessão administrativa.")
+    return user.id
+
+
+def _knowledge_config():
+    from gitide_server.ai.credentials import CredentialError
+    try:
+        return agent.load_agent_config()
+    except CredentialError:
+        raise HTTPException(409, "Configuração de credenciais indisponível.") from None
+
+
+def _knowledge_secrets(config=None):
+    from gitide_server.ai.policy import credential_values
+    return credential_values(_knowledge_config() if config is None else config)
+
+
+def _knowledge_result(action):
+    from gitide_server.ai.knowledge import KnowledgeError
+    try:
+        result = action()
+    except KnowledgeError as exc:
+        status = 409 if exc.code in {"revision_conflict", "duplicate_source", "source_disabled"} else 404 if exc.code in {"source_missing", "invalid_scope"} else 422
+        return JSONResponse({"code": exc.code, "detail": str(exc)}, status_code=status,
+                            headers={"Cache-Control": "no-store"})
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+class ObservabilityPolicyInput(BaseModel):
+    enabled: bool = Field(strict=True)
+    retention_days: int = Field(ge=1, le=90, strict=True)
+
+
+def _trace_admin(request):
+    user = get_current_user_from_request(request)
+    if not user or user.role != "root":
+        raise HTTPException(403, "A observabilidade exige uma sessão administrativa.")
+
+
+@app.get("/api/projects/{project_id}/observability", tags=["Observability"], dependencies=[Depends(get_api_key)])
+def observability_list(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db),
+                       limit: int = 50, before: int | None = None, provider: str | None = None, operation: str | None = None):
+    from gitide_server.ai.observability import TraceStore
+    _trace_admin(request)
+    try:
+        result = TraceStore(db.get_bind()).list(project.id,limit=limit,before=before,provider=provider,operation=operation)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/projects/{project_id}/observability/live", tags=["Observability"], dependencies=[Depends(get_api_key)])
+def observability_live(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.observability import TraceStore
+    _trace_admin(request)
+    return JSONResponse(TraceStore(db.get_bind()).live(project.id),headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/projects/{project_id}/observability/runs/{run_id}", tags=["Observability"], dependencies=[Depends(get_api_key)])
+def observability_detail(run_id: str, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.observability import TraceStore
+    _trace_admin(request)
+    result = TraceStore(db.get_bind()).detail(project.id,run_id)
+    if result is None:
+        raise HTTPException(404,"Execução não encontrada.")
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/projects/{project_id}/observability/policy", tags=["Observability"], dependencies=[Depends(get_api_key)])
+def observability_policy(req: ObservabilityPolicyInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.observability import TraceStore
+    _trace_admin(request)
+    result=TraceStore(db.get_bind()).configure(project.id,req.enabled,req.retention_days)
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.delete("/api/projects/{project_id}/observability", tags=["Observability"], dependencies=[Depends(get_api_key)])
+def observability_clear(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.observability import TraceStore
+    _trace_admin(request)
+    TraceStore(db.get_bind()).clear(project.id)
+    return JSONResponse({"cleared":True},headers={"Cache-Control":"no-store"})
+
+
+class StudioAgentInput(BaseModel):
+    name: str = Field(min_length=1,max_length=120)
+    definition: dict
+    expected_revision: int = Field(default=0,ge=0,le=30,strict=True)
+
+
+@app.get("/api/projects/{project_id}/agent-studio",dependencies=[Depends(get_api_key)])
+def studio_list(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_studio import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).list(project.id))
+
+
+@app.get("/api/projects/{project_id}/agent-studio/{agent_id}",dependencies=[Depends(get_api_key)])
+def studio_get(agent_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db),revision: int | None=None):
+    from gitide_server.ai.agent_studio import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).get(project.id,agent_id,revision))
+
+
+@app.post("/api/projects/{project_id}/agent-studio",dependencies=[Depends(get_api_key)])
+def studio_create(req: StudioAgentInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_studio import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.name,req.definition,actor,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+@app.post("/api/projects/{project_id}/agent-studio/{agent_id}",dependencies=[Depends(get_api_key)])
+def studio_update(agent_id: str,req: StudioAgentInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_studio import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.name,req.definition,actor,agent_id=agent_id,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+class AgentMemoryInput(BaseModel):
+    content: str = Field(min_length=1,max_length=1000)
+    retention_days: int = Field(default=30,ge=1,le=90,strict=True)
+
+
+@app.get("/api/projects/{project_id}/agent-memory/{agent_id}",dependencies=[Depends(get_api_key)])
+def memory_list(agent_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_memory import Store
+    from gitide_server.ai.agent_episodes import Store as Episodes
+    from gitide_server.ai.agent_shared_memory import Store as Shared
+    return _eval_result(request,lambda actor: {"memories":Store(db.get_bind()).list(project.id,agent_id,actor,_knowledge_secrets()),
+        "episodes":Episodes(db.get_bind()).list(project.id,agent_id,actor,_knowledge_secrets()),
+        "sharing":Shared(db.get_bind()).status(project.id,actor,agent_id)})
+
+
+@app.post("/api/projects/{project_id}/agent-memory/{agent_id}",dependencies=[Depends(get_api_key)])
+def memory_add(agent_id: str,req: AgentMemoryInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_memory import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).add(project.id,agent_id,actor,req.content,req.retention_days,_knowledge_secrets()))
+
+
+@app.delete("/api/projects/{project_id}/agent-memory/{agent_id}/{memory_id}",dependencies=[Depends(get_api_key)])
+def memory_delete(agent_id: str,memory_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_memory import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).delete(project.id,agent_id,actor,memory_id))
+
+
+@app.delete("/api/projects/{project_id}/agent-memory/{agent_id}/episodes/{episode_id}",dependencies=[Depends(get_api_key)])
+def episode_delete(agent_id: str,episode_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_episodes import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).delete(project.id,agent_id,actor,episode_id))
+
+
+class AgentMemoryGrantInput(BaseModel):
+    target_id: str = Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
+    retention_days: int = Field(default=30,ge=1,le=90,strict=True)
+
+
+@app.post("/api/projects/{project_id}/agent-memory/{agent_id}/sharing",dependencies=[Depends(get_api_key)])
+def memory_share(agent_id: str,req: AgentMemoryGrantInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_shared_memory import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).create(project.id,actor,agent_id,req.target_id,req.retention_days))
+
+
+@app.delete("/api/projects/{project_id}/agent-memory/{agent_id}/sharing/{grant_id}",dependencies=[Depends(get_api_key)])
+def memory_revoke(agent_id: str,grant_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.agent_shared_memory import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).revoke(project.id,actor,agent_id,grant_id))
+
+
+class PlaygroundInput(BaseModel):
+    agent_ref: str = Field(min_length=34,max_length=35)
+    prompt: str = Field(min_length=1,max_length=4000)
+    expected: str = Field(default="",max_length=2000)
+    json_required: bool = False
+    confirm: bool = False
+    confirmed_plan: list[dict] = Field(default_factory=list,max_length=3)
+    learn: bool = Field(default=False,strict=True)
+
+
+@app.get("/api/projects/{project_id}/agent-playground",dependencies=[Depends(get_api_key)])
+def playground_plan(agent_ref: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai import agent_playground as pg
+    def action(actor):
+        config=agent.load_agent_config()
+        try:return {"stages":pg.plan(db.get_bind(),project.id,agent_ref,config,_knowledge_secrets(config),memory_actor=actor)[1]}
+        except ValueError as exc:
+            from gitide_server.ai.evaluation import invalid
+            raise invalid(str(exc)) from None
+    return _eval_result(request,action)
+
+
+@app.post("/api/projects/{project_id}/agent-playground",dependencies=[Depends(get_api_key)])
+async def playground_run(req: PlaygroundInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai import agent_playground as pg
+    from gitide_server.ai.evaluation import EvalError
+    _trace_admin(request)
+    if not req.confirm:raise HTTPException(422,"Confirme a execução do teste e o possível consumo do provedor.")
+    actor=get_current_user_from_request(request).id
+    config=agent.load_agent_config()
+    pid=project.id
+    async def stage(stage_config,context):
+        with SessionLocal() as stage_db:
+            current=stage_db.get(Project,pid)
+            if not current:raise ValueError("Projeto indisponível.")
+            def read_file(tool_db,tool_project,args):
+                relative=args.get("filepath","")
+                path=workflow_execution.safe_path(tool_project.path,relative)
+                if any(part.casefold().startswith((".git",".env")) for part in relative.split("/")) or (path.exists() and path.stat().st_nlink>1):
+                    raise ValueError("Arquivo protegido.")
+                return agent.execute_agent_tool(tool_db,tool_project,"read_file",args)
+            async for event in agent.run_agent_loop(stage_db,current,stage_config,req.prompt,system_context=context,
+                    extra_tools={"read_file":read_file},workflow_read_only=True,knowledge_actor=actor,execution_scope="workflow"):
+                yield event
+    try:
+        result=await pg.execute(db.get_bind(),pid,project.path,req.agent_ref,req.prompt,config,stage,
+            expected=req.expected,json_required=req.json_required,secrets=_knowledge_secrets(config),confirmed_plan=req.confirmed_plan,memory_actor=actor,learn=req.learn)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from None
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+class EvalDatasetInput(BaseModel):
+    title: str = Field(min_length=1,max_length=120)
+    spec: dict
+    expected_revision: int | None = Field(default=None,ge=1,le=30,strict=True)
+
+
+class EvalRunInput(BaseModel):
+    dataset_id: str = Field(min_length=1,max_length=64)
+    revision: int = Field(ge=1,le=30,strict=True)
+    label: str = Field(min_length=1,max_length=120)
+    outputs: dict
+    judge_model: str | None = Field(default=None,min_length=1,max_length=120)
+    rag_mode: str | None = Field(default=None,pattern="^(lexical|semantic|hybrid)$")
+
+
+def _eval_result(request,action):
+    from gitide_server.ai.evaluation import EvalError
+    _trace_admin(request)
+    try:
+        result=action(get_current_user_from_request(request).id)
+    except EvalError as exc:
+        status={"eval_missing":404,"eval_conflict":409}.get(exc.code,422)
+        return JSONResponse({"code":exc.code,"detail":str(exc)},status_code=status,headers={"Cache-Control":"no-store"})
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/projects/{project_id}/evals",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_summary(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db),offset: int=0):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).summary(project.id,offset))
+
+
+@app.post("/api/projects/{project_id}/evals/datasets",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_create(req: EvalDatasetInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.title,req.spec,actor,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+@app.get("/api/projects/{project_id}/evals/datasets/{dataset_id}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_version(dataset_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db),revision: int | None=None):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).version(project.id,dataset_id,revision))
+
+
+@app.post("/api/projects/{project_id}/evals/datasets/{dataset_id}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_revision(dataset_id: str,req: EvalDatasetInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.title,req.spec,actor,dataset_id=dataset_id,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+@app.delete("/api/projects/{project_id}/evals/datasets/{dataset_id}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_delete(dataset_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).delete(project.id,dataset_id))
+
+
+@app.get("/api/projects/{project_id}/evals/rag/sources",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_rag_sources(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_rag import catalog
+    return _eval_result(request,lambda actor: catalog(db.get_bind(),project.id,_knowledge_secrets()))
+
+
+@app.get("/api/projects/{project_id}/evals/judge",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_judge_info(request: Request,project: Project=Depends(get_project_or_404)):
+    from gitide_server.ai.evaluation_judge import model_info
+    return _eval_result(request,lambda actor: model_info(_knowledge_config()))
+
+
+@app.post("/api/projects/{project_id}/evals/runs",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_run(req: EvalRunInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).run(project.id,req.dataset_id,req.revision,req.label,req.outputs,actor,secrets=_knowledge_secrets(),judge_config=_knowledge_config() if req.judge_model is not None else None,judge_model=req.judge_model,rag_mode=req.rag_mode,rag_config=_knowledge_config() if req.rag_mode in ("semantic","hybrid") else None))
+
+
+@app.get("/api/projects/{project_id}/evals/runs/{run_id}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_detail(run_id: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).detail(project.id,run_id))
+
+
+class EvalRuntimeBindingInput(BaseModel):
+    gate_id: str | None = Field(default=None,min_length=1,max_length=64)
+    gate_revision: int | None = Field(default=None,ge=1,le=10000,strict=True)
+    node_id: str | None = Field(default=None,min_length=1,max_length=64)
+    expected_revision: int = Field(ge=0,le=2**31-1,strict=True)
+
+
+@app.get("/api/projects/{project_id}/evals/runtime",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_runtime(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_runtime import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).summary(project.id))
+
+
+@app.post("/api/projects/{project_id}/evals/runtime/{target}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_runtime_configure(target: str,req: EvalRuntimeBindingInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_runtime import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).configure(project.id,target,req.gate_id,req.gate_revision,req.node_id,req.expected_revision,actor))
+
+
+class EvalGateInput(BaseModel):
+    title: str = Field(min_length=1,max_length=120)
+    baseline: str = Field(min_length=1,max_length=64)
+    policy: dict
+    expected_revision: int | None = Field(default=None,ge=1,le=10000,strict=True)
+
+
+class EvalGateDecisionInput(BaseModel):
+    candidate: str = Field(min_length=1,max_length=64)
+    expected_revision: int = Field(ge=1,le=10000,strict=True)
+
+
+@app.get("/api/projects/{project_id}/evals/gates",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_gates(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db),offset: int=0):
+    from gitide_server.ai.evaluation_gates import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).summary(project.id,offset))
+
+
+@app.post("/api/projects/{project_id}/evals/gates",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_gate_create(req: EvalGateInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_gates import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.title,req.baseline,req.policy,actor,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+@app.post("/api/projects/{project_id}/evals/gates/{gate_id}",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_gate_update(gate_id: str,req: EvalGateInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_gates import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).save(project.id,req.title,req.baseline,req.policy,actor,gate_id=gate_id,expected_revision=req.expected_revision,secrets=_knowledge_secrets()))
+
+
+@app.post("/api/projects/{project_id}/evals/gates/{gate_id}/decisions",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_gate_decision(gate_id: str,req: EvalGateDecisionInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation_gates import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).evaluate(project.id,gate_id,req.candidate,req.expected_revision,actor))
+
+
+class EvalBenchmarkInput(BaseModel):
+    baseline: str = Field(min_length=1,max_length=64)
+    candidates: list[str] = Field(min_length=1,max_length=9)
+    tolerance: int = Field(default=0,ge=0,le=10000,strict=True)
+
+
+@app.post("/api/projects/{project_id}/evals/benchmark",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_benchmark(req: EvalBenchmarkInput,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    from gitide_server.ai.evaluation_benchmark import benchmark
+    return _eval_result(request,lambda actor: benchmark(Store(db.get_bind()),project.id,req.baseline,req.candidates,req.tolerance))
+
+
+@app.get("/api/projects/{project_id}/evals/compare",tags=["Evaluation"],dependencies=[Depends(get_api_key)])
+def eval_compare(baseline: str,candidate: str,request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
+    from gitide_server.ai.evaluation import Store
+    return _eval_result(request,lambda actor: Store(db.get_bind()).compare(project.id,baseline,candidate))
+
+
+class FinOpsPolicyInput(BaseModel):
+    monthly_limit: int = Field(ge=0, le=10**14, strict=True)
+    inference_hold: int = Field(ge=0, le=10**14, strict=True)
+    embedding_hold: int = Field(ge=0, le=10**14, strict=True)
+    fx_rate: int | None = Field(default=None,ge=10000,le=100000000,strict=True)
+
+
+class FinOpsFxInput(BaseModel):
+    brl_per_usd: int = Field(ge=10000,le=100000000,strict=True)
+
+
+class FinOpsRateInput(BaseModel):
+    model: str = Field(min_length=1,max_length=120)
+    kind: str = Field(min_length=1,max_length=16)
+    input_rate: int = Field(ge=0, le=10**11, strict=True)
+    output_rate: int = Field(ge=0, le=10**11, strict=True)
+    cached_rate: int | None = Field(default=None, ge=0, le=10**11, strict=True)
+    fx_rate: int | None = Field(default=None,ge=10000,le=100000000,strict=True)
+
+
+class FinOpsReconcileInput(BaseModel):
+    amount: int = Field(ge=0, le=10**14, strict=True)
+    fx_rate: int | None = Field(default=None,ge=10000,le=100000000,strict=True)
+
+
+class FinOpsImportInput(BaseModel):
+    raw: str = Field(min_length=1,max_length=524288)
+    fx_rate: int | None = Field(default=None,ge=10000,le=100000000,strict=True)
+
+
+class FinOpsCostsInput(FinOpsImportInput):
+    period: str = Field(min_length=7,max_length=7)
+    provider_project: str = Field(min_length=6,max_length=105)
+
+
+class FinOpsSyncInput(BaseModel):
+    period: str = Field(min_length=7,max_length=7)
+    provider_project: str = Field(min_length=6,max_length=105)
+    admin_key: str = Field(min_length=16,max_length=521,repr=False)
+
+
+def _finops_result(request, action):
+    from gitide_server.ai.finops import FinOpsError
+    _trace_admin(request)
+    try:
+        result=action()
+    except FinOpsError as exc:
+        return JSONResponse({"code":exc.code,"detail":str(exc)},status_code=422,headers={"Cache-Control":"no-store"})
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/projects/{project_id}/finops", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_summary(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db),
+                   period: str | None = None, offset: int = 0, kind: str | None = None, status: str | None = None):
+    from gitide_server.ai.finops import Store
+    return _finops_result(request,lambda: Store(db.get_bind()).summary(project.id,period,offset,kind,status))
+
+
+@app.post("/api/projects/{project_id}/finops/fx", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_fx(req: FinOpsFxInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops import Store
+    return _finops_result(request,lambda: Store(db.get_bind()).configure_fx(project.id,req.brl_per_usd,get_current_user_from_request(request).id))
+
+
+@app.post("/api/projects/{project_id}/finops/policy", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_policy(req: FinOpsPolicyInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops import Store
+    return _finops_result(request,lambda: Store(db.get_bind()).configure(project.id,**req.model_dump()))
+
+
+@app.post("/api/projects/{project_id}/finops/rates", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_rate(req: FinOpsRateInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops import Store
+    return _finops_result(request,lambda: Store(db.get_bind()).rate(project.id,**req.model_dump()))
+
+
+@app.post("/api/projects/{project_id}/finops/import/rates", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_import_rates(req: FinOpsImportInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops_import import import_rates
+    return _finops_result(request,lambda: import_rates(db.get_bind(),project.id,req.raw,req.fx_rate))
+
+
+@app.post("/api/projects/{project_id}/finops/import/costs", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_import_costs(req: FinOpsCostsInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops_import import import_costs
+    return _finops_result(request,lambda: import_costs(db.get_bind(),project.id,req.period,req.provider_project,
+                         req.raw,get_current_user_from_request(request).id))
+
+
+@app.post("/api/projects/{project_id}/finops/sync/costs", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_sync_costs(req: FinOpsSyncInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops_sync import sync_costs
+    _trace_admin(request)
+    # The organization credential is accepted only by the local desktop.
+    loopback={"127.0.0.1","::1","localhost"}
+    if not request.client or request.client.host not in loopback or request.url.hostname not in loopback:
+        raise HTTPException(403,"Sincronização disponível somente no Okestre local.")
+    origin=request.headers.get("origin")
+    if origin and origin!=f"{request.url.scheme}://{request.url.netloc}":
+        raise HTTPException(403,"Origem da consulta inválida.")
+    return _finops_result(request,lambda: sync_costs(db.get_bind(),project.id,req.period,req.provider_project,
+                             req.admin_key,get_current_user_from_request(request).id))
+
+
+@app.post("/api/projects/{project_id}/finops/entries/{entry_id}/reconcile", tags=["FinOps"], dependencies=[Depends(get_api_key)])
+def finops_reconcile(entry_id: str,req: FinOpsReconcileInput,request: Request,project: Project = Depends(get_project_or_404),db: Session = Depends(get_db)):
+    from gitide_server.ai.finops import Store
+    return _finops_result(request,lambda: Store(db.get_bind()).reconcile(project.id,entry_id,req.amount,get_current_user_from_request(request).id,req.fx_rate))
+
+
+@app.get("/api/projects/{project_id}/knowledge/sources", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_sources(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge import Knowledge
+    _knowledge_actor(request)
+    return _knowledge_result(lambda: {"sources": Knowledge(db.get_bind()).list(project.id)})
+
+
+@app.post("/api/projects/{project_id}/knowledge/sources", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_register(req: KnowledgeSourceInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge import Knowledge
+    actor = _knowledge_actor(request)
+    return _knowledge_result(lambda: Knowledge(db.get_bind()).register(project.id, req.relative_path, actor, secrets=_knowledge_secrets()))
+
+
+@app.post("/api/projects/{project_id}/knowledge/sources/{source_id}/index", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_index(source_id: str, req: KnowledgeRevisionInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge import Knowledge
+    actor = _knowledge_actor(request)
+    return _knowledge_result(lambda: Knowledge(db.get_bind()).index(project.id, source_id, req.expected_revision, actor, secrets=_knowledge_secrets()))
+
+
+@app.post("/api/projects/{project_id}/knowledge/sources/{source_id}/enabled", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_enable(source_id: str, req: KnowledgeEnableInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge import Knowledge
+    actor = _knowledge_actor(request)
+    return _knowledge_result(lambda: Knowledge(db.get_bind()).enable(project.id, source_id, req.expected_revision, req.enabled, actor))
+
+
+@app.post("/api/projects/{project_id}/knowledge/sources/{source_id}/remove", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_remove(source_id: str, req: KnowledgeRevisionInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge import Knowledge
+    actor = _knowledge_actor(request)
+    def remove():
+        Knowledge(db.get_bind()).remove(project.id, source_id, req.expected_revision, actor)
+        return {"removed": True}
+    return _knowledge_result(remove)
+
+
+class KnowledgeVectorModeInput(BaseModel):
+    mode: str = Field(min_length=1, max_length=16)
+
+
+@app.get("/api/projects/{project_id}/knowledge/vectors", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_vector_status(request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge_vectors import VectorKnowledge
+    _knowledge_actor(request)
+    return _knowledge_result(lambda: VectorKnowledge(db.get_bind()).status(project.id))
+
+
+@app.post("/api/projects/{project_id}/knowledge/vectors", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_vector_configure(req: KnowledgeVectorModeInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge_vectors import VectorKnowledge
+    actor = _knowledge_actor(request)
+    return _knowledge_result(lambda: VectorKnowledge(db.get_bind()).configure(project.id, req.mode, actor))
+
+
+@app.post("/api/projects/{project_id}/knowledge/sources/{source_id}/vectors", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_vector_index(source_id: str, req: KnowledgeRevisionInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge_vectors import VectorKnowledge, OpenAIEmbeddings
+    actor = _knowledge_actor(request)
+    config = _knowledge_config()
+    secrets = _knowledge_secrets(config)
+    return _knowledge_result(lambda: VectorKnowledge(db.get_bind()).index(
+        project.id, source_id, req.expected_revision, actor, OpenAIEmbeddings(config), secrets=secrets))
+
+
+@app.post("/api/projects/{project_id}/knowledge/search", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_search(req: KnowledgeSearchInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge_vectors import VectorKnowledge, OpenAIEmbeddings
+    _knowledge_actor(request)
+    config = _knowledge_config()
+    secrets = _knowledge_secrets(config)
+    def search():
+        hits, retrieval = VectorKnowledge(db.get_bind()).search(
+            project.id, req.query, OpenAIEmbeddings(config), limit=req.limit, secrets=secrets)
+        return {"hits": hits, **({"retrieval": retrieval} if retrieval["mode"] != "lexical" or "fallback" in retrieval else {})}
+    return _knowledge_result(search)
+
+
+@app.post("/api/projects/{project_id}/knowledge/context", tags=["Knowledge"], dependencies=[Depends(get_api_key)])
+def knowledge_context_preview(req: KnowledgeSearchInput, request: Request, project: Project = Depends(get_project_or_404), db: Session = Depends(get_db)):
+    from gitide_server.ai.knowledge_context import build_context
+    _knowledge_actor(request)
+    config = _knowledge_config()
+    return _knowledge_result(lambda: build_context(db.get_bind(), project.id, req.query, secrets=_knowledge_secrets(config), config=config))
+
 
 def list_drives():
     drives = []
@@ -7225,28 +8217,14 @@ def discovery_url(
         
     entrega_dir, saida_dir = _ensure_discovery_dirs(project)
     
+    from gitide_server.ai.gateway import discovery_client, GatewayError
     config = agent.load_agent_config()
-    provider = config.get("provider", "openai")
-    
+    model = config.get("model")
     try:
-        from openai import OpenAI
-        if provider == "ollama":
-            base_url = config.get("ollama_base_url", "http://127.0.0.1:11434")
-            model = config.get("model", "llava")
-            ollama_api_key = config.get("api_key") or "ollama"
-            client = OpenAI(base_url=f"{base_url}/v1", api_key=ollama_api_key)
-            md = MarkItDown(llm_client=client, llm_model=model)
-        else:
-            api_key = config.get("api_key")
-            if api_key:
-                client = OpenAI(api_key=api_key)
-                md = MarkItDown(llm_client=client, llm_model="gpt-4o")
-            else:
-                md = MarkItDown()
-    except Exception:
-        md = MarkItDown()
+        client = discovery_client(config, project.id)
+    except GatewayError:
         client = None
-        model = None
+    md = MarkItDown(llm_client=client, llm_model=model) if client else MarkItDown()
     try:
         result = md.convert(payload.url, keep_data_uris=True)
     except Exception as e:
@@ -7265,7 +8243,7 @@ def discovery_url(
             uri_full = uri_match.group(0)
             try:
                 resp = client.chat.completions.create(
-                    model=model if provider == "ollama" else "gpt-4o",
+                    model=model,
                     messages=[
                         {
                             "role": "user",
@@ -7277,11 +8255,8 @@ def discovery_url(
                     ]
                 )
                 return resp.choices[0].message.content
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                print(f"Erro LLM: {e}")
-                return f"<erro-ao-extrair-imagem: {str(e)}>"
+            except Exception:
+                return "<erro-ao-extrair-imagem>"
         
         text_content = re.sub(r'!\[([^\]]*)\]\(data:image\/[^;]+;base64,[^\)]+\)', replace_with_llm, result.text_content)
         text_content = re.sub(r'!\[([^\]]*)\]\(data:image\/[^;]+;base64[^\)]+\)', r'![\1](<imagem-truncada-removida>)', text_content)
@@ -7292,8 +8267,6 @@ def discovery_url(
     out_filename = f"url_{url_hash}.md"
     out_path = os.path.join(saida_dir, out_filename)
     
-    # Prepend the URL as title
-    content = f"# Fonte: {payload.url}\n\n{result.text_content}"
     
     with open(out_path, "w", encoding="utf-8") as out:
         out.write(content)
@@ -7302,22 +8275,24 @@ def discovery_url(
 
 @app.get("/api/projects/{project_id}/discovery/files", tags=["Discovery"])
 def list_discovery_files(project_id: int, project: Project = Depends(get_project_or_404)):
-    saida_dir = os.path.join(project.path, ".discovery", "saida")
-    if not os.path.exists(saida_dir):
-        return []
-    
-    files = []
-    for f in os.listdir(saida_dir):
-        if f.endswith(".md"):
-            fp = os.path.join(saida_dir, f)
-            files.append({
-                "filename": f,
-                "size": os.path.getsize(fp),
-                "mtime": os.path.getmtime(fp),
-                "filepath": f".discovery/saida/{f}"
-            })
-    files.sort(key=lambda x: x["mtime"], reverse=True)
-    return files
+    from gitide_server.workflow_execution import safe_path
+    bound=_architecture_binding(project)
+    try:
+        directory=safe_path(project.path,".discovery/saida")
+        if not directory.exists():return []
+        if not directory.is_dir():raise ValueError("Discovery inválido.")
+        files=[]
+        for entry in directory.iterdir():
+            if entry.suffix.lower()!=".md":continue
+            relative=".discovery/saida/"+entry.name
+            path=safe_path(project.path,relative)
+            if not path.is_file() or path.stat().st_nlink>1:continue
+            stat=path.stat()
+            files.append({"filename":entry.name,"size":stat.st_size,"mtime":stat.st_mtime,"filepath":relative,**bound.public()})
+        files.sort(key=lambda x:x["mtime"],reverse=True)
+        return files
+    except (OSError,ValueError) as exc:
+        raise HTTPException(409,"Discovery indisponível no workspace vinculado.") from exc
 
 class PricingConfigIn(BaseModel):
     hourly_rate: float
@@ -7935,7 +8910,8 @@ def generate_pricing_report(project: Project = Depends(get_project_or_404)):
     provider = llm_config.get("provider")
     model = llm_config.get("model")
     api_key = llm_config.get("api_key") or ""
-    can_use_ai = bool(provider and model and (provider == "ollama" or api_key))
+    from gitide_server.ai.gateway import configured
+    can_use_ai = configured(provider, model, api_key)
     if not can_use_ai:
         raise HTTPException(
             status_code=400,
@@ -8007,6 +8983,7 @@ def generate_pricing_report(project: Project = Depends(get_project_or_404)):
                     "num_predict": max(900, int(llm_config.get("ollama_num_predict") or 900)),
                 },
                 response_schema=response_schema,
+                project_id=project.id,
             )
             parsed = agent.extract_json(raw)
             candidates = parsed.get("tasks") or []
@@ -8308,3 +9285,138 @@ from gitide_server.ops_mcp import ShardConnection, register_routes as register_o
 ops_mcp_connection = ShardConnection(CONFIG_DIR, _ops_encrypt_secret, _ops_decrypt_secret)
 register_ops_mcp_routes(app, ops_mcp_connection,
                         get_project_or_404, get_api_key)
+
+# AgentFlow is project scoped and uses the same authenticated local session as the editor.
+class AgentFlowRunRequest(BaseModel):
+    prompt: str = Field(default='', max_length=4000)
+    action: str = 'start'
+    run_id: str | None = None
+
+
+@app.get('/api/projects/{project_id}/agentflow/runs', dependencies=[Depends(get_api_key)])
+def agentflow_runs(request: Request, project: Project = Depends(get_project_or_404)):
+    from . import agentflow, workflow_execution
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(401, 'Inicie uma sessão.')
+    store = workflow_execution.Store(project.path, project.id, user.id, SESSION_SECRET)
+    return {'runs': agentflow.records(store)}
+
+
+@app.post('/api/projects/{project_id}/agentflow/runs', dependencies=[Depends(get_api_key)])
+async def agentflow_run(req: AgentFlowRunRequest, request: Request, project: Project = Depends(get_project_or_404)):
+    from . import agentflow, workflow_execution
+    import asyncio
+    user = get_current_user_from_request(request)
+    if not user:
+        raise HTTPException(401, 'Inicie uma sessão.')
+    store = workflow_execution.Store(project.path, project.id, user.id, SESSION_SECRET)
+    try:
+        if req.action not in ('start','resume','approve','cancel'):
+            raise agent_skills.skill_workflows.WorkflowError('Ação inválida.')
+        if req.action != 'start' and not req.run_id:
+            raise agent_skills.skill_workflows.WorkflowError('Informe a execução.')
+        if req.action == 'cancel':
+            row = store.load(req.run_id)
+            task = agentflow.TASKS.get(req.run_id)
+            if task:
+                task.cancel()
+                try: await task
+                except asyncio.CancelledError: pass
+                row = store.load(req.run_id)
+            elif row['status'] != 'completed':
+                row['status'] = 'cancelled'; store.save(row)
+            return row
+        graph = workflow_execution.load_graph(project.path, lambda path: vcs.read_project_file(project.path,path))
+        from gitide_server.ai.agent_studio import Store as AgentStudio
+        with SessionLocal() as studio_db:
+            graph=AgentStudio(studio_db.get_bind()).resolve(project.id,graph,_knowledge_secrets())
+        config = agent.load_agent_config()
+        prompt = store.load(req.run_id)['prompt'] if req.run_id else req.prompt.strip()
+        if not prompt:
+            raise agent_skills.skill_workflows.WorkflowError('Descreva o objetivo desta execução.')
+        if user.role != "root":
+            config = dict(config, enabled_tools=[name for name in config.get("enabled_tools", []) if name != "search_knowledge"])
+        from gitide_server.ai.evaluation_runtime import Store as RuntimeQuality
+        from gitide_server.ai.policy import credential_values
+        with SessionLocal() as quality_db:
+            quality=RuntimeQuality(quality_db.get_bind())
+            binding=quality.snapshot(project.id,"agentflow")
+        row = agentflow.begin(store,graph,prompt,config,req.run_id,req.action,quality_binding=binding)
+        project_id = project.id
+        async def stage(stage_config, context):
+            with SessionLocal() as stage_db:
+                current_project = stage_db.get(Project,project_id)
+                if not current_project:
+                    raise agent_skills.skill_workflows.WorkflowError('Projeto indisponível.')
+                def guarded(name):
+                    def run(tool_db, tool_project, args):
+                        relative = args.get('filepath','')
+                        path = workflow_execution.safe_path(tool_project.path,relative)
+                        if any(part.casefold().startswith(('.git','.env')) for part in relative.split('/')) or (path.exists() and path.stat().st_nlink>1):
+                            raise ValueError('Arquivo protegido no AgentFlow.')
+                        return agent.execute_agent_tool(tool_db,tool_project,name,args)
+                    return run
+                async for event in agent.run_agent_loop(stage_db,current_project,stage_config,prompt,
+                        system_context=context,extra_tools={name:guarded(name) for name in ('read_file','write_file','patch_file')},
+                        knowledge_actor=user.id if user.role == "root" else None, execution_scope="workflow"):
+                    yield event
+        def quality_check(pinned,run_id,node_id,final):
+            return quality.check(project_id,"agentflow",pinned,run_id,final,node_id=node_id,actor=user.id,secrets=credential_values(config))
+        def memory_lookup(fields,query):
+            from gitide_server.ai.agent_memory import Store as MemoryStore
+            with SessionLocal() as memory_db:
+                return MemoryStore(memory_db.get_bind()).retrieve(project_id,user.id,fields,query,credential_values(config),config=config,cache=True)
+        def memory_learn(fields,run_id,node_id,task,output,outcome,decision_id):
+            from gitide_server.ai.agent_episodes import Store as Episodes
+            with SessionLocal() as memory_db:
+                return Episodes(memory_db.get_bind()).record(project_id,user.id,fields,"workflow",run_id,node_id,task,output,outcome,decision_id,credential_values(config))
+        task = asyncio.create_task(agentflow.execute(store,graph,row,config,stage,quality_check=quality_check,memory_lookup=memory_lookup if user.role=="root" else None,memory_learn=memory_learn if user.role=="root" else None))
+        agentflow.TASKS[row['id']] = task
+        return row
+    except (agent_skills.skill_workflows.WorkflowError, OSError, ValueError) as exc:
+        raise HTTPException(422,str(exc)) from exc
+
+class TopdownSaveRequest(BaseModel):
+    revision: int = Field(ge=0)
+    estimate: dict
+
+class TopdownFinalizeRequest(BaseModel):
+    revision: int = Field(ge=1)
+    confirm: bool = False
+
+
+def _topdown_store():
+    from .topdown_budget import Budgets
+    return Budgets(os.path.join(CONFIG_DIR,'topdown-budgets.sqlite3'))
+
+
+def _budget_user(request):
+    user=get_current_user_from_request(request)
+    if not user:raise HTTPException(401,'Inicie uma sessão para acessar o orçamento.')
+    return user
+
+
+@app.get('/api/projects/{project_id}/pricing/topdown', dependencies=[Depends(get_api_key)])
+def get_topdown_budget(request: Request, project: Project = Depends(get_project_or_404)):
+    _budget_user(request)
+    return _topdown_store().get(project.id)
+
+
+@app.put('/api/projects/{project_id}/pricing/topdown', dependencies=[Depends(get_api_key)])
+def save_topdown_budget(req: TopdownSaveRequest, request: Request, project: Project = Depends(get_project_or_404)):
+    user=_budget_user(request)
+    return _topdown_store().save(project.id,req.estimate,req.revision,actor=user.id)
+
+
+@app.post('/api/projects/{project_id}/pricing/topdown/finalize', dependencies=[Depends(get_api_key)])
+def finalize_topdown_budget(req: TopdownFinalizeRequest, request: Request, project: Project = Depends(get_project_or_404)):
+    user=_budget_user(request)
+    if not req.confirm:raise HTTPException(422,'Confirme a efetivação definitiva do orçamento revisado.')
+    return _topdown_store().save(project.id,None,req.revision,finalize=True,actor=user.id)
+
+
+@app.post('/api/projects/{project_id}/pricing/topdown/actuals', dependencies=[Depends(get_api_key)])
+def add_topdown_actual(req: dict, request: Request, project: Project = Depends(get_project_or_404)):
+    user=_budget_user(request)
+    return _topdown_store().add_actual(project.id,req,user.id)

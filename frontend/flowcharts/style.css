@@ -141,3 +141,28 @@ html[data-ui="okestre"] #tab-flowcharts.active{display:flex!important;flex:1;min
 /* Ports must receive pointer input above decorative SVG outlines. */
 :is(#flowcharts-app,#project-flow-app) .fc-node > .fc-shape-outline{pointer-events:none}
 :is(#flowcharts-app,#project-flow-app) .fc-node > .react-flow__handle{z-index:5}
+/* AgentFlow canvas-first layout. */
+#project-flow-app .fc-workspace{display:block;position:relative;min-height:0;flex:1}
+#project-flow-app .fc-main{height:100%;width:100%;min-width:0}
+#project-flow-app .fc-header{padding:10px 16px;gap:12px}
+#project-flow-app .fc-header small,#project-flow-app .fc-header p,#project-flow-app .fc-badge{display:none}
+#project-flow-app .fc-header h2{margin:0;font-size:16px}
+#project-flow-app .fc-statusbar{padding:5px 16px;font-size:11px}
+#project-flow-app .fc-library{position:absolute;left:12px;top:64px;z-index:8;width:78px;max-height:calc(100% - 130px);padding:6px;overflow:auto;border:1px solid var(--fc-line);border-radius:12px;background:var(--fc-panel);box-shadow:0 6px 24px #0002}
+#project-flow-app .fc-library>h3,#project-flow-app .fc-library>p{display:none}
+#project-flow-app .fc-palette{display:grid;grid-template-columns:1fr;gap:4px}
+#project-flow-app .fc-library .fc-palette button{min-height:55px!important;padding:5px;border-color:transparent;background:transparent}
+#project-flow-app .fc-palette button:hover{background:var(--fc-line)}
+#project-flow-app .fc-library .fc-palette-more{width:100%;padding:8px 2px;font:11px 'Segoe UI',sans-serif}
+#project-flow-app .fc-saved-flows{margin-top:6px;font-size:10px}
+#project-flow-app .fc-saved-flows summary{cursor:pointer;padding:8px 2px}
+#project-flow-app .fc-saved-flows button{white-space:normal;width:100%;padding:6px 2px;font-size:10px}
+#project-flow-app .fc-saved-flows .fc-library-title,#project-flow-app .fc-saved-flows>small{display:none}
+#project-flow-app .fc-inspector{position:absolute;inset:0 auto auto 0;width:min(300px,calc(100% - 16px));max-height:calc(100% - 80px);height:auto;z-index:10;visibility:hidden;overflow:auto;border:1px solid var(--fc-line);border-radius:12px;background:var(--fc-panel);box-shadow:0 10px 32px #0003;padding:14px}
+#project-flow-app .fc-inspector-title{position:sticky;top:-14px;background:var(--fc-panel);z-index:1;padding:8px 0;display:flex;align-items:center;justify-content:space-between}
+#project-flow-app .fc-toolbar{position:relative;gap:8px;padding:8px 12px;flex-wrap:wrap}
+#project-flow-app .fc-secondary-actions{display:none;position:absolute;right:12px;top:100%;width:190px;z-index:20;flex-direction:column;align-items:stretch;padding:8px;background:var(--fc-panel);border:1px solid var(--fc-line);border-radius:10px;box-shadow:0 8px 28px #0003}
+#project-flow-app .fc-secondary-actions.is-open{display:flex}
+#project-flow-app .fc-footer{padding:5px 12px;font-size:10px}
+
+@media(max-width:900px){#project-flow-app .fc-header{flex-wrap:wrap}#project-flow-app .fc-actions{flex-wrap:wrap}#project-flow-app .fc-toolbar>div:first-child{flex-wrap:wrap}#project-flow-app .fc-library{top:100px}}

@@ -1,0 +1,12 @@
+{
+  "provider": "codex-cli",
+  "model": "",
+  "enabled_tools": [],
+  "execution_policies": {
+    "builder": {
+      "max_tools": 120,
+      "observed_tokens": 1200000
+    }
+  },
+  "api_key_protected": ""
+}

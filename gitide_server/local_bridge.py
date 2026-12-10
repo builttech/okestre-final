@@ -11,6 +11,7 @@ import sqlite3
 import time
 import uuid
 import calendar
+import logging
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from contextlib import contextmanager
@@ -24,6 +25,9 @@ from sqlalchemy.exc import IntegrityError
 
 from gitide_server.database import Project
 from okestre_local.protocol import BridgeError, Call, RootInfo, MAX_MESSAGE, OPERATIONS, WRITES, encode, decode
+
+log = logging.getLogger(__name__)
+log.setLevel(logging.INFO)
 
 
 class DeviceStore:
@@ -340,14 +344,18 @@ class LocalBridge:
         device = self.store.authenticate(token) if token else None
         # Browser origins have no reason to connect to this device-only endpoint.
         if socket.headers.get("origin") or not self.active(device):
+            log.warning("relay_rejected reason=origin_or_authorization")
             await socket.close(code=1008)
             return
         identifier = device["id"]
         if identifier in self.channels:
+            log.warning("relay_rejected reason=duplicate_session")
             await socket.close(code=1008)
             return
         await socket.accept()
         channel = None
+        started = time.monotonic()
+        reason = "authorization_changed"
         try:
             hello = decode(await asyncio.wait_for(socket.receive_text(), 10))
             if hello.get("type") != "hello" or hello.get("version") != 1 or not isinstance(hello.get("roots"), list):
@@ -365,6 +373,7 @@ class LocalBridge:
             self.store.roots(identifier, roots)
             synchronized = self.synchronize_device(identifier)
             await socket.send_text(encode({"type": "ready", "version": 1}))
+            log.info("relay_connected at=%s", datetime.now(timezone.utc).isoformat())
             while True:
                 message = decode(await asyncio.wait_for(socket.receive_text(), 45))
                 if not self.active(self.store.get(identifier)):
@@ -393,10 +402,18 @@ class LocalBridge:
                                         "ops_infra_approval_unavailable", "ops_infra_approval_payload_too_large",
                                         "ops_infra_requires_updated_desktop"})
                         future.set_exception(BridgeError(error if error in allowed else "local_operation_failed"))
+        except asyncio.TimeoutError:
+            reason = "heartbeat_or_handshake_timeout"
+        except WebSocketDisconnect as exc:
+            reason = "websocket_closed_" + str(exc.code)
+        except (BridgeError, ValidationError):
+            reason = "protocol_rejected"
         except Exception:
-            # Never log frames, arguments, file contents, tokens, or exception bodies.
-            pass
+            reason = "internal_error"
         finally:
+            # Fixed categories only; never exception bodies, tokens or payloads.
+            log.info("relay_disconnected at=%s reason=%s duration_s=%.1f",
+                     datetime.now(timezone.utc).isoformat(), reason, time.monotonic() - started)
             if self.channels.get(identifier) is channel and channel is not None:
                 await self.disconnect(identifier)
             else:
