@@ -10,10 +10,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copia somente o Connect e os contratos necessários ao relay
-COPY gitide_server/connect.py gitide_server/connect_auth.py gitide_server/database.py gitide_server/local_bridge.py gitide_server/mcp_oauth.py gitide_server/mcp_connections.py gitide_server/mcp_audit.py gitide_server/mcp_server.py gitide_server/mcp_events.py gitide_server/page_profiles.py gitide_server/native_flowcharts.py gitide_server/sdd_tasks.py ./gitide_server/
-COPY gitide_server/shard_catalog.py gitide_server/shard_mcp_tools.py ./gitide_server/
-COPY gitide_server/static/local-devices.html gitide_server/static/local-devices.css gitide_server/static/local-devices.js ./gitide_server/static/
+COPY gitide_server/ ./gitide_server/
 COPY okestre_local/__init__.py okestre_local/protocol.py ./okestre_local/
+
+# Validate imports and migrations with disposable data, never the production volume.
+RUN GITIDE_DATA_DIR=/tmp/okestre-build-check python -c "import gitide_server.connect" && rm -rf /tmp/okestre-build-check
 
 # Expõe a porta interna do servidor
 EXPOSE 8000

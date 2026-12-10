@@ -2,6 +2,8 @@
 !requirements.txt
 !gitide_server/
 !gitide_server/*.py
+!gitide_server/ai/
+!gitide_server/ai/*.py
 !gitide_server/static/
 !gitide_server/static/local-devices.html
 !gitide_server/static/local-devices.css
