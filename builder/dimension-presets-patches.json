@@ -1,0 +1,387 @@
+[
+  {
+    "file": "shared/types.ts",
+    "before": "category: 'color' | 'typography'",
+    "after": "category: 'width' | 'height' | 'color' | 'typography'"
+  },
+  {
+    "file": "code/generation/preset-gen.ts",
+    "before": "  ['color-', 'color'],",
+    "after": "  ['width-', 'width'],\n  ['height-', 'height'],\n  ['color-', 'color'],"
+  },
+  {
+    "file": "code/generation/preset-gen.ts",
+    "before": "const CATEGORY_ORDER: TokenCategory[] = [",
+    "after": "const CATEGORY_ORDER: TokenCategory[] = ['width', 'height', "
+  },
+  {
+    "file": "code/generation/preset-gen.ts",
+    "before": "const CATEGORY_LABELS: Record<TokenCategory, string> = {",
+    "after": "const CATEGORY_LABELS: Record<TokenCategory, string> = {\n  width: 'Width', height: 'Height',"
+  },
+  {
+    "file": "editor/left-toolbar/panels/LibraryPanel/shared/constants.ts",
+    "before": "export const DATA_CATEGORIES: CategoryConfig[] = [",
+    "after": "export const DATA_CATEGORIES: CategoryConfig[] = [\n  {key:'width',label:'Width',prefix:'width',defaultValue:'240px'},\n  {key:'height',label:'Height',prefix:'height',defaultValue:'120px'},"
+  },
+  {
+    "file": "editor/left-toolbar/panels/LibraryPanel/shared/constants.ts",
+    "before": "export const ALL_CATEGORIES: AnyCategory[] = [",
+    "after": "export const ALL_CATEGORIES: AnyCategory[] = [\n  DATA_CATEGORIES.find(c => c.key === 'width')!,\n  DATA_CATEGORIES.find(c => c.key === 'height')!,"
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "const CATEGORY_DEFAULTS: Record<PresetToken['category'], string> = {",
+    "after": "const CATEGORY_DEFAULTS: Record<PresetToken['category'], string> = {\n  width:'240px',height:'120px',"
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "const CATEGORY_PREFIXES: Record<PresetToken['category'], string> = {",
+    "after": "const CATEGORY_PREFIXES: Record<PresetToken['category'], string> = {\n  width:'width',height:'height',"
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "const CATEGORY_TITLES: Record<PresetToken['category'], string> = {",
+    "after": "const CATEGORY_TITLES: Record<PresetToken['category'], string> = {\n  width:'Create width preset',height:'Create height preset',"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "const CATEGORY_CREATE_LABELS: Record<PresetToken['category'], string> = {",
+    "after": "const CATEGORY_CREATE_LABELS: Record<PresetToken['category'], string> = {\n  width:'Create width preset',height:'Create height preset',"
+  },
+  {
+    "file": "ai/agent/tools/read.ts",
+    "before": "const TOKEN_CATEGORY_LABELS: Record<PresetToken['category'], string> = {",
+    "after": "const TOKEN_CATEGORY_LABELS: Record<PresetToken['category'], string> = {\n  width:'Width',height:'Height',"
+  },
+  {
+    "file": "editor/left-toolbar/panels/LibraryPanel/presets/EditPopupContent.tsx",
+    "before": "import React,",
+    "after": "import {DimensionPresetEditor} from '@/editor/tools/DimensionPresetControl';\nimport React,"
+  },
+  {
+    "file": "editor/left-toolbar/panels/LibraryPanel/presets/EditPopupContent.tsx",
+    "before": "{token.category === 'color' ? (",
+    "after": "{token.category === 'width' || token.category === 'height' ? (\n        <DimensionPresetEditor value={value} onChange={handleValueChange}/>\n      ) : token.category === 'color' ? ("
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "import { useState, useCallback, useMemo, useRef } from 'react';",
+    "after": "import {DimensionPresetEditor} from '@/editor/tools/DimensionPresetControl';\nimport { useState, useCallback, useMemo, useRef } from 'react';"
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "  if (category === 'color') {",
+    "after": "  if (category === 'width' || category === 'height') return <DimensionPresetEditor value={value} onChange={onChange}/>;\n  if (category === 'color') {"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "import { writeVectorMasterSize }",
+    "after": "import {DimensionPresetControl} from './DimensionPresetControl';\nimport {dimensionPresetPatch} from './dimension-presets';\nimport {presetTokensAtom} from '@/code/stores/preset-store';\nimport {resolveTokenValue} from '@/code/project/preset-ops';\nimport { writeVectorMasterSize }"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "onFitText }: {",
+    "after": "onFitText, onPresetApply, presetValue, presetDisabled }: {\n  onPresetApply?: (ref:string)=>void;\n  presetValue?:string;\n  presetDisabled?:boolean;"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "  const parsed = parseValue(value);",
+    "after": "  const presets=useAtomValue(presetTokensAtom);\n  const resolvedValue=value.startsWith('var(--')?(resolveTokenValue(value,presets)||value):value;\n  const parsed = parseValue(resolvedValue);"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "    <div className=\"flex items-center justify-between w-full\">\n      {property",
+    "after": "    <div className=\"flex flex-col gap-1 w-full\" data-dimension-row={property}>\n    <div className=\"flex items-center justify-between w-full\">\n      {property"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "      </div>\n    </div>\n  );\n}\n\nimport { SELF_ALIGN_OPTIONS }",
+    "after": "      </div>\n    </div>\n    {property && onPresetApply && <DimensionPresetControl property={property} value={presetValue??value} onApply={onPresetApply} units={unitOptions} disabled={presetDisabled||disabled}/>}\n    </div>\n  );\n}\n\nimport { SELF_ALIGN_OPTIONS }"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "          property=\"width\"\n          onFitText=",
+    "after": "          property=\"width\"\n          presetValue={styles.width||''}\n          presetDisabled={pxOnly||isVectorSet||isFitSvgWrapper||inset.horizontalInset}\n          onPresetApply={ref=>onUpdateMultiple(dimensionPresetPatch('width',ref,styles,widthIsMainAxis,!!aspectRatioNum))}\n          onFitText="
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "          onChange={isFitSvgWrapper ? () => {} : handleHeightChange}",
+    "after": "          presetValue={styles.height||''}\n          presetDisabled={pxOnly||isVectorSet||isFitSvgWrapper||inset.verticalInset||isViewportFrame}\n          onPresetApply={ref=>onUpdateMultiple(dimensionPresetPatch('height',ref,styles,heightIsMainAxis,!!aspectRatioNum))}\n          onChange={isFitSvgWrapper ? () => {} : handleHeightChange}"
+  },
+  {
+    "file": "code/project/preset-rename.ts",
+    "before": "const CATEGORY_PREFIXES = ['color'",
+    "after": "const CATEGORY_PREFIXES = ['width', 'height', 'color'"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "property=\"minWidth\" value={styles.minWidth || 'auto'}",
+    "after": "property=\"minWidth\" value={styles.minWidth || 'auto'}\n          onPresetApply={ref=>onUpdate('minWidth',ref)}"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "property=\"maxWidth\" value={styles.maxWidth || 'auto'}",
+    "after": "property=\"maxWidth\" value={styles.maxWidth || 'auto'}\n          onPresetApply={ref=>onUpdate('maxWidth',ref)}"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "property=\"minHeight\" value={styles.minHeight || 'auto'}",
+    "after": "property=\"minHeight\" value={styles.minHeight || 'auto'}\n          onPresetApply={ref=>onUpdate('minHeight',ref)}"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "property=\"maxHeight\" value={styles.maxHeight || 'auto'}",
+    "after": "property=\"maxHeight\" value={styles.maxHeight || 'auto'}\n          onPresetApply={ref=>onUpdate('maxHeight',ref)}"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "  extraMenuItems?: MenuItem[];",
+    "after": "  extraMenuItems?: MenuItem[];\n  onApplyPreset?: (value: string) => void;\n  hidePresets?: boolean;\n  presetFilter?: (token: PresetToken) => boolean;"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "onResetOverride, subLabel, cell }: ControlLabelProps)",
+    "after": "onResetOverride, subLabel, cell, onApplyPreset, hidePresets, presetFilter }: ControlLabelProps)"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "    presetTokens,\n    hasPreset,",
+    "after": "    presetTokens: presetFilter ? presetTokens.filter(presetFilter) : presetTokens,\n    applyPreset: onApplyPreset,\n    hasPreset,"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "      updateStyle(prop, resolved ?? '');",
+    "after": "      if (onApplyPreset) onApplyPreset(resolved ?? '');\n      else updateStyle(prop, resolved ?? '');"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "const effectiveHidePresets = hasHoistItems;",
+    "after": "const effectiveHidePresets = hasHoistItems || hidePresets;"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "          updateStyle(property, `var(--${tokenName})`);",
+    "after": "          if (onApplyPreset) onApplyPreset(`var(--${tokenName})`);\n          else updateStyle(property, `var(--${tokenName})`);"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "onApply={(varRef) => updateStyle(property, varRef)}",
+    "after": "onApply={(varRef) => onApplyPreset ? onApplyPreset(varRef) : updateStyle(property, varRef)}"
+  },
+  {
+    "file": "editor/controls/ControlLabel.tsx",
+    "before": "          initialValue={value || ''}",
+    "after": "          initialValue={resolveTokenValue(value || '', presetTokens) || value || ''}"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "  presetTokens?: PresetToken[];",
+    "after": "  presetTokens?: PresetToken[];\n  applyPreset?: (value: string) => void;"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "  // Intentionally NOT mapped: width / height / minWidth / minHeight /\n  // maxWidth / maxHeight. The 'spacing' category is for padding / gap /\n  // inset distances — sharing it with width/height made the Apply Preset\n  // dropdown surface \"Card Padding\" / \"Section Y\" etc. on size rows,\n  // which isn't a useful binding (a card's height = section padding-y is\n  // coincidence, not a design token relationship). Leaving them off the\n  // map means no presets surface for size, and the \"Create preset\" entry\n  // is hidden for those rows too — same behaviour as opacity/cursor.\n",
+    "after": "  width: ['width'], minWidth: ['width'], maxWidth: ['width'],\n  height: ['height'], minHeight: ['height'], maxHeight: ['height'],\n"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "    .replace(/^(?:color|typo|space|margin|radius|shadow|border|image|video)-/, '')",
+    "after": "    .replace(/^(?:width|height|color|typo|space|margin|radius|shadow|border|image|video)-/, '')"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "  if (ctx.presetTokens && ctx.presetTokens.length > 0) {",
+    "after": "  if (ctx.presetTokens) {"
+  },
+  {
+    "file": "editor/controls/control-menu-items.ts",
+    "before": "            ctx.updateStyle(ctx.property, `var(--${token.name})`);",
+    "after": "            if (ctx.applyPreset) ctx.applyPreset(`var(--${token.name})`);\n            else ctx.updateStyle(ctx.property, `var(--${token.name})`);"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "import {DimensionPresetControl} from './DimensionPresetControl';",
+    "after": "import {dimensionValue, dimensionCategory} from './dimension-presets';"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "<ControlLabel label={label} property={property} extraMenuItems=",
+    "after": "<ControlLabel label={label} property={property} onApplyPreset={onPresetApply} hidePresets={!onPresetApply||presetDisabled||disabled} presetFilter={token => token.category === dimensionCategory(property) && !!dimensionValue(token.value) && unitOptions.some(u => u.value === dimensionValue(token.value)?.unit && !u.disabled)} extraMenuItems="
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "    {property && onPresetApply && <DimensionPresetControl property={property} value={presetValue??value} onApply={onPresetApply} units={unitOptions} disabled={presetDisabled||disabled}/>}\n",
+    "after": ""
+  },
+  {
+    "file": "editor/ui/CreatePresetPopup.tsx",
+    "before": "    () => initialValue || CATEGORY_DEFAULTS[category],",
+    "after": "    () => ((category === 'width' || category === 'height') && !/^\\d*\\.?\\d+(px|%|vw|vh)$/.test(initialValue) ? CATEGORY_DEFAULTS[category] : initialValue) || CATEGORY_DEFAULTS[category],"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "  const parsed = parseValue(resolvedValue);",
+    "after": "  const presetRef = /^var\\(--([\\w-]+)\\)$/.exec(presetValue ?? value)?.[1];\n  const boundPreset = presetRef ? presets.find(t => t.name === presetRef) : undefined;\n  const presetLabel = boundPreset?.label || presetRef?.replace(/^(width|height)-/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');\n  const parsed = parseValue(resolvedValue);"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "      <div className=\"flex items-center gap-1 w-full\">\n        <div className=\"flex-1\">",
+    "after": "      <div className=\"flex items-center gap-1 w-full min-w-0\">\n        {presetRef && onPresetApply ? <button\n          data-dimension-preset={property}\n          disabled={disabled || presetDisabled}\n          className=\"w-full h-8 flex items-center justify-between px-2 bg-[var(--accent)] cut-corners text-xs font-medium text-[var(--accent-fg)] cursor-pointer transition-colors hover:opacity-90 truncate disabled:opacity-50 disabled:cursor-default\"\n          title={`Preset: ${presetRef} — ${boundPreset?.value || 'indisponível'} — clique para desvincular`}\n          aria-label={`Desvincular preset de ${label}`}\n          onClick={() => onPresetApply(resolveTokenValue(presetValue ?? value, presets) || `${computedSize}px`)}\n        ><span className=\"truncate\">{presetLabel}</span><span className=\"ml-1 text-sm\">×</span></button> : <>\n        <div className=\"flex-1\">"
+  },
+  {
+    "file": "editor/tools/SizeTool.tsx",
+    "before": "            options={unitOptions}\n          />\n        </div>\n      </div>",
+    "after": "            options={unitOptions}\n          />\n        </div>\n        </>}\n      </div>"
+  },
+  {
+    "file": "editor/controls/StyleField.tsx",
+    "before": "import { useCallback } from 'react';",
+    "after": "import { useCallback } from 'react';\nimport {presetTokensAtom} from '@/code/stores/preset-store';\nimport {resolveTokenValue} from '@/code/project/preset-ops';"
+  },
+  {
+    "file": "editor/controls/StyleField.tsx",
+    "before": "  const rawValue = styles[property] || defaultValue;",
+    "after": "  const presets = useAtomValue(presetTokensAtom);\n  const rawValue = styles[property] || defaultValue;"
+  },
+  {
+    "file": "editor/controls/StyleField.tsx",
+    "before": "  // 3. Resolve options: explicit prop > registry select > null",
+    "after": "  const presetRef = /^(?:var\\(--)([\\w-]+)\\)$/.exec(rawValue)?.[1];\n  if (presetRef && ['gap','rowGap','columnGap'].includes(property)) {\n    const token = presets.find(t => t.name === presetRef);\n    const title = token?.label || presetRef.replace(/^space-/, '').split('-').map(w => w.charAt(0).toUpperCase()+w.slice(1)).join(' ');\n    return <div className=\"flex items-center justify-between w-full\" data-gap-preset={property}>\n      <ControlLabel label={label} property={property} hideCreateVariable={hideCreateVariable}/>\n      <button className=\"w-full h-8 flex items-center justify-between px-2 bg-[var(--accent)] cut-corners text-xs font-medium text-[var(--accent-fg)] cursor-pointer transition-colors hover:opacity-90 truncate\" title={`Preset: ${presetRef}`} aria-label={`Desvincular preset de ${label}`} onClick={() => handleChange(resolveTokenValue(rawValue,presets)||'0px')}><span className=\"truncate\">{title}</span><span className=\"ml-1 text-sm\">×</span></button>\n    </div>;\n  }\n  // 3. Resolve options: explicit prop > registry select > null"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "  width: number;   // px",
+    "after": "  width: number;   // px\n  widthRef?: string; // Preserve a linked preset through all side serializers."
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    top.width = parseFloat(t) || 0;",
+    "after": "    top.widthRef = t.startsWith('var(--') ? t : undefined;\n    top.width = parseFloat(t) || (top.widthRef ? 1 : 0);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    right.width = parseFloat(r) || 0;",
+    "after": "    right.widthRef = r.startsWith('var(--') ? r : undefined;\n    right.width = parseFloat(r) || (right.widthRef ? 1 : 0);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    bottom.width = parseFloat(b) || 0;",
+    "after": "    bottom.widthRef = b.startsWith('var(--') ? b : undefined;\n    bottom.width = parseFloat(b) || (bottom.widthRef ? 1 : 0);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    left.width = parseFloat(l) || 0;",
+    "after": "    left.widthRef = l.startsWith('var(--') ? l : undefined;\n    left.width = parseFloat(l) || (left.widthRef ? 1 : 0);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "      side.width = parseFloat(styles[wKey]) || 0;",
+    "after": "      side.widthRef = styles[wKey].startsWith('var(--') ? styles[wKey] : undefined;\n      side.width = parseFloat(styles[wKey]) || (side.widthRef ? 1 : 0);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    top.width === right.width && top.width === bottom.width && top.width === left.width &&",
+    "after": "    top.widthRef === right.widthRef && top.widthRef === bottom.widthRef && top.widthRef === left.widthRef &&\n    top.width === right.width && top.width === bottom.width && top.width === left.width &&"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "  if (side.width === 0) {",
+    "after": "  if (side.width === 0 && !side.widthRef) {"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "  const result = `${side.width}px ${side.style} ${side.color}`;",
+    "after": "  const result = `${side.widthRef || `${side.width}px`} ${side.style} ${side.color}`;"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    result[`border${sideName}Width`] = side.width === 0 ? '0px' : `${side.width}px`;",
+    "after": "    result[`border${sideName}Width`] = side.widthRef || `${side.width}px`;"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    lines.push(`border-width: ${top.width}px;`);",
+    "after": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`};`);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    lines.push(`border-width: ${top.width}px ${right.width}px ${bottom.width}px ${left.width}px;`);",
+    "after": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.width}px ${bottom.width}px ${left.width}px;`);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.width}px ${bottom.width}px ${left.width}px;`);",
+    "after": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.width}px ${left.width}px;`);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.width}px ${left.width}px;`);",
+    "after": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.width}px;`);"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.width}px;`);",
+    "after": "    lines.push(`border-width: ${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.widthRef || `${left.width}px`};`);"
+  },
+  {
+    "file": "editor/ui/border-overlay-vars.ts",
+    "before": "      [BORDER_OVERLAY_VAR_WIDTH]: `${top.width}px`,",
+    "after": "      [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`}`,"
+  },
+  {
+    "file": "editor/ui/border-overlay-vars.ts",
+    "before": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.width}px ${right.width}px ${bottom.width}px ${left.width}px`,",
+    "after": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.width}px ${bottom.width}px ${left.width}px`,"
+  },
+  {
+    "file": "editor/ui/border-overlay-vars.ts",
+    "before": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.width}px ${bottom.width}px ${left.width}px`,",
+    "after": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.width}px ${left.width}px`,"
+  },
+  {
+    "file": "editor/ui/border-overlay-vars.ts",
+    "before": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.width}px ${left.width}px`,",
+    "after": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.width}px`,"
+  },
+  {
+    "file": "editor/ui/border-overlay-vars.ts",
+    "before": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.width}px`,",
+    "after": "    [BORDER_OVERLAY_VAR_WIDTH]: `${top.widthRef || `${top.width}px`} ${right.widthRef || `${right.width}px`} ${bottom.widthRef || `${bottom.width}px`} ${left.widthRef || `${left.width}px`}`,"
+  },
+  {
+    "file": "editor/tools/StylesTool/atoms/BorderControl.tsx",
+    "before": "import EditBorderPresetPanel",
+    "after": "import {BorderSidePreset} from '@/editor/tools/BorderSidePreset';\nimport EditBorderPresetPanel"
+  },
+  {
+    "file": "editor/tools/StylesTool/atoms/BorderControl.tsx",
+    "before": "                <span className=\"w-10 text-xs font-bold text-[var(--text-secondary)] shrink-0\">{label}</span>\n                <ToolInput value={String(side.width)}",
+    "after": "                <BorderSidePreset label={label} side={side} onChange={patch => updateIndividual(sideKey,patch)}>\n                <ToolInput value={String(side.width)}"
+  },
+  {
+    "file": "editor/tools/StylesTool/atoms/BorderControl.tsx",
+    "before": "                <ColorInput value={side.color} onChange={(v) => updateIndividual(sideKey, { color: v })} onChangeLive={(v) => updateIndividualLive(sideKey, { color: v })} swatchOnly showAlpha />",
+    "after": "                <ColorInput value={side.color} onChange={(v) => updateIndividual(sideKey, { color: v })} onChangeLive={(v) => updateIndividualLive(sideKey, { color: v })} swatchOnly showAlpha />\n                </BorderSidePreset>"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "  let width = 0;",
+    "after": "  let width = 0;\n  let widthRef: string | undefined;"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "    if (BORDER_STYLES.has(token)) {",
+    "after": "    if (/^var\\(--border-.+-width\\)$/.test(token)) { widthRef=token; width=1; }\n    else if (/^var\\(--border-.+-style\\)$/.test(token)) { style=token; }\n    else if (BORDER_STYLES.has(token)) {"
+  },
+  {
+    "file": "editor/ui/border-utils.ts",
+    "before": "  return { width, style, color };",
+    "after": "  return { width, style, color, ...(widthRef ? {widthRef} : {}) };"
+  },
+  {
+    "file": "editor/ui/border-preset-utils.ts",
+    "before": "    const found = groups.find(g => g.name === colorMatch[1] && g.flavor === 'solid');\n    if (found) return found;",
+    "after": "    const found = groups.find(g => g.name === colorMatch[1] && g.flavor === 'solid');\n    if (found && ['Top','Right','Bottom','Left'].every(side => ['Width','Style','Color'].every(facet => (styles[`border${side}${facet}`] || styles[`border${facet}`]) === getBorderTokenVar(found.name,facet.toLowerCase() as BorderSuffix)))) return found;"
+  }
+]

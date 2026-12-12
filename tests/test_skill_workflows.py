@@ -108,6 +108,10 @@ def test_harness_permissions_and_document_paths(tmp_path):
     with pytest.raises(wf.WorkflowError):
         wf.check_write(tmp_path, ".documents/design/design.md", 1)
     assert wf.check_write(tmp_path, ".documents/task/task.md", 2)
+    for estimate in (".documents/estimativa.md", ".documents/estimativa.json",
+                     ".documents/estimativa/estimativas.json"):
+        with pytest.raises(wf.WorkflowError, match="Estimativas"):
+            wf.check_write(tmp_path, estimate, 2, "patch_file")
     for path in ["../outside.md", "main.py", ".documents/flow/flow.mmd", ".documents/design/design.md",
                  ".documents/requirements/../project-charter.md", "C:/outside.md", ".documents/requirements/REQ-0001-test.md:stream"]:
         with pytest.raises(wf.WorkflowError):

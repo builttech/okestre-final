@@ -37,6 +37,8 @@ $fsSource = "import { PREVIOUS_CHECKBOX_COMPONENT } from './default-code-compone
 Copy-Item -LiteralPath (Join-Path $workspace 'builder/checkbox.test.tsx') -Destination (Join-Path $stage 'src/code/project/checkbox-okestre.test.tsx') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'builder-vite-build.mjs') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $workspace 'builder/desktop-bridge.ts') -Destination (Join-Path $stage 'src/okestre-desktop-bridge.ts')
+Copy-Item (Join-Path $workspace 'builder/source-export-worker.ts') (Join-Path $stage 'src/okestre-source-export-worker.ts')
+Copy-Item (Join-Path $workspace 'builder/source-sync.mjs') (Join-Path $stage 'src/okestre-source-sync.mjs')
 Copy-Item -LiteralPath (Join-Path $workspace 'builder/chrome.css') -Destination (Join-Path $stage 'src/okestre-chrome.css')
 Add-Content -LiteralPath (Join-Path $stage 'src/main.tsx') -Value "`nimport './okestre-desktop-bridge';"
 Copy-Item (Join-Path $workspace 'builder/native-agent.tsx') (Join-Path $stage 'src/okestre-native-agent.tsx')
@@ -195,6 +197,19 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar recortes personalizados.' }
     & node node_modules/vitest/vitest.mjs run src/shared/okestre-clip-cutouts.test.ts src/shared/clippath-utils.test.ts
     if ($LASTEXITCODE -ne 0) { throw 'Falha na validacao de Clip Path.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-layer-order.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar sincronizacao das camadas.' }
+    Copy-Item -LiteralPath (Join-Path $workspace 'builder/layer-order-sync.test.ts') -Destination (Join-Path $stage 'src/code/stores/layer-order-sync.test.ts') -Force
+    & node node_modules/vitest/vitest.mjs run --testTimeout 20000 src/code/stores/layer-order-sync.test.ts src/code/stores/store.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de sincronizacao das camadas.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-dimensions.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar presets de dimensoes.' }
+    & node node_modules/vitest/vitest.mjs run --testTimeout 20000 src/editor/tools/dimension-presets.test.ts src/editor/tools/size-helpers.test.ts src/editor/tools/aspect-lock.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de dimensoes.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-structured-variables.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Grupo e Repetidor.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/features/structured-variables.test.tsx
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de Grupo e Repetidor.' }
     & node builder-vite-build.mjs $destination
     if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Builder Visual.' }
 } finally { Pop-Location }

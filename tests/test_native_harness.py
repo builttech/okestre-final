@@ -99,3 +99,17 @@ def test_native_contextual_api_validates_before_write(tmp_path, monkeypatch):
         with SessionLocal() as db:
             db.delete(db.get(Project, project_id))
             db.commit()
+
+
+def test_native_task_details_requires_nonempty_unique_fields(tmp_path):
+    relative = ".documents/task/task.details.md"
+    text, _ = native._template("task.details.md")
+    args = {"filepath": relative, "content": text}
+    native.validate_write(tmp_path, args, 2, "write_file")
+    for invalid in (
+        text.replace("- **Objetivo:** Resultado esperado", "- **Objetivo:**"),
+        text.replace("- **Objetivo:** Resultado esperado", "- **Objetivo:** A\\n- **Objetivo:** B".replace("\\n", "\n")),
+        text.replace("TASK-RF-0001-01-001", "TASK-INVALID"),
+    ):
+        with pytest.raises(ValueError, match="Task Details"):
+            native.validate_write(tmp_path, {**args, "content": invalid}, 2, "write_file")

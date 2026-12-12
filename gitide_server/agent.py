@@ -50,7 +50,7 @@ REGRAS CRÍTICAS:
 11. IDs no formato `QA-XXXXXXXX` são anotações da Central QA. Para qualquer pedido envolvendo um QA ID, use primeiro `qa_get_annotation(annotation_id)`.
 12. Se o contrato operacional já trouxe conteúdo de REQ, QA ou TASK, use esse conteúdo como fonte inicial. Não tente reler arquivos aleatórios antes de aplicar o roteamento informado.
 13. Use o contrato Harness 2.0 e os templates instalados: REQ macro objetivo, RF detalhado, arquitetura global e modular viva, Task List e Task Details. Design e DRI são históricos, não obrigatórios. Reconcilie a arquitetura após a execução e testes.
-14. Um REQ com apenas Título, Descrição, Detalhes Técnicos e Prioridade/Severidade é inválido. Todo REQ deve conter as seções 1.1 a 1.10 do template oficial.
+14. Um REQ resumido sem as seis seções do template oficial vigente é inválido. Use o RF para detalhamento funcional, interface, segurança e aceite.
 15. Para QA visual/layout enquadrado na exceção controlada, não crie REQ resumido. Crie somente TASK-QA em `.documents/task/task.md` e plano completo em `.documents/task/task.details.md`, peça uma única aprovação do pacote QA e depois execute todas as tasks QA em sequência.
 """
 
@@ -376,7 +376,7 @@ def execute_agent_tool(db: Session, project: Project, tool_name: str, args: dict
     except Exception as e:
         return json.dumps({"status": "error", "message": str(e)})
 
-async def run_agent_loop(db: Session, project: Project, config: dict, user_prompt: str, conversation_history: list = None, extra_tools: dict = None, extra_tool_descriptions: list = None, system_context: str = "", workflow_stage: int | None = None, workflow_read_only: bool = False, contextual_page: str | None = None, native_harness_write: bool = False, live_action=None, approval_actor=None, knowledge_actor=None, execution_scope=None):
+async def run_agent_loop(db: Session, project: Project, config: dict, user_prompt: str, conversation_history: list = None, extra_tools: dict = None, extra_tool_descriptions: list = None, system_context: str = "", workflow_stage: int | None = None, workflow_read_only: bool = False, contextual_page: str | None = None, native_harness_write: bool = False, live_action=None, approval_actor=None, knowledge_actor=None, execution_scope=None, harness_execution=None):
     """Compatibility entry point: all native agent turns now belong to the SDK."""
     import asyncio
     from gitide_server.ai.runtime import stream_agent
@@ -493,6 +493,7 @@ async def run_agent_loop(db: Session, project: Project, config: dict, user_promp
                 path = safe_path(tool_project.path, relative)
                 if relative.casefold().startswith(".gitide/") or (path.exists() and path.stat().st_nlink > 1):
                     raise ValueError("Arquivo não permitido no workflow visual.")
+            evidence_token = harness_execution.before(tool_project, name, args) if harness_execution else None
             from gitide_server.ai.approvals import APPROVALS
             from gitide_server.ai.policy import credential_values
             if config.get("versioned_write_ref") and name in {"write_file","patch_file"}:
@@ -513,8 +514,12 @@ async def run_agent_loop(db: Session, project: Project, config: dict, user_promp
                 return json.dumps({"status": "pending_approval", "approval_id": ticket,
                     "message": "Operação crítica não executada. Aguarde revisão humana na interface do agente."}, ensure_ascii=False)
             if name in extra_tools:
-                return extra_tools[name](tool_db, tool_project, args)
-            return execute_agent_tool(tool_db, tool_project, name, args)
+                result = extra_tools[name](tool_db, tool_project, args)
+            else:
+                result = execute_agent_tool(tool_db, tool_project, name, args)
+            if harness_execution:
+                harness_execution.after(evidence_token, result)
+            return result
 
     async def dispatch(name, args):
         if config.get("frontend_only"):

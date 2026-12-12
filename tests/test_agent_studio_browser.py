@@ -14,8 +14,10 @@ def test_create_extended_agent_and_link_workflow(desktop):
             page.wait_for_function("typeof state!=='undefined' && state.projects.length>0")
             page.evaluate("()=>{selectProject(state.projects[0].id);switchTab('tab-agent-studio')}")
             root=page.locator("#agent-studio-app")
-            expect(root.get_by_role("button",name="Novo agente")).to_be_enabled()
-            root.get_by_role("button",name="Novo agente").click()
+            expect(root.get_by_role("button",name="＋ Criar")).to_be_enabled()
+            root.get_by_role("button",name="＋ Criar").click()
+            root.get_by_role("menuitem",name="＋ Criar do zero").click()
+            root.get_by_role("button",name="＋ Blocos").click()
             root.get_by_label("Nome do agente",exact=True).fill("Analista visual")
             root.locator(".as-library button").filter(has_text="Identidade").click()
             root.get_by_label("Papel do agente").fill("Analista")
@@ -111,3 +113,48 @@ def test_create_extended_agent_and_link_workflow(desktop):
             expect(root.locator(".ap-results")).to_contain_text("Revogado")
             assert not errors,errors
         finally:browser.close()
+
+
+def test_agent_catalog_filters_templates_import(desktop):
+    import json
+    from pathlib import Path
+    with sync_playwright() as p:
+        browser=p.chromium.launch(channel="msedge",headless=True)
+        try:
+            page=browser.new_page(viewport={"width":1600,"height":1000})
+            page.goto(desktop["url"])
+            page.wait_for_function("typeof state!=='undefined' && state.projects.length>0")
+            page.evaluate("()=>{selectProject(state.projects[0].id);switchTab('tab-agent-studio')}")
+            root=page.locator("#agent-studio-app")
+            root.get_by_role("button",name="＋ Criar").click()
+            expect(root.get_by_role("menuitem",name="↥ Importar agente")).to_be_visible()
+            root.get_by_role("menuitem",name="◇ Criar do modelo").click()
+            root.get_by_role("button",name="Analista funcional Requisitos, regras e critérios de aceite.").click()
+            root.get_by_role("button",name="← Agentes").click()
+            root.get_by_role("button",name="Rascunhos 1",exact=True).click()
+            expect(root.locator(".as-agent-card")).to_have_count(1)
+            root.get_by_role("button",name="Continuar rascunho").click()
+            root.get_by_role("button",name="Salvar versão").click()
+            expect(root.get_by_role("status")).to_contain_text("Agente salvo")
+            root.get_by_role("button",name="← Agentes").click()
+            root.get_by_role("button",name="Publicados 1",exact=True).click()
+            root.get_by_label("Criados por mim").check()
+            expect(root.locator(".as-agent-card")).to_have_count(1)
+            root.get_by_label("Pesquisar agentes pelo nome").fill("inexistente")
+            expect(root.locator(".as-agent-card")).to_have_count(0)
+            root.get_by_label("Pesquisar agentes pelo nome").fill("Analista")
+            expect(root.locator(".as-agent-card")).to_have_count(1)
+            root.get_by_label("Ordenar agentes").select_option("name")
+            page.screenshot(path="outputs/agent-catalog-reference.png")
+            root.get_by_role("button",name="＋ Criar").click()
+            page.screenshot(path="outputs/agent-catalog-create-menu.png")
+            root.get_by_role("button",name="＋ Criar").press("Escape")
+            root.get_by_label("Arquivo de agente").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b'{}'})
+            expect(root.get_by_role("alert")).to_contain_text("definição")
+            data=page.evaluate("""async()=>{const base='/api/projects/'+state.activeProjectId+'/agent-studio';const list=await (await fetch(base,{headers:getHeaders()})).json();return (await fetch(base+'/'+list.agents[0].agent_id,{headers:getHeaders()})).json();}""")
+            data["name"]="Agente importado"
+            root.get_by_label("Arquivo de agente").set_input_files({"name":"agent.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+            expect(root.get_by_label("Nome do agente",exact=True)).to_have_value("Agente importado")
+            expect(root.locator(".as-block")).to_have_count(5)
+        finally:
+            browser.close()

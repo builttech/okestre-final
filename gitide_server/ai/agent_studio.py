@@ -119,13 +119,16 @@ class Store:
         if not row:raise EvalError("eval_missing","Versão de agente não encontrada neste projeto.")
         out=dict(row);out["definition"]=json.loads(out["definition"]);return out
 
-    def list(self,pid):
+    def list(self,pid,actor=None):
         with self.bind.connect() as db:
-            rows=[dict(r) for r in db.exec_driver_sql("""SELECT agent_id,revision,name,created_at FROM ai_studio_agent_versions
+            rows=[dict(r) for r in db.exec_driver_sql("""SELECT agent_id,revision,name,created_at,actor FROM ai_studio_agent_versions
                 WHERE project_id=? ORDER BY name,agent_id,revision DESC""",(pid,)).mappings()]
         latest={}
         for row in rows:
             if row["agent_id"] not in latest or row["revision"]>latest[row["agent_id"]]["revision"]:latest[row["agent_id"]]=row
+        creators={row["agent_id"]:row["actor"] for row in rows if row["revision"]==1}
+        for row in latest.values():
+            row["created_by_me"]=actor is not None and creators.get(row["agent_id"])==actor
         return {"agents":list(latest.values()),"versions":rows,"tools":sorted(agentflow.READ|agentflow.WRITE)}
 
     def children(self,pid,by,parent_id,secrets):

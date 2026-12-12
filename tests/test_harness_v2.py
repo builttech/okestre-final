@@ -94,3 +94,71 @@ def test_architecture_browser_and_project_isolation(desktop):
             expect(doc).not_to_contain_text("Evidência modular A")
             assert not (other/".documents/architecture/modules/ARC-0001-autenticacao.md").exists()
         finally:browser.close()
+
+
+def test_package_progress_and_completion_form_browser(desktop):
+    """Real frontend against controlled HTTP responses; backend lifecycle tested separately."""
+    from playwright.sync_api import sync_playwright, expect
+    root = desktop["project"]
+    code = "TASK-RF-0001-01-001"
+    rid, pid = "a"*32, "b"*32
+    folder = root / ".documents/task"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "task.md").write_text("- [ ] " + code + ": Teste de aceite\n", encoding="utf-8")
+    details = native_harness._template("task.details.md")[0].replace(
+        "Módulos, arquivos, APIs e dados", "Arquivo autorizado: src.py").replace(
+        "Testes obrigatórios", "Teste obrigatório: python -m pytest").replace(
+        "Critérios verificáveis", "Resultado de teste confirmado")
+    (folder / "task.details.md").write_text(details, encoding="utf-8")
+    submissions = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge", headless=True)
+        page = browser.new_page(viewport={"width":1600,"height":1000})
+        try:
+            page.route("**/harness/packages", lambda route: route.fulfill(json={
+                "items":[{"id":pid,"status":"awaiting_acceptance","completed":0,"total":1,
+                          "tasks":[{"task":code,"status":"awaiting_review","attempts":1,"run_id":rid}]}],
+                "unavailable":0}))
+            page.route("**/harness/tasks/*/runs", lambda route: route.fulfill(json={"items":[{
+                "id":rid,"status":"completed" if submissions else "awaiting_review",
+                "plan_revision":"c"*64,"files":{},"commands":[],"architectures":{},"issues":[]}]}))
+            def completion(route):
+                if route.request.method == "GET":
+                    route.fulfill(json={"run_id":rid,"task":code,"revision":"d"*64,
+                        "criteria":{"Aceite":"Resultado confirmado","Definition of Done":"Testes aprovados"},
+                        "architectures":{arc.GLOBAL:{"sha256":"e"*64,"reconciled":False}}})
+                else:
+                    submissions.append(route.request.post_data_json)
+                    route.fulfill(json={"status":"completed"})
+            page.route("**/harness/runs/*/completion", completion)
+            page.goto(desktop["url"])
+            page.wait_for_function("typeof state!=='undefined' && state.projects.length>0 && typeof sddRenderHarnessPackages==='function'")
+            first=page.evaluate("state.projects[0].id")
+            page.evaluate("id=>{selectProject(id);switchTab('tab-sdd')}",first)
+            page.locator('[data-harness-panel="harness-tasks-panel"]').click()
+            panel=page.locator('section[aria-label="Pacotes Harness"]')
+            expect(panel).to_contain_text("Aguardando aceite",timeout=20000)
+            expect(panel).to_contain_text("0/1 tarefas com aceite")
+            panel.locator("summary").click()
+            expect(panel).to_contain_text("/harness-continuar "+pid)
+            expect(page.locator("#sdd-project-tasks-container .sdd-task-toggle")).to_be_disabled()
+            page.locator("#sdd-project-tasks-container .sdd-task-detail-action").first.click()
+            form=page.locator("#sdd-harness-run-evidence")
+            expect(form).to_contain_text("Revisão humana de aceite",timeout=20000)
+            button=form.get_by_role("button",name="Aprovar aceite e concluir")
+            button.click()
+            expect(form).to_contain_text("Confirme todos os critérios")
+            assert not submissions
+            for check in form.get_by_role("checkbox").all():
+                check.check()
+            form.locator("select").select_option("no_impact")
+            form.locator("textarea").fill("Aceite e ausência de impacto revisados.")
+            # The confirmation widget is separate from the controller's form.
+            page.evaluate("window.gitideConfirm = async () => true")
+            button.click()
+            expect(form).to_contain_text("Aceite registrado",timeout=20000)
+            assert submissions == [{"revision":"d"*64,
+                "accepted":{"Aceite":True,"Definition of Done":True},
+                "impacts":{arc.GLOBAL:"no_impact"},"note":"Aceite e ausência de impacto revisados."}]
+        finally:
+            browser.close()

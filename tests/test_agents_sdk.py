@@ -101,7 +101,8 @@ def test_all_contracts_have_strict_schemas():
     async def dispatch(name, args):
         return "ok"
     tools = build_tools(CONTRACTS, dispatch)
-    assert len(tools) == 39
+    assert len(tools) == len(CONTRACTS)
+    assert {tool.name for tool in tools} == set(CONTRACTS)
     assert any(t.name == 'search_knowledge' for t in tools)
     for tool in tools:
         schema = tool.params_json_schema

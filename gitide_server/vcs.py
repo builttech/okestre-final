@@ -167,9 +167,22 @@ def write_project_file(db: Session, project: Project, filepath: str, content: st
         except Exception:
             pass
             
-    # Escreve o novo conteúdo no disco
-    with open(full_path, 'w', encoding='utf-8') as f:
-        f.write(content)
+    # A managed task cannot be completed by editing its checkbox directly.
+    from .sdd_tasks import TASK_FILE, DETAILS_FILE, guard_managed_completion
+    if os.path.relpath(full_path, project.path).replace("\\", "/").casefold() == TASK_FILE:
+        from .workflow_execution import safe_path
+        from .harness_architecture import atomic
+        target = safe_path(project.path, TASK_FILE)
+        details_path = safe_path(project.path, DETAILS_FILE)
+        if details_path.exists() and (not details_path.is_file() or details_path.stat().st_nlink > 1):
+            raise ValueError("Task Details inválido.")
+        details = details_path.read_text(encoding="utf-8-sig") if details_path.exists() else ""
+        previous = target.read_text(encoding="utf-8-sig") if target.exists() else ""
+        guard_managed_completion(previous, content, details)
+        atomic(target, content)
+    else:
+        with open(full_path, 'w', encoding='utf-8') as f:
+            f.write(content)
         
     # Calcula hash do novo conteúdo
     new_hash = compute_sha256(content)

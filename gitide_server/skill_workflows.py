@@ -60,9 +60,10 @@ HARNESS_STEPS = (
      "com IDs estáveis, catálogo global, decisões, evidências e estado atual versus planejado. "
      "Preserve os documentos Design/DRI históricos; não os gere nem exija."),
     ("Tasks e estimativa",
-     "Revise o pacote existente, gere ou atualize Task List, Task Details e estimativas conforme "
-     "GPT_INSTRUCTIONS.md, preservando histórico e snapshots. Não marque tarefas concluídas. "
-     "Liste lacunas e solicite revisão e aprovação única do pacote Harness; não execute código."),
+     "Revise o pacote existente, gere ou atualize Task List e Task Details conforme os templates Harness 2.0, "
+     "preservando histórico e status. Estimativas são geradas exclusivamente pela funcionalidade Estimativas; "
+     "não altere o store nem seus espelhos. Relate lacunas; não execute código nem solicite aprovação "
+     "enquanto a validação estrutural não estiver aprovada."),
 )
 
 
@@ -108,10 +109,12 @@ def check_write(root, filepath, stage, tool=None):
     parts = filepath.split("/")
     if any(part in ("", ".", "..") for part in parts):
         raise WorkflowError("Caminho de documento Harness inválido.")
+    if filepath.startswith(".documents/estimativa"):
+        raise WorkflowError("Use a funcionalidade Estimativas; o store e espelhos são geridos pelo Act IA.")
     patterns = (
         r"\.documents/(?:project-charter\.md|requirements/REQ-[0-9]+-[a-zA-Z0-9_-]+\.md|functional-requirements/RF-[0-9]+-[0-9]+-[a-zA-Z0-9_-]+\.md)",
         r"\.documents/architecture/(?:architecture\.md|modules/ARC-[0-9]{4,}-[a-zA-Z0-9_-]+\.md)",
-        r"\.documents/(?:task/task\.md|task/task\.details\.md|estimativa\.md|estimativa\.json|estimativa/estimativas\.json)",
+        r"\.documents/(?:task/task\.md|task/task\.details\.md)",
     )
     if not 0 <= stage < len(patterns) or not re.fullmatch(patterns[stage], filepath):
         raise WorkflowError("Documento não autorizado nesta etapa do Harness.")

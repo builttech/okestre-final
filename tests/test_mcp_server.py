@@ -237,6 +237,26 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(self.audit.page(tool="update_task", outcome="success")["total"], 2)
         self.assertNotIn("Implement login", str(self.audit.page()))
 
+    def test_task_dependency_gate(self):
+        a, b = "TASK-RF-0001-01-001", "TASK-RF-0001-01-002"
+        path = self.workspace / ".documents/task/task.md"
+        path.parent.mkdir(parents=True)
+        original = f"- [ ] {a}: A\n- [ ] {b}: B\n"
+        path.write_text(original, encoding="utf-8")
+        path.with_name("task.details.md").write_text(
+            f"# {a} — A\n- **Dependências:** Nenhuma\n# {b} — B\n- **Dependências:** {a}\n", encoding="utf-8")
+        tasks = self.tool("list_tasks", project_id=1)["structuredContent"]
+        self.assertEqual(tasks["items"][1]["planning_status"], "blocked")
+        self.assertTrue(self.tool("update_task", project_id=1, code=b, checked=True,
+                                  expected_sha256=tasks["sha256"])["isError"])
+        self.assertEqual(path.read_text(encoding="utf-8"), original)
+        result = self.tool("update_task", project_id=1, code=a, checked=True, expected_sha256=tasks["sha256"])
+        self.assertFalse(result.get("isError"), result)
+        tasks = self.tool("list_tasks", project_id=1)["structuredContent"]
+        self.assertEqual(tasks["items"][1]["planning_status"], "dependencies_met")
+        self.assertFalse(self.tool("update_task", project_id=1, code=b, checked=True,
+                                   expected_sha256=tasks["sha256"]).get("isError"))
+
     def test_tasks_permissions_validation_and_preservation(self):
         path = self.workspace / ".documents/task/task.md"
         path.parent.mkdir(parents=True)

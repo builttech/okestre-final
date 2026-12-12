@@ -51,3 +51,12 @@ def test_agent_validation(corpus):
     with pytest.raises(EvalError):s.save(1,"Forbidden",definition(tools="execute_command"),7)
     with pytest.raises(EvalError):s.save(1,"Secret",definition("secret-test"),7,secrets=("secret-test",))
     assert s.list(1)["agents"]==[]
+
+
+def test_catalog_authorship_uses_original_creator(corpus):
+    engine,_=corpus
+    store=studio.Store(engine)
+    row=store.save(1,"Original",definition(),7)
+    store.save(1,"Revisado",definition(),8,agent_id=row["agent_id"],expected_revision=1)
+    assert store.list(1,actor=7)["agents"][0]["created_by_me"] is True
+    assert store.list(1,actor=8)["agents"][0]["created_by_me"] is False

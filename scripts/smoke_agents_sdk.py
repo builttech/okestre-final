@@ -17,9 +17,9 @@ async def smoke(model):
     with tempfile.TemporaryDirectory(prefix="sdk-smoke-", dir="outputs") as folder:
         root = Path(folder).resolve()
         os.environ["GITIDE_DATA_DIR"] = str(root / "metadata")
-        from gitide_server.database import Base, Project, SessionLocal, engine
+        from gitide_server.database import init_db, Project, SessionLocal, engine
         from gitide_server.agent import run_agent_loop
-        Base.metadata.create_all(engine)
+        init_db()
         (root / "proof.txt").write_text("OKE-SDK-READ-7391", encoding="utf-8")
         events = []
         try:

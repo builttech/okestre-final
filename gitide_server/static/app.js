@@ -8522,16 +8522,19 @@ function sddUpdateFlowStrip(tabId = 'sdd-tab-preview') {
 // --- Criteria Checklist ---
 async function sddLoadCriteria() {
     if (!state.activeProjectId || !sddState.activeFilename) return;
+    const project = state.activeProjectId, filename = sddState.activeFilename;
     const container = document.getElementById('sdd-criteria-checklist-container');
     container.innerHTML = '<p style="color:var(--text-muted);padding:16px;">Carregando tarefas de .documents/task/task.md...</p>';
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/specs/${encodeURIComponent(sddState.activeFilename)}/criteria`, { headers: getHeaders() });
+        const res = await fetch(`/api/projects/${project}/sdd/tasks`, { headers: getHeaders() });
         const data = await res.json();
+        if (project !== state.activeProjectId || filename !== sddState.activeFilename) return;
         if (!res.ok) throw new Error(data.detail || 'Erro ao carregar tarefas');
         sddState.taskFilepath = data.filepath || '.documents/task/task.md';
         sddState.allCriteria = data.criteria || [];
         sddRenderCriteria();
     } catch (e) {
+        if (project !== state.activeProjectId || filename !== sddState.activeFilename) return;
         container.innerHTML = `<p style="color:#ef4444;padding:16px;">Erro ao carregar tarefas de <code>.documents/task/task.md</code>.</p>`;
     }
 }
@@ -8651,6 +8654,13 @@ function sddRenderTaskBulkToolbar(criteria = [], source = 'current') {
     `;
 }
 
+function sddTaskPlanningLabel(task) {
+    const labels = { blocked: 'Bloqueada', unplanned: 'Sem Task Details', dependencies_met: 'Dependências atendidas', checked: 'Marcada no checklist' };
+    if (!labels[task.planning_status]) return '';
+    const reason = task.ambiguous ? 'Identificador duplicado' : (task.unresolved_dependencies || []).join(', ');
+    return `<small style="display:block;color:var(--text-muted);font-size:11px;margin-top:3px;">${escapeHtml(labels[task.planning_status])}${reason ? ' — ' + escapeHtml(reason) : ''}</small>`;
+}
+
 function sddRenderCriteria() {
     const container = document.getElementById('sdd-criteria-checklist-container');
     const progressText = document.getElementById('sdd-checklist-progress-text');
@@ -8701,10 +8711,11 @@ function sddRenderCriteria() {
                     role="checkbox"
                     aria-checked="${c.checked ? 'true' : 'false'}"
                     aria-label="${c.checked ? 'Marcar tarefa como pendente' : 'Marcar tarefa como concluída'}"
+                    ${c.managed_execution && !c.checked ? 'disabled title="Conclua pelo aceite em Task Details"' : ''}
                     onclick="sddToggleCriteria(${c.line_no}, ${c.checked ? 'false' : 'true'}, 'current')">
                 <span class="sdd-task-toggle-dot"></span>
             </button>
-            <span class="sdd-criteria-text">${escapeHtml(c.text)}</span>
+            <span class="sdd-criteria-text">${escapeHtml(c.text)}${sddTaskPlanningLabel(c)}</span>
             <div class="sdd-task-actions">
                 <button type="button"
                         class="sdd-task-detail-action"
@@ -8730,21 +8741,84 @@ function sddRenderCriteria() {
 
 async function sddLoadProjectTasks() {
     if (!state.activeProjectId) return;
+    const project = state.activeProjectId;
     const container = document.getElementById('sdd-project-tasks-container');
     if (container) {
         container.innerHTML = '<p style="color:var(--text-muted);padding:16px;">Carregando todas as tarefas de .documents/task/task.md...</p>';
     }
     try {
-        const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/tasks`, { headers: getHeaders() });
+        const res = await fetch(`/api/projects/${project}/sdd/tasks`, { headers: getHeaders() });
         const data = await res.json();
+        if (project !== state.activeProjectId) return;
         if (!res.ok) throw new Error(data.detail || 'Erro ao carregar tarefas');
         sddState.taskFilepath = data.filepath || '.documents/task/task.md';
         sddState.projectCriteria = data.criteria || [];
         sddRenderProjectTasks();
     } catch (e) {
+        if (project !== state.activeProjectId) return;
         if (container) {
             container.innerHTML = `<p style="color:#ef4444;padding:16px;">Erro ao carregar tarefas de <code>.documents/task/task.md</code>.</p>`;
         }
+    }
+}
+
+async function sddRenderHarnessPackages(container) {
+    const project = state.activeProjectId;
+    if (!project || !container) return;
+    const panel = document.createElement('section');
+    panel.className = 'qa-detail-section';
+    panel.style.cssText = 'padding:12px 16px;margin-bottom:12px;border:1px solid var(--border-color);border-radius:8px;';
+    panel.setAttribute('aria-label', 'Pacotes Harness');
+    panel.innerHTML = '<h5>Pacotes Harness</h5><p>Inicie no agente nativo com <code>/harness-pacote</code>. Após aprovação, cada tarefa passa pelo aceite em Task Details.</p><div role="status">Carregando pacotes...</div>';
+    container.prepend(panel);
+    const target = panel.querySelector('[role="status"]');
+    const current = () => project === state.activeProjectId && panel.isConnected;
+    const labels = {ready:'Pronto', running:'Em execução', awaiting_acceptance:'Aguardando aceite',
+        ready_to_continue:'Pronto para continuar', retry_required:'Nova tentativa necessária',
+        awaiting_final_validation:'Regressão final pendente',
+        completed:'Concluído', stale:'Revisão histórica desatualizada'};
+    try {
+        const res = await fetch(`/api/projects/${project}/harness/packages`, {headers:getHeaders()});
+        const data = await res.json();
+        if (!current()) return;
+        if (!res.ok) throw new Error(data.detail || 'Histórico indisponível.');
+        const rows = data.items || [];
+        target.replaceChildren();
+        if (!rows.length) target.textContent = 'Nenhum pacote disponível neste usuário.';
+        for (const row of rows.slice(0, 10)) {
+            const item = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = (labels[row.status] || row.status) + ' — ' + row.completed + '/' + row.total + ' tarefas com aceite';
+            item.append(summary);
+            const id = document.createElement('p');
+            id.textContent = 'ID: ' + row.id;
+            item.append(id);
+            const progress = document.createElement('progress');
+            progress.max = row.total || 1;
+            progress.value = row.completed || 0;
+            progress.setAttribute('aria-label','Tarefas com aceite no pacote');
+            item.append(progress);
+            const tasks = document.createElement('ul');
+            for (const task of row.tasks || []) {
+                const li = document.createElement('li');
+                li.textContent = task.task + ' — ' + task.status + ' (' + task.attempts + ' tentativa(s))';
+                tasks.append(li);
+            }
+            item.append(tasks);
+            if (!['completed','stale'].includes(row.status)) {
+                const command = document.createElement('code');
+                command.textContent = '/harness-continuar ' + row.id;
+                item.append(command);
+            }
+            target.append(item);
+        }
+        if (data.unavailable) {
+            const warning = document.createElement('p');
+            warning.textContent = 'Há registros indisponíveis ou inválidos.';
+            target.append(warning);
+        }
+    } catch (error) {
+        if (current()) target.textContent = error.message || 'Não foi possível consultar os pacotes.';
     }
 }
 
@@ -8772,6 +8846,7 @@ function sddRenderProjectTasks() {
         if (progressText) progressText.textContent = '0/0 concluídos';
         if (progressFill) progressFill.style.width = '0%';
         if (window.lucide) lucide.createIcons();
+        void sddRenderHarnessPackages(container);
         return;
     }
 
@@ -8791,6 +8866,7 @@ function sddRenderProjectTasks() {
                 <p>Nenhuma tarefa ${label} neste filtro.</p>
             </div>`;
         if (window.lucide) lucide.createIcons();
+        void sddRenderHarnessPackages(container);
         return;
     }
 
@@ -8814,10 +8890,11 @@ function sddRenderProjectTasks() {
                     role="checkbox"
                     aria-checked="${c.checked ? 'true' : 'false'}"
                     aria-label="${c.checked ? 'Marcar tarefa como pendente' : 'Marcar tarefa como concluída'}"
+                    ${c.managed_execution && !c.checked ? 'disabled title="Conclua pelo aceite em Task Details"' : ''}
                     onclick="sddToggleCriteria(${c.line_no}, ${c.checked ? 'false' : 'true'}, 'project')">
                 <span class="sdd-task-toggle-dot"></span>
             </button>
-            <span class="sdd-criteria-text">${escapeHtml(c.text)}</span>
+            <span class="sdd-criteria-text">${escapeHtml(c.text)}${sddTaskPlanningLabel(c)}</span>
             <div class="sdd-task-actions">
                 <button type="button"
                         class="sdd-task-detail-action"
@@ -8839,6 +8916,7 @@ function sddRenderProjectTasks() {
         }).join('')}
     `;
     if (window.lucide) lucide.createIcons();
+    void sddRenderHarnessPackages(container);
 }
 
 function sddSetProjectTaskFilter(filter) {
@@ -8865,7 +8943,12 @@ function sddExtractTaskTitle(taskText = '') {
 function sddExtractTaskDetailSection(detailsMarkdown = '', taskId = '') {
     if (!detailsMarkdown || !taskId) return '';
     const lines = detailsMarkdown.split(/\r?\n/);
-    const startIndex = lines.findIndex(line => line.toUpperCase().includes(taskId.toUpperCase()));
+    const matches = lines.map((line, index) => {
+        const heading = line.match(/^#\s+(TASK-[A-Z0-9-]+)(?=\s|$)/i)
+            || line.match(/^##\s+Plano\s+[—-]\s+(TASK-[A-Z0-9-]+)(?=\s|$)/i);
+        return heading?.[1]?.toUpperCase() === taskId.toUpperCase() ? index : -1;
+    }).filter(index => index >= 0);
+    const startIndex = matches.length === 1 ? matches[0] : -1;
     if (startIndex < 0) return '';
 
     const startHeading = lines[startIndex].match(/^(#{1,6})\s+/);
@@ -8892,13 +8975,15 @@ function sddNormalizeTaskDetailMarkdown(section = '', taskId = '') {
 }
 
 async function sddEnsureTaskDetailsLoaded(force = false) {
-    if (!state.activeProjectId) return '';
+    const project = state.activeProjectId;
+    if (!project) return '';
     if (!force && sddState.projectDocuments.task_details) {
         return sddState.projectDocuments.task_details;
     }
-    const res = await fetch(`/api/projects/${state.activeProjectId}/sdd/project-documents/task_details`, { headers: getHeaders() });
+    const res = await fetch(`/api/projects/${project}/sdd/project-documents/task_details`, { headers: getHeaders() });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'Erro ao carregar task.details.md');
+    if (project !== state.activeProjectId) return '';
     sddState.projectDocuments.task_details = data.content || '';
     return sddState.projectDocuments.task_details;
 }
@@ -8908,10 +8993,151 @@ function sddGetTaskRow(lineNo, source = 'current') {
     return document.querySelector(`#${containerId} .sdd-criteria-row[data-line="${lineNo}"]`);
 }
 
+let sddTaskDetailSequence = 0;
+
+async function sddRenderHarnessCompletion(target, project, taskId, sequence, run) {
+    const current = () => project === state.activeProjectId && sequence === sddTaskDetailSequence && target.isConnected;
+    const url = `/api/projects/${project}/harness/runs/${encodeURIComponent(run.id)}/completion`;
+    const panel = document.createElement('div');
+    panel.className = 'qa-detail-section';
+    target.append(panel);
+    panel.textContent = 'Verificando Quality Gates finais...';
+    try {
+        const response = await fetch(url, {headers: getHeaders()});
+        const view = await response.json();
+        if (!current()) return;
+        if (!response.ok) throw new Error(view.detail || 'Aceite indisponível.');
+        panel.replaceChildren();
+        const heading = document.createElement('h5');
+        heading.textContent = view.recovery ? 'Recuperar conclusão autorizada' : 'Revisão humana de aceite';
+        panel.append(heading);
+        const checks = new Map(), impacts = new Map();
+        let note;
+        if (!view.recovery) {
+            const intro = document.createElement('p');
+            intro.textContent = 'Confirme os critérios da revisão executada e avalie todas as arquiteturas vinculadas. O resultado dos comandos não substitui o aceite funcional.';
+            panel.append(intro);
+            for (const [name, value] of Object.entries(view.criteria || {})) {
+                const label = document.createElement('label');
+                label.style.cssText = 'display:block; margin:10px 0; white-space:pre-wrap;';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                checks.set(name, check);
+                label.append(check, document.createTextNode(' ' + name + ': ' + value));
+                panel.append(label);
+            }
+            for (const [path, arc] of Object.entries(view.architectures || {})) {
+                const label = document.createElement('label');
+                label.style.cssText = 'display:block; margin:10px 0; overflow-wrap:anywhere;';
+                label.append(document.createTextNode(path + ' — '));
+                const select = document.createElement('select');
+                select.add(new Option('Selecione a revisão', ''));
+                select.add(new Option(arc.reconciled ? 'Reconciliação conferida' : 'Sem impacto arquitetural', arc.reconciled ? 'reconciled' : 'no_impact'));
+                impacts.set(path, select);
+                label.append(select);
+                panel.append(label);
+            }
+            const label = document.createElement('label');
+            label.style.display = 'block';
+            label.textContent = 'Justificativa de aceite e impacto por arquitetura';
+            note = document.createElement('textarea');
+            note.rows = 4;
+            note.maxLength = 2000;
+            note.style.cssText = 'display:block; width:100%; margin:8px 0;';
+            label.append(note);
+            panel.append(label);
+        }
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-primary';
+        button.textContent = view.recovery ? 'Recuperar conclusão' : 'Aprovar aceite e concluir';
+        const message = document.createElement('p');
+        message.setAttribute('role', 'status');
+        panel.append(button, message);
+        button.addEventListener('click', async () => {
+            if (!current() || button.disabled) return;
+            const accepted = Object.fromEntries([...checks].map(([key, check]) => [key, check.checked]));
+            const decisions = Object.fromEntries([...impacts].map(([key, select]) => [key, select.value]));
+            if (!view.recovery && ([...checks.values()].some(check => !check.checked) ||
+                [...impacts.values()].some(select => !select.value) || (note?.value.trim().length || 0) < 10)) {
+                message.textContent = 'Confirme todos os critérios, revise as arquiteturas e informe a justificativa.';
+                return;
+            }
+            const confirmed = await gitideConfirm({
+                title: view.recovery ? 'Recuperar conclusão' : 'Certificar aceite da tarefa',
+                message: 'A aprovação será registrada no histórico e atualizará o checklist da tarefa.',
+                confirmText: 'Confirmar', variant: 'primary'
+            });
+            if (!confirmed || !current()) return;
+            button.disabled = true;
+            try {
+                const res = await fetch(url, {method:'POST', headers:{...getHeaders(), 'Content-Type':'application/json'},
+                    body:JSON.stringify({revision:view.revision, accepted, impacts:decisions, note:note?.value || ''})});
+                const result = await res.json();
+                if (!current()) return;
+                if (!res.ok || result.status !== 'completed') throw new Error(result.detail || 'Conclusão não confirmada.');
+                await sddLoadProjectTasks();
+                if (!current()) return;
+                if (sddState.activeFilename) await sddLoadCriteria();
+                if (current()) await sddLoadHarnessRunEvidence(project, taskId, sequence);
+            } catch (error) {
+                if (current()) message.textContent = error.message || 'Falha na conclusão.';
+            } finally {
+                if (current()) button.disabled = false;
+            }
+        });
+    } catch (error) {
+        if (current()) panel.textContent = error.message || 'Aceite indisponível.';
+    }
+}
+
+async function sddLoadHarnessRunEvidence(project, taskId, sequence) {
+    const target = document.getElementById('sdd-harness-run-evidence');
+    if (!target) return;
+    const current = () => project === state.activeProjectId && sequence === sddTaskDetailSequence;
+    const labels = {
+        running: 'Em execução', validating: 'Em validação', reconciling: 'Reconciliação',
+        interrupted: 'Interrompida', failed: 'Falha', awaiting_validation: 'Validação pendente',
+        awaiting_reconciliation: 'Reconciliação pendente', awaiting_review: 'Revisão de aceite pendente',
+        completing: 'Conclusão interrompida — recuperar', completed: 'Aceite registrado'
+    };
+    try {
+        const response = await fetch(`/api/projects/${project}/harness/tasks/${encodeURIComponent(taskId)}/runs`, {headers: getHeaders()});
+        const data = await response.json();
+        if (!current()) return;
+        if (!response.ok) throw new Error(data.detail || 'Histórico indisponível.');
+        const run = data.items?.[0];
+        const warning = data.unavailable ? '<p>Existem registros indisponíveis ou inválidos; a consulta pode estar incompleta.</p>' : '';
+        if (!run) {
+            target.innerHTML = warning + '<p>Nenhuma execução gerenciada registrada neste usuário.</p>' +
+                `<p>No agente nativo, use <code>/harness-executar ${escapeHtml(taskId)}</code> com o planejamento e os comandos declarados.</p>`;
+            return;
+        }
+        const files = Object.entries(run.files || {});
+        const commands = run.commands || [];
+        const arcs = Object.entries(run.architectures || {});
+        const changes = files.map(([path, row]) => `<li>${escapeHtml(path)} — <code>${escapeHtml(String(row.after_sha256 || '').slice(0, 12))}</code></li>`).join('');
+        const history = arcs.map(([path, row]) => `<li>${escapeHtml(path)} — ${row.history_recorded ? 'histórico registrado' : 'revisão pendente'}</li>`).join('');
+        const validations = commands.map(row => `<li>${row.kind === 'build' ? 'Compilação' : 'Teste'} — saída ${escapeHtml(String(row.exit_code))}</li>`).join('');
+        target.innerHTML = warning + `<dl class="qa-detail-list"><dt>Estado</dt><dd>${escapeHtml(labels[run.status] || run.status)}</dd><dt>Execução</dt><dd><code>${escapeHtml(run.id)}</code></dd><dt>Revisão</dt><dd><code>${escapeHtml(String(run.plan_revision || '').slice(0, 12))}</code></dd></dl>
+            <p>Arquivos alterados: ${files.length} · Validações registradas: ${commands.length} · Arquiteturas: ${arcs.length}</p>
+            ${changes ? '<ul>' + changes + '</ul>' : ''}${validations ? '<ul>' + validations + '</ul>' : ''}${history ? '<ul>' + history + '</ul>' : ''}
+            ${(run.issues || []).map(issue => '<p>' + escapeHtml(issue) + '</p>').join('')}
+            <p>${run.status === 'completed' ? 'Aceite humano registrado nesta execução. O histórico não comprova que revisões posteriores permaneçam aceitas.' : 'O registro técnico isolado não certifica o aceite funcional da tarefa.'}</p>`;
+        if (['awaiting_review', 'awaiting_reconciliation', 'completing'].includes(run.status)) {
+            await sddRenderHarnessCompletion(target, project, taskId, sequence, run);
+        }
+    } catch (error) {
+        if (current()) target.textContent = error.message || 'Não foi possível consultar o histórico.';
+    }
+}
+
 async function sddOpenTaskDetail(lineNo, source = 'current') {
-    const row = sddGetTaskRow(lineNo, source);
-    const taskText = row?.querySelector('.sdd-criteria-text')?.textContent?.trim() || '';
-    const taskId = sddExtractTaskId(taskText);
+    const project = state.activeProjectId, sequence = ++sddTaskDetailSequence;
+    const criteria = source === 'project' ? sddState.projectCriteria : sddState.allCriteria;
+    const task = (criteria || []).find(item => Number(item.line_no) === Number(lineNo));
+    const taskText = task?.text || '';
+    const taskId = task?.code || '';
     const drawer = document.getElementById('sdd-task-detail-drawer');
     const backdrop = document.getElementById('sdd-task-detail-backdrop');
     const idEl = document.getElementById('sdd-task-detail-id');
@@ -8933,6 +9159,7 @@ async function sddOpenTaskDetail(lineNo, source = 'current') {
 
     try {
         const details = await sddEnsureTaskDetailsLoaded(true);
+        if (project !== state.activeProjectId || sequence !== sddTaskDetailSequence) return;
         const section = sddExtractTaskDetailSection(details, taskId);
         if (!taskId) {
             body.innerHTML = `
@@ -8947,7 +9174,7 @@ async function sddOpenTaskDetail(lineNo, source = 'current') {
                 <div class="sdd-task-detail-empty">
                     <i data-lucide="file-question"></i>
                     <h5>Detalhe não encontrado em task.details.md</h5>
-                    <p>Peça para o GPT Action criar ou atualizar a seção <code>## Plano — ${escapeHtml(taskId)}</code> em <code>.documents/task/task.details.md</code>.</p>
+                    <p>Peça para o GPT Action criar ou atualizar a seção <code># ${escapeHtml(taskId)} — Título</code> em <code>.documents/task/task.details.md</code>.</p>
                 </div>
                 <div class="sdd-task-detail-reference">
                     <span>Tarefa selecionada</span>
@@ -8972,6 +9199,10 @@ async function sddOpenTaskDetail(lineNo, source = 'current') {
                     </div>
                 </div>
                 <div class="qa-detail-section">
+                    <h5>Execução gerenciada e evidências</h5>
+                    <div id="sdd-harness-run-evidence">Carregando histórico...</div>
+                </div>
+                <div class="qa-detail-section">
                     <h5>Origem</h5>
                     <dl class="qa-detail-list">
                         <dt>Task List</dt><dd>.documents/task/task.md</dd>
@@ -8982,6 +9213,7 @@ async function sddOpenTaskDetail(lineNo, source = 'current') {
             `;
         }
     } catch (err) {
+        if (project !== state.activeProjectId || sequence !== sddTaskDetailSequence) return;
         body.innerHTML = `
             <div class="sdd-task-detail-empty is-error">
                 <i data-lucide="triangle-alert"></i>
@@ -8991,9 +9223,11 @@ async function sddOpenTaskDetail(lineNo, source = 'current') {
         `;
     }
     if (window.lucide) lucide.createIcons();
+    if (taskId) await sddLoadHarnessRunEvidence(project, taskId, sequence);
 }
 
 function sddCloseTaskDetail() {
+    ++sddTaskDetailSequence;
     const drawer = document.getElementById('sdd-task-detail-drawer');
     const backdrop = document.getElementById('sdd-task-detail-backdrop');
     drawer?.classList.remove('is-open');
@@ -9116,42 +9350,39 @@ function sddPopulateExecuteInstructions(taskText) {
     const specify = isProjectSpec
         ? sddState.activeContent
         : sddExtractSection(sddState.activeContent, ['Specify', 'Especificação', 'Requisitos']);
-    const design = isProjectSpec
-        ? sddState.projectDocuments.design
-        : sddExtractSection(sddState.activeContent, ['Design', 'Planejamento', 'Arquitetura']);
-    const dri = isProjectSpec
-        ? sddState.projectDocuments.dri
-        : sddExtractSection(sddState.activeContent, ['DRI', 'Documento de Requisito de Interface', 'Requisito de Interface']);
     const taskDocument = sddState.projectDocuments.task || '';
-    textarea.value = `# Execute\n\n## Tarefa selecionada\n${taskText || 'Nenhuma tarefa selecionada.'}\n\n## Instruções para IA/agente\nExecute estritamente esta tarefa contra o REQ selecionado, os documentos vivos do projeto e a Task List abaixo. Não implemente escopo fora da task selecionada. Ao terminar, indique arquivos alterados e testes executados.\n\n## REQ de referência\n${specify || 'REQ não encontrado.'}\n\n## Design vivo de referência\n${design || 'Design não encontrado.'}\n\n## DRI vivo de referência\n${dri || 'DRI não encontrado ou não aplicável.'}\n\n## Task List viva de referência\n${taskDocument || 'Task List não encontrada.'}\n`;
+    textarea.value = `# Execute\n\n## Tarefa selecionada\n${taskText || 'Nenhuma tarefa selecionada.'}\n\n## Contrato Harness 2.0\nConfirme a identidade do projeto, leia o REQ, RF, Task Details e as arquiteturas global e modular vinculadas diretamente no workspace. Valide dependências e a aprovação humana do pacote antes de executar. Respeite o escopo, registre alterações e testes reais, reconcilie as arquiteturas afetadas e verifique os critérios de aceite. Não marque a tarefa como concluída apenas por ter gerado código. Design e DRI são históricos.\n\n## REQ de referência\n${specify || 'REQ não encontrado.'}\n\n## Task List viva de referência\n${taskDocument || 'Task List não encontrada.'}\n`;
 }
 
 async function sddToggleCriteria(lineNo, checked, source = 'current') {
-    if (!state.activeProjectId) return;
-    if (source !== 'project' && !sddState.activeFilename) return;
-    // Optimistic UI update
+    const project = state.activeProjectId;
+    if (!project || (source !== 'project' && !sddState.activeFilename)) return;
+    const criteria = source === 'project' ? sddState.projectCriteria : sddState.allCriteria;
+    const task = (criteria || []).find(item => Number(item.line_no) === Number(lineNo));
+    if (!task?.code) return;
     const row = sddGetTaskRow(lineNo, source);
-    if (row) row.classList.toggle('checked', checked);
-
+    const button = row?.querySelector('.sdd-task-toggle');
+    if (button) button.disabled = true;
     try {
-        const url = source === 'project'
-            ? `/api/projects/${state.activeProjectId}/sdd/tasks/criteria`
-            : `/api/projects/${state.activeProjectId}/sdd/specs/${encodeURIComponent(sddState.activeFilename)}/criteria`;
-        await fetch(url, {
+        const res = await fetch(`/api/projects/${project}/sdd/tasks/criteria`, {
             method: 'POST',
             headers: { ...getHeaders(), 'Content-Type': 'application/json' },
-            body: JSON.stringify({ criteria: [{ line_no: lineNo, checked }] })
+            body: JSON.stringify({ criteria: [{ line_no: lineNo, code: task.code, checked }] })
         });
-        if (source === 'project') {
-            await sddLoadProjectTasks();
-            if (sddState.activeFilename) await sddLoadCriteria();
-        } else {
-            await sddLoadCriteria();
-        }
+        const data = await res.json();
+        if (project !== state.activeProjectId) return;
+        if (!res.ok) throw new Error(data.detail || 'Não foi possível atualizar a tarefa.');
+        await sddLoadProjectTasks();
+        if (project !== state.activeProjectId) return;
+        if (sddState.activeFilename) await sddLoadCriteria();
+        if (project !== state.activeProjectId) return;
         await sddLoadProjectDocuments();
-        sddPopulateStageEditors(sddState.activeContent);
+        if (project === state.activeProjectId) sddPopulateStageEditors(sddState.activeContent);
     } catch (e) {
-        console.error('Erro ao atualizar critério:', e);
+        if (project !== state.activeProjectId) return;
+        gitideNotify({ title: 'Task List', message: e.message, variant: 'warning' });
+    } finally {
+        if (button) button.disabled = false;
     }
 }
 

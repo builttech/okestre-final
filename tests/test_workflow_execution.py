@@ -130,7 +130,10 @@ def test_command_parsing():
 def test_harness_validation(tmp_path):
     from test_native_harness import filled
     assert not validate(tmp_path)["ready"]
+    from gitide_server.native_harness import _template
     task = "TASK-RF-0001-01-001"
+    details = _template("task.details.md")[0].replace(
+        "REQ, RF e ARC modular", "REQ-0001 / RF-0001-01 / ARC-0001")
     for name, value in {
         "project-charter.md": "# TAP",
         "requirements/REQ-0001-test.md": "# REQ-0001 — Test",
@@ -138,7 +141,7 @@ def test_harness_validation(tmp_path):
         "architecture/architecture.md": filled("architecture.md","# ARC-0000 — Test")+"\nARC-0001\n",
         "architecture/modules/ARC-0001-test.md": filled("architecture-module.md","# ARC-0001 — Test")+"\nRF-0001-01\n",
         "task/task.md": "- [ ] " + task + ": Test",
-        "task/task.details.md": "# " + task + " — Test\n- **Identificação:** RF-0001-01 / ARC-0001\n",
+        "task/task.details.md": details,
         "estimativa/estimativas.json": json.dumps({"items": {task: {"manual_hours": 2, "ai_hours": 1}}}),
         "estimativa.json": "{}",
         "estimativa.md": "# Estimativa",
@@ -147,7 +150,27 @@ def test_harness_validation(tmp_path):
     report = validate(tmp_path)
     assert report["ready"], report
     assert report["pending_tasks"] == 1
-    (tmp_path / ".documents/task/task.details.md").unlink()
+    detail_path = tmp_path / ".documents/task/task.details.md"
+    for invalid, expected in (
+        (details.replace("- **Objetivo:** Resultado esperado", "- **Objetivo:**"), "campo ausente ou vazio: Objetivo"),
+        (details + "\n# " + task + " — Duplicate\n", "duplicado em Task Details"),
+        (details.replace("Pré-requisitos", "TASK-RF-0001-01-999"), "dependência inexistente"),
+        (details.replace("Pré-requisitos", task), "dependência da própria tarefa"),
+    ):
+        detail_path.write_text(invalid, encoding="utf-8")
+        rejected = validate(tmp_path)
+        assert not rejected["ready"]
+        assert any(expected in issue for issue in rejected["issues"]), rejected
+    detail_path.write_text(details, encoding="utf-8")
+    task_path = tmp_path / ".documents/task/task.md"
+    task_path.write_text("- [ ] " + task + ": Test\n- [ ] TASK-INVALID: Bad", encoding="utf-8")
+    assert any("identificador ou título inválido" in issue for issue in validate(tmp_path)["issues"])
+    second = "TASK-RF-0001-01-002"
+    task_path.write_text("- [ ] " + task + ": Test\n- [ ] " + second + ": Test 2", encoding="utf-8")
+    detail_path.write_text(details.replace("Pré-requisitos", second) + "\n" +
+                           details.replace(task, second).replace("Pré-requisitos", task), encoding="utf-8")
+    assert any("Dependência circular" in issue for issue in validate(tmp_path)["issues"])
+    detail_path.unlink()
     assert not validate(tmp_path)["ready"]
 
 

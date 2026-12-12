@@ -191,6 +191,14 @@ class Executor:
         digest = sha(previous) if previous is not None else "missing"
         if expected_sha256 != digest:
             raise BridgeError("conflict")
+        if filepath.replace("\\", "/").casefold() == TASK_FILE:
+            from gitide_server.sdd_tasks import DETAILS_FILE, guard_managed_completion
+            details = self.read_bytes(DETAILS_FILE, missing=True)
+            try:
+                guard_managed_completion((previous or b"").decode("utf-8-sig"), content,
+                                         (details or b"").decode("utf-8-sig"))
+            except ValueError as exc:
+                raise BridgeError("task_completion_requires_review") from exc
         snapshot = uuid.uuid4().hex
         with self.database() as db:
             db.execute("INSERT INTO snapshots VALUES (?,?,?,?,?,?)", (snapshot, self.call.root_id, filepath, previous, sha(data), time.time()))
@@ -259,7 +267,9 @@ class Executor:
     @checked
     def list_tasks(self, status: Literal["all", "pending", "completed"] = "all", offset: Offset = 0, limit: Limit = 100) -> dict:
         data = self.read_bytes(TASK_FILE, missing=True)
-        items = [task for i, line in enumerate((data or b"").decode().splitlines()) if (task := parse_task_line(line, i))]
+        from gitide_server.sdd_tasks import DETAILS_FILE, task_readiness
+        details = self.read_bytes(DETAILS_FILE, missing=True)
+        items = task_readiness((data or b"").decode("utf-8-sig"), (details or b"").decode("utf-8-sig"))
         items = [t for t in items if status == "all" or t["checked"] == (status == "completed")]
         return {"filepath": TASK_FILE, "sha256": sha(data) if data is not None else "missing", "items": items[offset:offset + limit], "total": len(items), "next_offset": offset + limit if offset + limit < len(items) else None}
 
@@ -279,6 +289,12 @@ class Executor:
                 raise BridgeError("invalid_task")
             lines[matches[0]] = re.sub(r"\[[ xX]\]", "[x]" if checked else "[ ]", lines[matches[0]], count=1)
             updated = "".join(lines)
+            from gitide_server.sdd_tasks import DETAILS_FILE, check_task_transition
+            details = self.read_bytes(DETAILS_FILE, missing=True)
+            try:
+                check_task_transition(content, updated, (details or b"").decode("utf-8-sig"))
+            except ValueError as exc:
+                raise BridgeError("task_dependencies_blocked") from exc
         return dict(self.save(TASK_FILE, updated, expected_sha256), code=code, checked=False if title is not None else checked)
 
     @checked

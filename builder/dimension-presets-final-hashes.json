@@ -1,0 +1,17 @@
+{
+  "editor/controls/ControlLabel.tsx": "96710e2e68a1159c94936e6cd9e9e0aa3c5f2dde27269bc0cfe9f719da61f80a",
+  "editor/ui/border-overlay-vars.ts": "da3ba6b0051755a3b68d80224b4ecf48ffff3c5a75d463342fcf58e9e1c5ed72",
+  "ai/agent/tools/read.ts": "06fb267f545eb427ae20619dedd3b7cea1a7b5b38e2b0ff0ec1a98f263ce841c",
+  "editor/controls/control-menu-items.ts": "39f0e0a1cf85fe1a4ea67d3ec8247fca2c89d327e4e910d74f6eccbe8337b220",
+  "code/generation/preset-gen.ts": "3ce69e2482cb87504882fde0eff2aa8bc020a8da80d9bf11f4c0a49cf10f13d7",
+  "editor/tools/StylesTool/atoms/BorderControl.tsx": "9fe8de60495ebde38cf4643ff2e6e196676dde9749c5fce65b84e5b06817a3b3",
+  "editor/ui/CreatePresetPopup.tsx": "435c30cbbf3f96b814465b6d7a92ac6cd5f96a94035f3df5ef02f1ce593ae95d",
+  "editor/ui/border-preset-utils.ts": "47287423f27be8b708d84f142f96c76b6e1a0eabc5ad808d6b4cafb74945691a",
+  "editor/left-toolbar/panels/LibraryPanel/shared/constants.ts": "4f84563c0dc45ef7feec92008ef708a8f9e97c55b73fdc0362473f7781464b30",
+  "shared/types.ts": "5df4da657219485762d820e5fd1d20f1de77d5b61e634ea732ea653f0294a669",
+  "editor/ui/border-utils.ts": "f32a3bed8e008d5254fb305759866997c641741fd2efbd459981925edbbbdef0",
+  "editor/controls/StyleField.tsx": "774710bd9309d467cb186dc5581dae04d0656b9c271a2902cfbdd8a6f0c2769d",
+  "editor/tools/SizeTool.tsx": "49111ad99eaccfaaef9d6dfbde75d39bf9652de65fc5bafa8636f343a6d82552",
+  "editor/left-toolbar/panels/LibraryPanel/presets/EditPopupContent.tsx": "548cafae8d001f51c2fe4d26bbd536d6f6e087b971fb215e0db4c0d8522f5c4d",
+  "code/project/preset-rename.ts": "0e2d9b63b97fb574dd1741f879635f57daaf79c88be5f4920808ab7fef6322fb"
+}

@@ -195,3 +195,25 @@ def test_pairing_network_failure_is_safe(tmp_path, monkeypatch):
         config.pair("https://connect.example.invalid", "test-code")
     assert "private-test-value" not in str(error.value)
     assert not config.file.exists()
+
+
+def test_local_task_dependency_gate(agent):
+    executor, root, message = agent
+    a, b = "TASK-RF-0001-01-001", "TASK-RF-0001-01-002"
+    folder = root / ".documents/task"
+    folder.mkdir(parents=True)
+    original = f"- [ ] {a}: A\n- [ ] {b}: B\n"
+    path = folder / "task.md"
+    path.write_text(original, encoding="utf-8")
+    (folder / "task.details.md").write_text(
+        f"# {a} — A\n- **Dependências:** Nenhuma\n# {b} — B\n- **Dependências:** {a}\n", encoding="utf-8")
+    tasks = executor.dispatch(message("list_tasks"))
+    assert tasks["items"][1]["planning_status"] == "blocked"
+    with pytest.raises(BridgeError, match="task_dependencies_blocked"):
+        executor.dispatch(message("update_task", code=b, checked=True, expected_sha256=tasks["sha256"]))
+    assert path.read_text(encoding="utf-8") == original
+    executor.dispatch(message("update_task", code=a, checked=True, expected_sha256=tasks["sha256"]))
+    tasks = executor.dispatch(message("list_tasks"))
+    assert tasks["items"][1]["planning_status"] == "dependencies_met"
+    executor.dispatch(message("update_task", code=b, checked=True, expected_sha256=tasks["sha256"]))
+    assert all(row["checked"] for row in executor.dispatch(message("list_tasks"))["items"])

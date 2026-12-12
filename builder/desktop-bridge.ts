@@ -7,7 +7,8 @@ import { leftPanelAtom, codeEditorOpenAtom, type LeftPanelId } from './code/stor
 import { isViewerMode } from './code/stores/viewer-mode-store';
 import './okestre-chrome.css';
 import { projectFS, MAIN_BRANCH_ID } from './code/project/project-fs';
-import { buildSourceExport } from './code/project/source-export';
+import type { buildSourceExport } from './code/project/source-export';
+import { createLatestSync } from './okestre-source-sync.mjs';
 
 declare global { interface Window { __OKESTRE_BUILDER__: {parentOrigin:string;canvas:string;preview:string;projectName:string}; } }
 const parentOrigin = window.__OKESTRE_BUILDER__.parentOrigin;
@@ -37,7 +38,21 @@ applyHostTheme(new URLSearchParams(location.search).get('okestreTheme'));
 // The embedded workspace opens directly; onboarding belongs to the host product.
 localStorage.setItem('revyme-onboarding-completed','true');
 let sourceTimer: ReturnType<typeof setTimeout>;
-let sourceQueue = Promise.resolve();
+let exportWorker: Worker | null = null;
+let exportId = 0;
+function exportSource(files: Record<string,string>): Promise<Awaited<ReturnType<typeof buildSourceExport>>> {
+  return new Promise((resolve,reject) => {
+    const worker = exportWorker ??= new Worker(new URL('./okestre-source-export-worker.ts', import.meta.url), {type:'module'});
+    const id = ++exportId;
+    const clean = () => { clearTimeout(timer); worker.removeEventListener('message',receive); worker.removeEventListener('error',failed); };
+    const failed = () => { clean(); worker.terminate(); exportWorker=null; reject(new Error('Falha ao preparar a sincronização. Suas alterações continuam no Builder.')); };
+    const receive = (event: MessageEvent) => { if(event.data.id!==id)return; clean(); event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.built); };
+    const timer = setTimeout(failed,120000);
+    worker.addEventListener('message',receive); worker.addEventListener('error',failed);
+    worker.postMessage({id,files,name:window.__OKESTRE_BUILDER__.projectName,runtimeRange:typeof __REVYME_RUNTIME_RANGE__==='string'?__REVYME_RUNTIME_RANGE__:'latest'});
+  });
+}
+let lastSynced: Map<string,string> | null = null;
 const sourceRequests = new Map<string,{resolve:()=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>();
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||event.origin!==parentOrigin||event.data?.type!=='okestre:builder-source-result')return;
@@ -45,14 +60,14 @@ window.addEventListener('message',event=>{
   clearTimeout(pending.timer);sourceRequests.delete(event.data.id);
   event.data.ok?pending.resolve():pending.reject(new Error(event.data.error));
 });
-function syncSource() {
-  clearTimeout(sourceTimer);
-  const next=sourceQueue.catch(()=>{}).then(async()=>{
+const sourceSync = createLatestSync(async()=>{
     const files=projectFS.readBranchFiles(MAIN_BRANCH_ID,{shared:true});
     if(!files?.size||getProjectId()==='local')return;
-    const built=await buildSourceExport(Object.fromEntries(files),{name:window.__OKESTRE_BUILDER__.projectName,runtimeRange:typeof __REVYME_RUNTIME_RANGE__==='string'?__REVYME_RUNTIME_RANGE__:'latest',now:new Date('2026-01-01T00:00:00Z')});
+    const snapshot = new Map(files);
+    if(lastSynced && snapshot.size===lastSynced.size && [...snapshot].every(([path,value])=>lastSynced!.get(path)===value))return;
+    const built=await exportSource(Object.fromEntries(snapshot));
     if(built.failed.length)throw new Error('Não foi possível obter todos os componentes do front-end. Tente novamente.');
-    const folderMetadata: unknown = JSON.parse(files.get('_meta/page-folders.json') || '[]');
+    const folderMetadata: unknown = JSON.parse(snapshot.get('_meta/page-folders.json') || '[]');
     if (!Array.isArray(folderMetadata) || folderMetadata.some(dir => typeof dir !== 'string' || !dir.startsWith('app/'))) {
       throw new Error('A estrutura de pastas do Builder é inválida.');
     }
@@ -62,14 +77,18 @@ function syncSource() {
       sourceRequests.set(id,{resolve,reject,timer});
       window.parent.postMessage({type:'okestre:builder-source',id,files:built.files,assets:built.assets,directories:folderMetadata},parentOrigin);
     });
-  });
-  sourceQueue=next;
-  return next;
-}
-projectFS.subscribe(()=>{
-  clearTimeout(sourceTimer);
-  sourceTimer=setTimeout(()=>syncSource().catch(error=>window.parent.postMessage({type:'okestre:builder-save-status',ok:false,error:error.message},parentOrigin)),2500);
+    lastSynced=snapshot;
 });
+function syncSource() { clearTimeout(sourceTimer); return sourceSync.flush(); }
+function scheduleSource() {
+  clearTimeout(sourceTimer);
+  sourceTimer=setTimeout(()=>syncSource().catch(error=>{
+    window.parent.postMessage({type:'okestre:builder-save-status',ok:false,error:error.message},parentOrigin);
+    sourceTimer=setTimeout(scheduleSource,5000);
+  }),2500);
+}
+projectFS.subscribe(()=>{ sourceSync.changed(); scheduleSource(); });
+
 async function save() {
   await commitActiveTextEdit();
   await flushNow();
@@ -108,7 +127,7 @@ window.addEventListener('message', async event => {
     if (action === 'save' && getProjectId() !== 'local') {
       saved = await save();
     }
-    window.parent.postMessage({type:'okestre:builder-result',id,...saved,dirty:hasUnsavedChanges()},parentOrigin);
+    window.parent.postMessage({type:'okestre:builder-result',id,...saved,dirty:hasUnsavedChanges()||sourceSync.dirty()},parentOrigin);
   } catch (error) {
     window.parent.postMessage({type:'okestre:builder-result',id,ok:false,error:error instanceof Error?error.message:'Não foi possível salvar.'},parentOrigin);
   }

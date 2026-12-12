@@ -33,3 +33,135 @@
 #agent-studio-app .as-extension .as-remove{align-items:center;justify-content:center;padding:6px;flex:0 0 25px}
 #agent-studio-app .as-tools section{display:grid;gap:9px;border:1px solid var(--shell-border,#444);border-radius:7px;padding:10px}
 #agent-studio-app .as-tools section>strong{font-size:11px;color:var(--shell-muted,#a1a1aa)}
+/* Native workspace chrome: scoped to Agent Studio, including React Flow controls. */
+#agent-studio-app .as-root{font:13px/1.5 var(--shell-font,Inter,system-ui,sans-serif);background:var(--shell-bg,#181818)}
+#agent-studio-app .as-root *{box-sizing:border-box}
+#agent-studio-app .fc-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 24px;border-bottom:1px solid var(--shell-border,#303030);flex-shrink:0}
+#agent-studio-app .fc-header h2{font:600 20px/1.3 var(--shell-font,system-ui);margin:0;letter-spacing:-.35px}
+#agent-studio-app .fc-header p{margin:6px 0 0;line-height:1.5}
+#agent-studio-app .fc-badge{display:none}
+#agent-studio-app .fc-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#agent-studio-app .as-root button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 12px;margin:0;border:1px solid var(--shell-border,#363636);border-radius:7px;background:var(--shell-panel,#222);color:var(--shell-text,#eee);font:500 12px/1.4 var(--shell-font,system-ui);box-shadow:none;cursor:pointer;transition:background .15s,border-color .15s}
+#agent-studio-app .as-root button:hover:not(:disabled){background:var(--shell-hover,#303030)}
+#agent-studio-app .as-root button:disabled{opacity:.45;cursor:default}
+#agent-studio-app .as-root :is(button,input,textarea,select):focus-visible{outline:2px solid var(--theme-info,#739eea);outline-offset:2px}
+#agent-studio-app .as-root button.fc-primary{background:var(--shell-text,#eee);color:var(--shell-bg,#181818);border-color:transparent}
+#agent-studio-app .as-root button.fc-primary:hover:not(:disabled){opacity:.88;background:var(--shell-text,#eee)}
+#agent-studio-app .fc-actions input{width:220px;min-width:0;height:34px;padding:7px 10px;border:1px solid var(--shell-border,#363636);border-radius:7px;background:var(--shell-panel,#222);color:var(--shell-text,#eee);font:400 13px/1.4 var(--shell-font,system-ui)}
+#agent-studio-app .fc-statusbar,#agent-studio-app .fc-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 24px;min-height:34px;font-size:11px;color:var(--shell-muted,#aaa);flex-shrink:0}
+#agent-studio-app .fc-statusbar{border-bottom:1px solid var(--shell-border,#303030)}
+#agent-studio-app .fc-footer{padding:8px 16px;border-top:1px solid var(--shell-border,#303030)}
+#agent-studio-app .as-workspace{min-height:0}
+#agent-studio-app .as-library{width:216px;flex-basis:216px;padding:16px;gap:8px;scrollbar-width:thin}
+#agent-studio-app .as-library h3{font-size:13px;font-weight:600;line-height:1.4;margin:0 0 8px}
+#agent-studio-app .as-library>p{font-size:11px;font-weight:500;margin:12px 0 2px}
+#agent-studio-app .as-library>p:first-of-type{margin-top:0}
+#agent-studio-app .as-library button{width:100%;min-height:62px;padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;background:var(--shell-bg,#181818)}
+#agent-studio-app .as-library button strong{font-size:12px;font-weight:600;line-height:1.4;text-align:left}
+#agent-studio-app .as-library button small{font-size:11px;line-height:1.45;text-align:left}
+#agent-studio-app .as-library button[aria-pressed=true]{background:var(--shell-active,#303030);border-color:var(--theme-info,#739eea)}
+#agent-studio-app .as-library>small{margin-top:auto;padding-top:16px;font-size:11px;line-height:1.6}
+#agent-studio-app .as-extension .as-remove{width:28px;min-height:0;padding:0;align-items:center}
+#agent-studio-app .fc-toolbar{display:flex;align-items:center;padding:10px 16px;border-bottom:1px solid var(--shell-border,#303030);flex-shrink:0}
+#agent-studio-app .fc-toolbar>div{display:flex;gap:6px;flex-wrap:wrap}
+#agent-studio-app .fc-toolbar button[aria-pressed=true]{background:var(--shell-active,#333)}
+#agent-studio-app .as-canvas{min-height:240px;--xy-background-pattern-dots-color:var(--shell-border,#333);--xy-edge-stroke:var(--shell-muted,#888);--xy-controls-button-background-color:var(--shell-panel,#222);--xy-controls-button-color:var(--shell-text,#eee)}
+#agent-studio-app .as-block{height:128px;min-height:128px;padding:16px;width:220px;box-shadow:0 2px 8px #0000000d;border-radius:10px}
+#agent-studio-app .as-block small{font:500 9px/1.5 var(--shell-font,system-ui);letter-spacing:.055em}
+#agent-studio-app .as-block strong{font-size:14px;line-height:1.5;margin:8px 0 6px}
+#agent-studio-app .as-block p{font-size:12px;line-height:1.5;max-height:36px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#agent-studio-app .react-flow__controls{border:1px solid var(--shell-border,#363636);border-radius:8px;overflow:hidden;box-shadow:0 2px 8px #0002}
+#agent-studio-app .react-flow__controls button{width:32px;height:32px;min-height:32px;padding:8px;border:0;border-bottom:1px solid var(--shell-border,#363636);border-radius:0;color:var(--shell-text,#eee);background:var(--shell-panel,#222)}
+#agent-studio-app .react-flow__controls button:last-child{border-bottom:0}
+#agent-studio-app .react-flow__controls svg{fill:currentColor;max-width:14px;max-height:14px;display:block}
+#agent-studio-app .react-flow__minimap{background:var(--shell-panel,#222);border:1px solid var(--shell-border,#363636);border-radius:8px;overflow:hidden}
+#agent-studio-app .as-inspector{padding:16px;gap:16px}
+#agent-studio-app .as-inspector header{padding-bottom:12px;border-bottom:1px solid var(--shell-border,#363636)}
+#agent-studio-app .as-inspector :is(textarea,select){font:400 13px/1.6 var(--shell-font,system-ui);resize:vertical}
+@media(max-width:1050px){#agent-studio-app .fc-header{align-items:flex-start;flex-wrap:wrap;padding:16px}#agent-studio-app .as-library{width:192px;flex-basis:192px}#agent-studio-app .as-library small{display:block}}
+@media(max-width:650px){#agent-studio-app .fc-actions{width:100%}#agent-studio-app .fc-actions input{flex:1;width:140px}#agent-studio-app .as-library{width:148px;flex-basis:148px;padding:10px}#agent-studio-app .as-library button{padding:8px;min-height:54px}#agent-studio-app .fc-footer span:last-child{display:none}}
+/* Override legacy global form rules only inside this workspace. */
+#agent-studio-app .fc-actions input{background:var(--shell-panel,#222)!important;color:var(--shell-text,#eee)!important;border:1px solid var(--shell-border,#363636)!important;border-radius:7px!important;font:400 13px/1.4 var(--shell-font,system-ui)!important;padding:7px 10px!important;height:34px!important}
+#agent-studio-app .as-library>button,#agent-studio-app .as-extension>button:first-child{flex-shrink:0;min-height:62px!important;padding:10px 12px!important;align-items:flex-start!important;text-align:left!important}
+#agent-studio-app .as-library button :is(strong,small){width:100%;text-align:left!important}
+#agent-studio-app .react-flow__controls svg{width:14px!important;height:14px!important;fill:currentColor!important;color:inherit!important}
+/* Match Workflow chrome while keeping the entire central area for the graph. */
+#agent-studio-app .as-editor{position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--shell-border,#333)}
+#agent-studio-app .as-editor>.fc-header{position:relative;padding:14px 16px;min-height:64px;gap:12px;flex-wrap:wrap}
+#agent-studio-app .as-editor>.fc-header h2{font-size:16px;letter-spacing:0;margin:0}
+#agent-studio-app .as-editor>.fc-header p{display:none}
+#agent-studio-app .as-editor>.fc-statusbar{padding:8px 16px;min-height:36px}
+#agent-studio-app .as-editor .as-workspace,#agent-studio-app .as-editor .fc-main{width:100%;min-height:0}
+#agent-studio-app .as-editor .fc-toolbar{position:relative;padding:8px 12px;gap:8px;justify-content:space-between;flex-wrap:wrap;min-height:52px}
+#agent-studio-app .fc-toolbar select{height:34px;padding:6px 10px;background:var(--shell-panel,#222);color:var(--shell-text,#eee);border:1px solid var(--shell-border,#333);border-radius:7px;font:12px var(--shell-font,system-ui)}
+#agent-studio-app .as-editor .as-library{position:absolute;z-index:16;top:60px;left:12px;bottom:42px;width:240px;max-width:calc(100% - 24px);border:1px solid var(--shell-border,#333);border-radius:10px;box-shadow:0 6px 24px #0002;padding:14px}
+#agent-studio-app .as-library[hidden]{display:none!important}
+#agent-studio-app .as-library>header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#agent-studio-app .as-library>header h3{margin:0}
+#agent-studio-app .as-library>header button{width:30px;min-height:30px;padding:4px;align-items:center!important}
+#agent-studio-app .as-editor .as-library button small{display:none}
+#agent-studio-app .as-editor .as-library>button,#agent-studio-app .as-editor .as-extension>button:first-child{min-height:38px!important}
+#agent-studio-app .as-editor .as-block{width:240px;height:116px;min-height:116px;padding:12px;border:1px solid var(--shell-border,#bbb);border-radius:10px;background:var(--shell-panel,#222);box-shadow:0 2px 5px #0001}
+#agent-studio-app .as-block .as-node-heading{position:relative;display:flex;align-items:center;justify-content:center;min-height:24px;padding:0;border:0}
+#agent-studio-app .as-block .as-node-heading strong{font:600 14px/1.5 var(--shell-font,system-ui);margin:0;text-align:center}
+#agent-studio-app .as-node-icon{display:none}
+#agent-studio-app .as-block p{font:12px/1.4 var(--shell-font,system-ui);margin:10px 0 0;max-height:50px;-webkit-line-clamp:3;color:var(--shell-muted,#aaa)}
+#agent-studio-app .as-block .as-node-remove{position:absolute;right:-5px;top:-6px;width:20px;height:20px;min-height:20px;padding:0;border-radius:5px;color:var(--shell-muted,#aaa)}
+#agent-studio-app .as-block.is-selected{outline:none;border-color:#7564ed;box-shadow:0 0 0 2px #7564ed33}
+#agent-studio-app .react-flow__handle{width:10px;height:10px;background:var(--shell-panel,#222);border:2px solid var(--shell-muted,#aaa)}
+#agent-studio-app .as-editor .as-inspector{right:auto;bottom:auto;height:max-content;padding:16px;border-radius:12px;z-index:17}
+#agent-studio-app .as-inspector header strong{font:600 12px/1.4 var(--shell-font,system-ui);text-transform:uppercase}
+#agent-studio-app .as-editor .fc-footer{min-height:28px;padding:6px 12px;font-size:10px}
+#agent-studio-app .as-editor .as-canvas{min-height:0}
+@media(max-width:650px){#agent-studio-app .as-editor>.fc-header{padding:10px}#agent-studio-app .fc-toolbar>div{gap:4px}#agent-studio-app .fc-toolbar button{padding:6px 8px}#agent-studio-app .as-editor .as-inspector{max-width:calc(100% - 24px)}}
+
+#agent-studio-app .react-flow__background{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
+#agent-studio-app .react-flow__background circle{fill:var(--shell-muted,#888);opacity:.45}
+#agent-studio-app .as-inspector :is(textarea,select){background:var(--shell-panel,#222)!important;color:var(--shell-text,#eee)!important;border:1px solid var(--shell-border,#333)!important;border-radius:7px!important;font:12px/1.5 var(--shell-font,system-ui)!important;padding:8px!important}
+
+/* Agent catalog: compact filters, creation menu and version cards. */
+#agent-studio-app .as-agent-catalog{flex:1;min-height:0;overflow:auto;padding:20px 28px}
+#agent-studio-app .as-catalog-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:16px}
+#agent-studio-app .as-catalog-heading h2{font-size:18px;font-weight:600;margin:0}
+#agent-studio-app .as-root .as-help-link{border:0;background:transparent;padding:0;min-height:24px;color:var(--shell-muted);font-size:11px}
+#agent-studio-app .as-catalog-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#agent-studio-app .as-catalog-tabs{display:flex;align-items:center;gap:2px;background:var(--shell-bg);border-radius:9px}
+#agent-studio-app .as-catalog-tabs button{border-color:transparent;min-height:30px;padding:5px 9px;background:transparent;white-space:nowrap}
+#agent-studio-app .as-catalog-tabs button[aria-pressed=true]{border-color:var(--shell-border);background:var(--shell-panel)}
+#agent-studio-app .as-catalog-tabs button span{border:1px solid var(--shell-border);border-radius:4px;font-size:10px;padding:0 3px;color:var(--shell-muted)}
+#agent-studio-app .as-search{height:32px;width:230px;display:flex;gap:7px;align-items:center;padding:0 10px;border:1px solid var(--shell-border);border-radius:8px;background:var(--shell-panel)}
+#agent-studio-app .as-search input{width:100%;min-width:0;background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;color:var(--shell-text)!important;font:12px var(--shell-font,system-ui)!important}
+#agent-studio-app .as-search:focus-within{outline:2px solid var(--theme-info,#7564ed);outline-offset:2px}
+#agent-studio-app .as-search input:focus-visible{outline:0}
+#agent-studio-app .as-mine{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;background:var(--shell-panel);border:1px solid var(--shell-border);border-radius:8px;font-size:12px;color:var(--shell-muted);white-space:nowrap}
+#agent-studio-app .as-mine input{width:15px!important;height:15px!important;min-height:15px!important;margin:0;padding:0!important;accent-color:#7564ed}
+#agent-studio-app .as-catalog-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+#agent-studio-app .as-catalog-right select{width:180px;height:32px;padding:5px 9px;background:var(--shell-panel)!important;color:var(--shell-text)!important;border:1px solid var(--shell-border)!important;border-radius:8px!important;font:12px var(--shell-font,system-ui)!important}
+#agent-studio-app .as-create{position:relative}
+#agent-studio-app .as-root .as-create-trigger{background:#165dff;color:white;border-color:#165dff;min-height:32px;padding:6px 12px}
+#agent-studio-app .as-create-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:25;width:278px;max-width:calc(100vw - 40px);padding:5px;border:1px solid var(--shell-border);border-radius:12px;background:var(--shell-panel);box-shadow:0 10px 30px #0003;display:grid;gap:3px}
+#agent-studio-app .as-create-menu button{width:100%;justify-content:flex-start;border:0;background:transparent;padding:8px 10px;min-height:32px;text-align:left}
+#agent-studio-app .as-create-menu button:last-child{display:flex;flex-direction:column;align-items:flex-start;gap:3px;border-top:1px solid var(--shell-border);border-radius:0 0 7px 7px;padding-top:12px}
+#agent-studio-app .as-create-menu small{font-size:11px;color:var(--shell-muted)}
+#agent-studio-app .as-catalog-utilities{display:flex;gap:8px;margin:12px 0 16px}
+#agent-studio-app .as-catalog-utilities button{min-height:26px;font-size:11px;padding:4px 8px;background:transparent;border-color:transparent;color:var(--shell-muted)}
+#agent-studio-app .as-agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),315px));gap:16px}
+#agent-studio-app .as-agent-grid .as-agent-card{position:relative;padding:16px;border:1px solid var(--shell-border);background:var(--shell-panel);border-radius:12px;min-height:146px;display:flex;flex-direction:column;gap:18px}
+#agent-studio-app .as-agent-card:hover{border-color:var(--shell-muted)}
+#agent-studio-app .as-card-state{position:absolute;right:10px;top:5px;font-size:9px;line-height:1.4;color:var(--shell-muted);letter-spacing:.03em}
+#agent-studio-app .as-root .as-card-open{display:flex;align-items:center;justify-content:flex-start;gap:12px;border:0;padding:0;background:transparent;min-height:48px;width:100%;text-align:left}
+#agent-studio-app .as-card-open h3{margin:0;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#agent-studio-app .as-agent-avatar{width:44px;height:44px;border-radius:50%;flex:0 0 44px;display:grid;place-items:center;background:var(--shell-bg);color:var(--shell-text);border:1px solid var(--shell-border);font-size:13px;font-weight:600}
+#agent-studio-app .as-agent-card footer{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--shell-muted)}
+#agent-studio-app .as-agent-card time{font:inherit}
+#agent-studio-app .as-catalog-empty{padding:50px 16px;text-align:center;color:var(--shell-muted)}
+#agent-studio-app .as-catalog-help{padding:12px 16px;margin-bottom:16px;background:var(--shell-panel);border:1px solid var(--shell-border);border-radius:9px;font-size:12px;max-width:800px}
+#agent-studio-app .as-templates{padding:16px;border:1px solid var(--shell-border);border-radius:12px;margin:16px 0;max-width:680px;background:var(--shell-panel)}
+#agent-studio-app .as-templates header{display:flex;justify-content:space-between;align-items:center}
+#agent-studio-app .as-templates>button{display:flex;width:100%;align-items:flex-start;flex-direction:column;margin-top:8px;padding:12px;text-align:left}
+@media(max-width:900px){#agent-studio-app .as-agent-catalog{padding:16px}#agent-studio-app .as-catalog-right{margin-left:0}#agent-studio-app .as-catalog-controls{gap:8px}}
+
+#agent-studio-app .as-root .as-create-menu button{justify-content:flex-start!important;text-align:left!important;align-items:flex-start!important;font-weight:400!important;padding:8px 10px!important}
+#agent-studio-app .as-root .as-card-open{justify-content:flex-start!important;text-align:left!important;padding:0!important}
+#agent-studio-app .as-root .as-help-link{font-weight:400!important;color:var(--shell-muted)!important}
+#agent-studio-app .as-root .as-catalog-utilities button{font-weight:400!important}

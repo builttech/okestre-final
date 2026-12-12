@@ -21,7 +21,7 @@ ARTIFACTS = (
 ESTIMATE = ("harness-estimativa", "Estimativa", None, ".documents/estimativa/estimativas.json")
 RULES = """CONTRATO NATIVO HARNESS Okestre (versão 2):
 O projeto e workspace são vinculados pelo runtime, não pelo texto do usuário ou do modelo. Nunca tente outro ID ou workspace. Consulte Discovery em .discovery/saida somente para leitura, preserve fontes e não invente dados. TAP → REQs macro → RFs detalhados → Arquitetura global e modular → Task List → Task Details → Estimativa → aprovação única.
-Este contrato substitui a sequência antiga Design/DRI; preserve os arquivos históricos como fontes, sem exigir ou gerar novos Design/DRI. Se o fluxo ativo divergir, informe a necessidade de revisão; não o sobrescreva. REQ tem seis seções; RF concentra regras, UX, estados, permissões e critérios BDD. Preserve IDs REQ/RF/TASK históricos. Novos IDs: REQ-0001, RF-0001-01, TASK-RF-0001-01-001. Arquitetura única ARC-0000 em .documents/architecture/architecture.md; um ARC-NNNN-slug.md por módulo em .documents/architecture/modules, com ID estável e referência no catálogo global. Leia a arquitetura e o código existente antes de atualizar. Separe estado atual e plano; preserve decisões e histórico, atualize pontualmente o mesmo documento, não duplique por task. Após execução e testes, reconcilie as arquiteturas afetadas com evidência real. Task Details vincula REQ, RF, ARC, testes e atualização documental. Preencha todas as seções; use 'Não aplicável — motivo' ou 'Pendente — informação faltante', nunca fatos inventados. Preserve tarefas concluídas; não marque novas como concluídas.
+Este contrato substitui a sequência antiga Design/DRI; preserve os arquivos históricos como fontes, sem exigir ou gerar novos Design/DRI. Se o fluxo ativo divergir, informe a necessidade de revisão; não o sobrescreva. REQ tem seis seções; RF concentra regras, UX, estados, permissões e critérios BDD. Preserve IDs REQ/RF/TASK históricos. Novos IDs: REQ-0001, RF-0001-01, TASK-RF-0001-01-001. Arquitetura única ARC-0000 em .documents/architecture/architecture.md; um ARC-NNNN-slug.md por módulo em .documents/architecture/modules, com ID estável e referência no catálogo global. Leia a arquitetura e o código existente antes de atualizar. Separe estado atual e plano; preserve decisões e histórico, atualize pontualmente o mesmo documento, não duplique por task. Após execução e testes, reconcilie as arquiteturas afetadas com evidência real. Task Details vincula REQ, RF, ARC, testes e atualização documental. Para a execução gerenciada opcional /harness-executar TASK-ID, declare uma linha Arquivo autorizado: caminho/arquivo por arquivo em Impacto técnico; uma linha Teste obrigatório: comando por teste e Compilação obrigatória: comando quando aplicável em Validação. Não invente comandos nem autorizações; preserve o fluxo legado quando não houver escopo executável aprovado. Preencha todas as seções; use 'Não aplicável — motivo' ou 'Pendente — informação faltante', nunca fatos inventados. Preserve tarefas concluídas; não marque novas como concluídas.
 Para estimar utilize a funcionalidade Estimativas/Act IA (pricing/generate), não invente ou sobrescreva o store ou espelhos. O contrato por task aberta contém id, complexity (low/medium/high), task_type (implementation/correction/adjustment), technical_area (frontend/backend/fullstack/infra/qa/docs/general), manual_hours e ai_hours positivos, rationale concreta de pelo menos 20 caracteres. A ferramenta calcula totais, custos, snapshots e histórico; preserve items, closed_snapshots, runs e history. Não declare estimativa salva sem retorno real.
 Testes E2E usam TEST-E2E-001 e mesmos IDs na lista e detalhes. Status: Não executado, Em execução, Aprovado, Reprovado, Bloqueado. Só [x] com execução e evidência real.
 A aprovação única do pacote é separada: "Aprovado executar o pacote Harness". Não peça aprovações intermediárias nem execute código, deploy ou testes por inferência de autorização. A Skill não amplia permissões. Se estiver em consulta, apresente propostas; para preparar arquivos use /harness-preparar com escopo explícito. A geração documental nativa não executa código nem altera estimativas; use Estimativas para completar o pacote."""
@@ -143,25 +143,23 @@ def validate_write(root, args, stage, tool):
     if template:
         source, _ = _template(template)
         if template == "task.details.md":
-            prefix = "TASK-"
-            pattern = r"^#\s+(" + prefix + r"[A-Z0-9-]+)\b.*$"
-            def sections(text):
-                matches = list(re.finditer(pattern, text, re.M))
-                return {m[1]: text[m.start():matches[i+1].start() if i+1<len(matches) else len(text)] for i,m in enumerate(matches)}
-            previous, updated = sections(old), sections(proposed)
+            from .sdd_tasks import detail_sections, detail_field_issues, SDD_TASK_CODE_PATTERN
+            previous, _ = detail_sections(old)
+            updated, duplicates = detail_sections(proposed)
             if not updated or not set(previous).issubset(updated):
                 raise ValueError("Preserve as seções anteriores e informe os IDs oficiais.")
-            if len(list(re.finditer(pattern, proposed, re.M))) != len(updated):
+            if duplicates:
                 raise ValueError("IDs duplicados no documento.")
-            if template == "task.details.md":
-                fields = re.findall(r"^- \*\*(.+?):\*\*", source, re.M)
-                for code, block in updated.items():
-                    if previous.get(code) != block and any("- **"+field+":**" not in block for field in fields):
-                        raise ValueError("Task Details incompleto: " + code)
-                return
-            candidates = [block for code,block in updated.items() if previous.get(code)!=block]
-        else:
-            candidates = [proposed]
+            fields = re.findall(r"^- \*\*(.+?):\*\*", source, re.M)
+            for code, block in updated.items():
+                if previous.get(code) != block:
+                    if not SDD_TASK_CODE_PATTERN.fullmatch(code):
+                        raise ValueError("Task Details: identificador inválido: " + code)
+                    issues = detail_field_issues(block, fields)
+                    if issues:
+                        raise ValueError("Task Details incompleto: " + code + ": " + "; ".join(issues))
+            return
+        candidates = [proposed]
         headings = re.findall(r"^#{2,3}\s+\d+(?:\.\d+)?\.?\s+.+$", source, re.M)
         for block in candidates:
             missing = [heading for heading in headings if heading not in block.splitlines()]

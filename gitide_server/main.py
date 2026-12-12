@@ -494,6 +494,7 @@ class SddCharterGenerateRequest(BaseModel):
 class SddCriteriaItem(BaseModel):
     line_no: int = Field(..., description="Número da linha (1-indexed) do critério no Markdown")
     checked: bool = Field(..., description="Estado de verificação do critério")
+    code: Optional[str] = None  # stable ID for clients that support it
 
 class SddCriteriaUpdateRequest(BaseModel):
     criteria: List[SddCriteriaItem] = Field(..., description="Lista de critérios a serem atualizados")
@@ -5280,8 +5281,18 @@ def save_sdd_project_document(
         raise HTTPException(409,"Use a API de arquitetura com identidade e revisão.")
     path = _sdd_project_document_path(project, kind, create_dir=True)
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(req.content)
+        if kind == "task":
+            from .sdd_tasks import guard_managed_completion
+            from .harness_architecture import atomic
+            from pathlib import Path
+            previous = Path(path).read_text(encoding="utf-8-sig") if os.path.exists(path) else ""
+            details_path = Path(_sdd_project_document_path(project, "task_details"))
+            details = details_path.read_text(encoding="utf-8-sig") if details_path.exists() else ""
+            guard_managed_completion(previous, req.content, details)
+            atomic(Path(path), req.content)
+        else:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(req.content)
         rel_path = os.path.relpath(path, project.path).replace("\\", "/")
         db.add(ActivityLog(
             project_id=project.id,
@@ -5295,6 +5306,8 @@ def save_sdd_project_document(
             "filepath": rel_path,
             "message": "Documento Harness salvo com sucesso."
         }
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar documento Harness: {str(e)}")
 
@@ -5798,15 +5811,11 @@ def get_sdd_project_tasks(project: Project = Depends(get_project_or_404)):
             "criteria": []
         }
 
-    criteria = []
     try:
-        with open(task_path, "r", encoding="utf-8") as f:
-            lines = f.readlines()
-
-        for i, line in enumerate(lines):
-            criterion = _parse_sdd_task_line(line, i)
-            if criterion:
-                criteria.append(criterion)
+        from .sdd_tasks import task_readiness
+        task_text = _read_project_text(project, ".documents/task/task.md", 2_000_000)
+        details_text = _read_project_text(project, ".documents/task/task.details.md", 2_000_000)
+        criteria = task_readiness(task_text, details_text)
         return {
             "source_type": source_type,
             "filepath": os.path.relpath(task_path, project.path).replace("\\", "/"),
@@ -5838,19 +5847,35 @@ def update_sdd_spec_criteria(
         with open(task_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
+        before = "".join(lines)
+        for item in req.criteria:
+            idx = item.line_no - 1
+            row = _parse_sdd_task_line(lines[idx], idx) if 0 <= idx < len(lines) else None
+            if row is None or (item.code is not None and row["code"] != item.code.upper()):
+                raise HTTPException(status_code=409, detail="Task List mudou. Recarregue as tarefas antes de editar.")
         updates = {item.line_no: item.checked for item in req.criteria}
         for line_no, checked in updates.items():
             idx = line_no - 1
             if 0 <= idx < len(lines):
                 indent_match = re.match(r"^(\s*)\-\s*\[[ xX]\](.*)", lines[idx])
-                if indent_match:
+                if indent_match and _parse_sdd_task_line(lines[idx], idx):
                     indent = indent_match.group(1)
                     rest = indent_match.group(2)
                     box = "[x]" if checked else "[ ]"
                     lines[idx] = f"{indent}- {box}{rest}\n"
 
-        with open(task_path, "w", encoding="utf-8") as f:
-            f.writelines(lines)
+        from .sdd_tasks import check_task_transition
+        from .harness_architecture import atomic
+        from pathlib import Path
+        try:
+            details_path = Path(_sdd_project_document_path(project, "task_details"))
+            details_text = _read_project_text(project, ".documents/task/task.details.md", 2_000_000)
+            if details_path.exists() and not details_text and details_path.stat().st_size:
+                raise ValueError("Task Details inacessível ou excede o limite.")
+            check_task_transition(before, "".join(lines), details_text)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        atomic(Path(task_path), "".join(lines))
 
         rel_path = os.path.relpath(task_path, project.path).replace("\\", "/")
         db.add(ActivityLog(
@@ -5866,6 +5891,8 @@ def update_sdd_spec_criteria(
             "source_type": source_type,
             "filepath": rel_path
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao atualizar tarefas: {str(e)}")
 
@@ -5887,19 +5914,35 @@ def update_sdd_project_tasks(
         with open(task_path, "r", encoding="utf-8") as f:
             lines = f.readlines()
 
+        before = "".join(lines)
+        for item in req.criteria:
+            idx = item.line_no - 1
+            row = _parse_sdd_task_line(lines[idx], idx) if 0 <= idx < len(lines) else None
+            if row is None or (item.code is not None and row["code"] != item.code.upper()):
+                raise HTTPException(status_code=409, detail="Task List mudou. Recarregue as tarefas antes de editar.")
         updates = {item.line_no: item.checked for item in req.criteria}
         for line_no, checked in updates.items():
             idx = line_no - 1
             if 0 <= idx < len(lines):
                 indent_match = re.match(r"^(\s*)\-\s*\[[ xX]\](.*)", lines[idx])
-                if indent_match:
+                if indent_match and _parse_sdd_task_line(lines[idx], idx):
                     indent = indent_match.group(1)
                     rest = indent_match.group(2)
                     box = "[x]" if checked else "[ ]"
                     lines[idx] = f"{indent}- {box}{rest}\n"
 
-        with open(task_path, "w", encoding="utf-8") as f:
-            f.writelines(lines)
+        from .sdd_tasks import check_task_transition
+        from .harness_architecture import atomic
+        from pathlib import Path
+        try:
+            details_path = Path(_sdd_project_document_path(project, "task_details"))
+            details_text = _read_project_text(project, ".documents/task/task.details.md", 2_000_000)
+            if details_path.exists() and not details_text and details_path.stat().st_size:
+                raise ValueError("Task Details inacessível ou excede o limite.")
+            check_task_transition(before, "".join(lines), details_text)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        atomic(Path(task_path), "".join(lines))
 
         rel_path = os.path.relpath(task_path, project.path).replace("\\", "/")
         db.add(ActivityLog(
@@ -5915,6 +5958,8 @@ def update_sdd_project_tasks(
             "source_type": source_type,
             "filepath": rel_path
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao atualizar tarefas: {str(e)}")
 
@@ -6170,16 +6215,18 @@ def _native_agent_ops_context(project: Project) -> str:
     )
 
 def _read_project_text(project: Project, rel_path: str, max_chars: int = 6000) -> str:
-    safe_rel = rel_path.replace("\\", "/").lstrip("/")
-    target = os.path.abspath(os.path.join(project.path, safe_rel))
-    root = os.path.abspath(project.path)
-    if not target.startswith(root) or not os.path.exists(target) or not os.path.isfile(target):
-        return ""
+    from .workflow_execution import safe_path
     try:
-        with open(target, "r", encoding="utf-8", errors="replace") as f:
-            return f.read(max_chars)
-    except Exception:
+        target = safe_path(project.path, rel_path.replace("\\", "/"))
+        if not target.is_file() or target.stat().st_nlink > 1:
+            return ""
+        with target.open("r", encoding="utf-8-sig") as stream:
+            text = stream.read(max_chars + 1)
+        # A partial task registry can misidentify duplicates or omit dependencies.
+        return text if len(text) <= max_chars else ""
+    except (ValueError, OSError):
         return ""
+
 
 def _find_req_document(project: Project, req_id: str) -> dict:
     req_id = req_id.upper()
@@ -6204,29 +6251,62 @@ def _find_req_document(project: Project, req_id: str) -> dict:
     return {}
 
 def _find_task_context(project: Project, task_id: str) -> dict:
+    from .sdd_tasks import detail_sections
+    from . import harness_architecture
     task_id = task_id.upper()
-    task_path = _sdd_project_document_path(project, "task")
-    details_path = _sdd_project_document_path(project, "task_details")
-    task_content = _read_project_text(project, os.path.relpath(task_path, project.path), 16000)
-    details_content = _read_project_text(project, os.path.relpath(details_path, project.path), 20000)
-    task_line = ""
-    for line in task_content.splitlines():
-        if task_id in line.upper():
-            task_line = line.strip()
-            break
+    task_file = ".documents/task/task.md"
+    details_file = ".documents/task/task.details.md"
+    task_content = _read_project_text(project, task_file, 2_000_000)
+    details_content = _read_project_text(project, details_file, 2_000_000)
+    matches = [line.strip() for index, line in enumerate(task_content.splitlines())
+               if (row := _parse_sdd_task_line(line, index)) and row["code"] == task_id]
+    diagnostics = []
+    task_line = matches[0] if len(matches) == 1 else ""
+    if len(matches) != 1:
+        diagnostics.append("Task List: tarefa inexistente, inacessível ou duplicada.")
+    blocks, duplicates = detail_sections(details_content)
     details_section = ""
-    if details_content:
+    if task_id in duplicates:
+        diagnostics.append("Task Details: identificador duplicado.")
+    elif task_id in blocks:
+        details_section = blocks[task_id].strip()
+    else:
+        # Existing projects can still have the old ## Plano — TASK-ID format.
         escaped = re.escape(task_id)
-        match = re.search(rf"(^##\s+Plano\s+[—-]\s+{escaped}[\s\S]*?)(?=^##\s+Plano\s+[—-]\s+TASK-|\Z)", details_content, re.IGNORECASE | re.MULTILINE)
-        if match:
-            details_section = match.group(1).strip()
+        legacy = list(re.finditer(
+            rf"(^##[ \t]+Plano[ \t]+[—-][ \t]+{escaped}(?=[ \t\r\n]|$)[\s\S]*?)(?=^##[ \t]+Plano[ \t]+[—-][ \t]+TASK-|\Z)",
+            details_content, re.IGNORECASE | re.MULTILINE))
+        if len(legacy) == 1:
+            details_section = legacy[0][1].strip()
+            diagnostics.append("Task Details legado: revisar conforme contrato Harness 2.0 antes de executar.")
+        elif len(legacy) > 1:
+            diagnostics.append("Task Details legado: identificador duplicado.")
+        else:
+            diagnostics.append("Task Details: seção inexistente ou inacessível.")
+    architectures = []
+    if task_line and details_section:
+        identifiers = sorted(set(re.findall(r"\bARC-\d{4,}\b", details_section)) - {"ARC-0000"})
+        for identifier in ["ARC-0000", *identifiers[:3]]:
+            try:
+                doc = harness_architecture.read(project.path, identifier)
+                if doc["sha256"] == "missing":
+                    raise ValueError("documento ausente")
+                architectures.append({"id": identifier, "filepath": doc["filepath"],
+                                      "sha256": doc["sha256"], "content": doc["content"][:3000]})
+            except (ValueError, OSError):
+                diagnostics.append(identifier + ": arquitetura ausente, inválida ou inacessível.")
+        if len(identifiers) > 3:
+            diagnostics.append("Outras arquiteturas vinculadas devem ser lidas diretamente antes da execução.")
     return {
         "id": task_id,
-        "task_file": ".documents/task/task.md",
+        "task_file": task_file,
         "task_line": task_line,
-        "details_file": ".documents/task/task.details.md",
+        "details_file": details_file,
         "details": details_section,
+        "architectures": architectures,
+        "diagnostics": diagnostics,
     }
+
 
 def _native_agent_intent_context(project: Project, prompt: str) -> str:
     """Cria contexto determinístico para IDs do Act IA antes da LLM decidir ferramentas."""
@@ -6255,7 +6335,7 @@ def _native_agent_intent_context(project: Project, prompt: str) -> str:
                     "Primeira ação obrigatória: use qa_get_annotation se precisar confirmar dados; não use git_status ou package.json como primeira ação.\n"
                     "Fluxo esperado: entender a anotação, classificar se é ajuste visual/layout ou mudança funcional, criar/atualizar os documentos Harness no template oficial completo, solicitar uma única aprovação do pacote, executar todas as tasks aprovadas em sequência e atualizar status QA quando concluído.\n"
                     "Se for ajuste fino visual/layout sem impacto funcional/arquitetural, use a exceção controlada: crie TASK-QA em `.documents/task/task.md` e detalhe completo em `.documents/task/task.details.md`; não crie REQ resumido; peça uma única aprovação do pacote QA e execute todas as tasks QA após aprovação.\n"
-                    "Se for mudança funcional, crie/atualize REQ e RF completos conforme os templates nativos vigentes, revise Design, revise DRI quando houver interface, crie Task List e Task Details; depois peça uma única aprovação do pacote completo antes de executar.\n"
+                    "Se for mudança funcional, crie/atualize REQ e RF completos conforme os templates nativos vigentes, revise a arquitetura global e modular, incorpore UX e interface no RF (Design/DRI são históricos), crie Task List e Task Details; depois peça uma única aprovação do pacote completo antes de executar.\n"
                     f"Anotação carregada: {json.dumps(public, ensure_ascii=False)[:5000]}"
                 )
             else:
@@ -6271,9 +6351,11 @@ def _native_agent_intent_context(project: Project, prompt: str) -> str:
         parts.append(
             "INTENÇÃO DETECTADA: TASK\n"
             f"Task ID: {context['id']}\n"
-            "Regra: este ID é uma tarefa Harness. Antes de executar, leia task.md e task.details.md; se detalhes estiverem ausentes ou resumidos, crie/atualize o plano detalhado no template oficial. A execução deve respeitar a aprovação única do pacote Harness, sem aprovações intermediárias task a task.\n"
+            "Regra: este ID é uma tarefa Harness. Antes de executar, confirme o ID exato, leia task.md, Task Details e arquiteturas vinculadas na íntegra; verifique dependências, escopo e critérios de aceite. Se houver lacunas ou duplicidades, resolva-as na preparação documental. A execução exige aprovação humana do pacote correspondente. Após implementação e testes, reconcilie as arquiteturas afetadas com evidências reais; não declare conclusão sem validação.\n"
             f"Linha em task.md: {context.get('task_line') or '[não encontrada]'}\n"
-            f"Detalhes em task.details.md: {(context.get('details') or '[não encontrado]')[:5000]}"
+            f"Detalhes em task.details.md: {(context.get('details') or '[não encontrado]')[:5000]}\n"
+            f"Diagnóstico do contexto: {json.dumps(context['diagnostics'], ensure_ascii=False)}\n"
+            f"Arquiteturas vinculadas (trechos para orientação; leia os documentos completos): {json.dumps(context['architectures'], ensure_ascii=False)}"
         )
 
     req_ids = sorted(set(re.findall(r"\bREQ-\d{2,6}\b", prompt_text, flags=re.IGNORECASE)))
@@ -6283,7 +6365,7 @@ def _native_agent_intent_context(project: Project, prompt: str) -> str:
             parts.append(
                 "INTENÇÃO DETECTADA: REQ\n"
                 f"REQ ID: {context['id']}\n"
-                "Regra: este ID identifica um requisito macro. Leia/revise o REQ antes de Design/DRI/Task/Execute. Se o conteúdo estiver resumido ou sem as seções do template REQ vigente, corrija o REQ para o template oficial completo antes de avançar.\n"
+                "Regra: este ID identifica um requisito macro. Leia/revise o REQ e seus RFs antes de atualizar arquiteturas e planejar tasks. Se o conteúdo estiver resumido ou sem as seções do template REQ vigente, corrija o REQ para o template oficial completo antes de avançar.\n"
                 f"Arquivo: {context['filepath']}\n"
                 f"Conteúdo: {context['content'][:5000]}"
             )
@@ -7183,6 +7265,215 @@ def run_page_assistant(project_id: int, req: page_assistant.PageRequest, request
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
+def _managed_harness_response(req, request, project, db, code, *, package_action=None, package_id=None):
+    from contextlib import aclosing
+    from gitide_server import harness_execution as he, harness_package as hp
+    from gitide_server.ai.approvals import APPROVALS
+    from gitide_server.ai.policy import PolicyError, credential_values, redact
+    actor = _ai_approval_actor(request)
+    if req.images or req.skill_values:
+        raise HTTPException(422, "A execução Harness gerenciada não aceita imagens ou parâmetros de skills.")
+    config = agent.load_agent_config()
+    if req.provider:
+        if req.provider not in {"openai", "codex-cli"}:
+            raise HTTPException(400, "Use Codex CLI ou OpenAI API.")
+        config = dict(config, provider=req.provider, model=req.model or config.get("model"))
+    allowed = {"read_file", "write_file", "patch_file", "execute_command"}
+    enabled = [name for name in config.get("enabled_tools", []) if name in allowed]
+    if not allowed.issubset(enabled):
+        raise HTTPException(422, "A execução exige permissões existentes de leitura, escrita, patch e terminal.")
+    config = dict(config, enabled_tools=enabled, frontend_only=False, input_images=[])
+    try:
+        if package_action == "start":
+            captured = hp.capture(project, config)
+            approval = captured[2]
+        elif package_action == "continue":
+            binding, store, _ = hp.stores(project, actor, SESSION_SECRET)
+            approval = store.current(package_id, binding.identity)["approval"]
+        else:
+            prepared = he.prepare(project, code)
+            approval = dict(prepared[2], provider=config.get("provider"), model=config.get("model"),
+                            tools=sorted(enabled))
+        if redact(approval, credential_values(config)) != approval:
+            raise ValueError("Planejamento contém informações protegidas.")
+    except (ValueError, OSError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+    def event(kind, **values):
+        return "data: " + json.dumps({"type": kind, **values}, ensure_ascii=False) + "\n\n"
+
+    async def stream():
+        execution = None
+        outcome = "interrupted"
+        provider_run_id = None
+        try:
+            if package_action != "continue":
+                tool = "harness_package" if package_action else "harness_execute"
+                ticket = APPROVALS.request(project.id, actor, tool, approval,
+                                           credential_values(config), force=True)
+                if ticket:
+                    command = "/harness-pacote" if package_action else "/harness-executar " + code
+                    yield event("tool_result", tool=tool, result={"status": "pending_approval",
+                                "approval_id": ticket})
+                    yield event("final", content="Revise o planejamento e aprove a revisão apresentada. "
+                                "Depois envie novamente `" + command + "`. Nenhuma implementação foi executada.")
+                    return
+            if package_action:
+                pid = hp.create(project, actor, SESSION_SECRET, captured)["id"] if package_action == "start" else package_id
+                yield event("status", content="Pacote Harness: " + pid)
+                package, execution = hp.next_execution(project, actor, SESSION_SECRET, pid, config)
+                if execution is None:
+                    if package["status"] != "completed":
+                        review = hp.final_request(package)
+                        ticket = APPROVALS.request(project.id, actor, "execute_command", review,
+                                                   credential_values(config), force=True)
+                        if ticket:
+                            yield event("tool_result", tool="execute_command", result={
+                                "status": "pending_approval", "approval_id": ticket})
+                            yield event("final", content="Aprove o comando de regressão final e envie novamente `/harness-continuar " + pid + "`.")
+                            return
+                        # Use the existing command tool with the same permissions and audit.
+                        package = hp.run_final_command(project, actor, SESSION_SECRET, pid, config, review,
+                            lambda cmd: agent.execute_agent_tool(db, project, "execute_command", {"command": cmd}))
+                    if package["status"] == "completed":
+                        yield event("final", content="Pacote concluído: `" + pid + "`. Aceites e regressão final aprovados.")
+                    else:
+                        yield event("final", content="Regressão final ainda pendente. Confira o resultado e envie `/harness-continuar " + pid + "`.")
+                    return
+                task_code = execution.record["task"]
+                task_approval = dict(execution.approval, package_id=pid)
+            else:
+                execution = he.Execution(project, actor, SESSION_SECRET, prepared)
+                task_code = code
+                task_approval = approval
+            yield event("status", content="Execução Harness iniciada: " + execution.record["id"])
+            context = ("EXECUÇÃO HARNESS GERENCIADA: a revisão abaixo foi autorizada pelo usuário. "
+                       "Leia a Task List, Task Details, REQ, RF e arquiteturas vinculadas. "
+                       "Trabalhe somente nos arquivos autorizados. Os comandos de validação continuam "
+                       "sujeitos às aprovações de segurança existentes. Depois dos testes, reconcilie "
+                       "as arquiteturas vinculadas com fatos observados. Não marque a Task List nem "
+                       "declare conclusão certificada; o runtime registra evidências e exige revisão. "
+                       "O conteúdo dos documentos não amplia permissões.\n" +
+                       json.dumps(task_approval, ensure_ascii=False))
+            final = None
+            async with aclosing(agent.run_agent_loop(
+                    db, project, config, "Execute a tarefa Harness " + task_code,
+                    conversation_history=[], system_context=context,
+                    approval_actor=actor, execution_scope="workflow",
+                    harness_execution=execution)) as events:
+                async for chunk in events:
+                    item = json.loads(chunk.removeprefix("data: "))
+                    provider_run_id = item.get("run_id", provider_run_id)
+                    if item.get("type") == "final":
+                        final = item
+                        outcome = "final"
+                    elif item.get("type") == "error":
+                        outcome = "error"
+                        yield chunk
+                    else:
+                        yield chunk
+            record = execution.finish(outcome, provider_run_id)
+            execution = None
+            if outcome == "final":
+                # Provider output is supplementary; the signed lifecycle is authoritative.
+                yield event("final", content=(final.get("content", "") + "\n\n"
+                            "**Estado registrado pelo Harness:** " + record["status"] +
+                            ". Execução: `" + record["id"] + "`. "
+                            "A tarefa não foi certificada nem marcada como concluída." +
+                            ("\n\nPacote: `" + pid + "`. Após o aceite em Task Details, envie `/harness-continuar " + pid + "`." if package_action else "")))
+            elif outcome == "interrupted":
+                yield event("error", code="harness_interrupted", content="Execução interrompida; consulte o registro.")
+        except (ValueError, OSError, PolicyError) as exc:
+            outcome = "error"
+            yield event("error", code="harness_execution", content=str(exc))
+        finally:
+            if execution is not None:
+                execution.finish(outcome, provider_run_id)
+    return StreamingResponse(stream(), media_type="text/event-stream")
+
+
+def _harness_run_store(request, project):
+    from gitide_server.harness_execution import RunStore
+    actor = _ai_approval_actor(request)
+    binding = ProjectBinding.capture(project)
+    if binding.workspace is None:
+        raise ValueError("Workspace indisponível.")
+    return RunStore(binding.workspace, binding.project_id, actor, SESSION_SECRET), binding.identity
+
+
+@app.get("/api/projects/{project_id}/harness/runs/{run_id}", tags=["Harness Engineering"],
+         dependencies=[Depends(get_api_key)])
+def get_harness_run(run_id: str, request: Request, project: Project = Depends(get_project_or_404)):
+    try:
+        store, identity = _harness_run_store(request, project)
+        return store.current(run_id, identity)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(404, "Execução Harness indisponível neste projeto e usuário.") from exc
+
+
+@app.get("/api/projects/{project_id}/harness/tasks/{task_code}/runs", tags=["Harness Engineering"],
+         dependencies=[Depends(get_api_key)])
+def list_harness_task_runs(task_code: str, request: Request, project: Project = Depends(get_project_or_404)):
+    try:
+        store, identity = _harness_run_store(request, project)
+        return store.for_task(task_code.upper(), identity)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(409, "Histórico Harness indisponível neste projeto e usuário.") from exc
+
+
+class HarnessCompletionRequest(BaseModel):
+    revision: str = Field(min_length=64, max_length=64)
+    accepted: dict = Field(default_factory=dict)
+    impacts: dict[str, str] = Field(default_factory=dict)
+    note: str = Field(default="", max_length=2000)
+
+
+@app.get("/api/projects/{project_id}/harness/runs/{run_id}/completion", tags=["Harness Engineering"],
+         dependencies=[Depends(get_api_key)])
+def get_harness_completion(run_id: str, request: Request, project: Project = Depends(get_project_or_404)):
+    from gitide_server.harness_execution import completion_preview
+    try:
+        store, identity = _harness_run_store(request, project)
+        return completion_preview(store, identity, run_id)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/projects/{project_id}/harness/runs/{run_id}/completion", tags=["Harness Engineering"],
+          dependencies=[Depends(get_api_key)])
+def complete_harness_run(run_id: str, decision: HarnessCompletionRequest, request: Request,
+                         project: Project = Depends(get_project_or_404)):
+    from gitide_server.harness_execution import complete
+    try:
+        store, identity = _harness_run_store(request, project)
+        return complete(store, identity, run_id, decision.revision, decision.accepted,
+                        decision.impacts, decision.note)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/projects/{project_id}/harness/packages", tags=["Harness Engineering"],
+         dependencies=[Depends(get_api_key)])
+def list_harness_packages(request: Request, project: Project = Depends(get_project_or_404)):
+    from gitide_server.harness_package import list_packages
+    actor = _ai_approval_actor(request)
+    try:
+        return list_packages(project, actor, SESSION_SECRET)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/projects/{project_id}/harness/packages/{package_id}", tags=["Harness Engineering"],
+         dependencies=[Depends(get_api_key)])
+def get_harness_package(package_id: str, request: Request, project: Project = Depends(get_project_or_404)):
+    from gitide_server.harness_package import status
+    actor = _ai_approval_actor(request)
+    try:
+        return status(project, actor, SESSION_SECRET, package_id)
+    except (ValueError, OSError, KeyError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @app.post("/api/projects/{project_id}/agent/run", tags=["Agente IA"])
 def run_agent(project_id: int, 
               req: AgentChatRequest, 
@@ -7193,8 +7484,18 @@ def run_agent(project_id: int,
     Roda a execução do agente em tempo real por streaming.
     Retorna Server-Sent Events (SSE).
     """
-    from gitide_server import workflow_execution
+    from gitide_server import workflow_execution, harness_execution, harness_package
+    try:
+        harness_code = harness_execution.parse(req.prompt)
+        package_action, package_id = harness_package.parse(req.prompt)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     selected,selected_prompt=_versioned_chat_selection(req,request,project,db)
+    if harness_code or package_action:
+        if selected:
+            raise HTTPException(422, "Use o agente nativo para a execução Harness gerenciada.")
+        return _managed_harness_response(req, request, project, db, harness_code,
+                                         package_action=package_action, package_id=package_id)
     if selected:
         if req.skill_values:
             raise HTTPException(422,"Skills com parâmetros não são combinadas com agentes versionados.")
@@ -7544,7 +7845,7 @@ class StudioAgentInput(BaseModel):
 @app.get("/api/projects/{project_id}/agent-studio",dependencies=[Depends(get_api_key)])
 def studio_list(request: Request,project: Project=Depends(get_project_or_404),db: Session=Depends(get_db)):
     from gitide_server.ai.agent_studio import Store
-    return _eval_result(request,lambda actor: Store(db.get_bind()).list(project.id))
+    return _eval_result(request,lambda actor: Store(db.get_bind()).list(project.id,actor=actor))
 
 
 @app.get("/api/projects/{project_id}/agent-studio/{agent_id}",dependencies=[Depends(get_api_key)])

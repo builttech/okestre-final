@@ -501,7 +501,10 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
         """List live task.md checkboxes. sha256 covers the entire document; use code and hash when updating."""
         def operation(db, project):
             content, digest = task_document(project)
-            items = [task for i, line in enumerate(content.splitlines()) if (task := parse_task_line(line, i))]
+            from gitide_server.sdd_tasks import DETAILS_FILE, task_readiness
+            details_path = safe_path(project, DETAILS_FILE)
+            details = read_text(details_path)[0] if details_path.exists() else ""
+            items = task_readiness(content, details)
             items = [task for task in items if status == "all" or task["checked"] == (status == "completed")]
             selected = items[offset:offset + limit]
             if sum(len(item["text"].encode("utf-8")) for item in selected) > 64000:
@@ -533,6 +536,10 @@ def create_mcp(validate_bearer, session_factory=SessionLocal, metadata_url=None,
                 i = matches[0]
                 lines[i] = re.sub(r"\[[ xX]\]", "[x]" if checked else "[ ]", lines[i], count=1)
                 updated = "".join(lines)
+                from gitide_server.sdd_tasks import DETAILS_FILE, check_task_transition
+                details_path = safe_path(project, DETAILS_FILE)
+                details = read_text(details_path)[0] if details_path.exists() else ""
+                check_task_transition(content, updated, details)
             if os.name == "nt":
                 updated = updated.replace("\r\n", "\n")
             # write_file rechecks the hash under the shared MCP write lock and creates a snapshot.

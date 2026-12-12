@@ -6,10 +6,11 @@ from pathlib import Path
 MAX_BYTES = 2_000_000
 MAX_DOCS = 400
 MAX_TOTAL_BYTES = 16_000_000
-TASK = re.compile(r"^\s*-\s*\[([ xX])\]\s*(TASK-[A-Z0-9-]+)\s*:\s*\S", re.M)
+from .sdd_tasks import (parse_task_line, detail_sections, detail_fields,
+                        detail_field_issues, dependency_issues, SDD_TASK_CODE_PATTERN)
 
 
-def validate(root):
+def validate(root, *, require_pending=True):
     from .workflow_execution import safe_path
     from .skill_workflows import WorkflowError
     issues = []
@@ -110,14 +111,28 @@ def validate(root):
     details = read(".documents/task/task.details.md")
     pending = []
     seen = set()
-    for flag, identifier in TASK.findall(task_list):
+    for index, line in enumerate(task_list.splitlines()):
+        if not re.match(r"^\s*-\s*\[[ xX]\]", line):
+            continue
+        task = parse_task_line(line, index)
+        if task is None:
+            issues.append(f"Task List: identificador ou título inválido na linha {index + 1}.")
+            continue
+        identifier = task["code"]
         if identifier in seen:
             issues.append(identifier + ": duplicado na Task List.")
+            continue
         seen.add(identifier)
-        if flag == " ":
+        if not task["checked"]:
             pending.append(identifier)
-    if not pending:
-        issues.append("Task List: nenhuma tarefa pendente rastreável.")
+    blocks, duplicates = detail_sections(details)
+    for identifier in sorted(duplicates):
+        issues.append(identifier + ": duplicado em Task Details.")
+    fields = re.findall(r"^- \*\*(.+?):\*\*", _template("task.details.md")[0], re.M)
+    graph = {}
+    if not seen or (require_pending and not pending):
+        issues.append("Task List: nenhuma tarefa pendente rastreável." if require_pending else
+                      "Task List: nenhuma tarefa rastreável.")
     estimate = read(".documents/estimativa/estimativas.json")
     mirror = read(".documents/estimativa.json")
     read(".documents/estimativa.md")
@@ -135,13 +150,16 @@ def validate(root):
             except (ValueError, TypeError):
                 issues.append(label + ": JSON ou estrutura inválida.")
     for identifier in pending:
-        if not re.search(r"^#\s+" + re.escape(identifier) + r"(?:\s|$)", details, re.M):
+        block = blocks.get(identifier, "")
+        if not block:
             issues.append(identifier + ": sem seção em Task Details.")
+        else:
+            issues.extend(identifier + ": " + issue for issue in detail_field_issues(block, fields))
+            values, _ = detail_fields(block)
+            graph[identifier] = {ref.upper() for ref in SDD_TASK_CODE_PATTERN.findall(values.get("Dependências", ""))}
         match = re.match(r"TASK-(RF-\d+-\d+)-", identifier)
         if match and match[1] not in rfs:
             issues.append(identifier + ": RF associado ausente.")
-        section = re.search(r"^#[ \t]+" + re.escape(identifier) + r"(?=[ \t]|$)[^\n]*\n(.*?)(?=^#[ \t]|\Z)", details, re.M | re.S)
-        block = section[1] if section else ""
         linked = set(re.findall(r"\bARC-\d{4,}\b", block)) - {"ARC-0000"}
         if not linked or not linked.issubset(modules):
             issues.append(identifier + ": vincule a arquitetura modular existente.")
@@ -152,6 +170,7 @@ def validate(root):
                 type(item.get(field)) not in (int, float) or not 0 < item[field] < 100000
                 for field in ("manual_hours", "ai_hours")):
             issues.append(identifier + ": estimativa Sem IA / Com IA ausente ou inválida.")
+    issues.extend(dependency_issues(graph, seen))
     return {"ready": not issues, "issues": issues[:100], "issue_count": len(issues),
             "checked_count": len(checked), "pending_tasks": len(pending),
             "scope": "estrutura do pacote vivo; não certifica conteúdo, escopo, aprovação ou execução"}
