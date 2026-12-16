@@ -30,6 +30,12 @@ Made with Revyme.
 - components/Asider.tsx: 5 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
 - components/NativeIcon.tsx: 1 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
 - components/ItemAside.tsx: 5 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
-- components/FlowAgent.tsx: Componente extenso (139 elementos JSX, 1081 linhas). Extraia módulos reutilizáveis e separe estado e apresentação antes de produção.
+- components/FlowAgent.tsx: Componente extenso (118 elementos JSX, 1432 linhas). Extraia módulos reutilizáveis e separe estado e apresentação antes de produção.
 - components/FlowAgent.tsx: 5 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
-- components/Tab.tsx: 4 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/Prompt.tsx: 5 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/ModeloOptions.tsx: 1 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/__RevymeComponentLogicV2.tsx: Componente extenso (1 elementos JSX, 1275 linhas). Extraia módulos reutilizáveis e separe estado e apresentação antes de produção.
+- components/__RevymeComponentLogicV2.tsx: 2 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/TabItem.tsx: 1 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/Accordion.tsx: 5 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.
+- components/Textarea.tsx: 4 ocorrência(s) de any explícito(s). Substitua por tipos de domínio ou unknown com validação.

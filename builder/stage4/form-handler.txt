@@ -1,0 +1,60 @@
+onSubmit={async (e) => {
+ const formEl = e.currentTarget;
+ if(formEl.hasAttribute("data-revyme-action"))return;
+ e.preventDefault();
+ if(formEl.dataset.sending || !formEl.reportValidity())return;
+ const submission = String(performance.now());
+ formEl.dataset.submission = submission;
+ formEl.dataset.sending = "true";
+ formEl.setAttribute("aria-busy","true");
+ let status = formEl.querySelector(":scope > [data-form-feedback]") as HTMLElement|null;
+ if(!status){
+  status=document.createElement("span");
+  status.dataset.formFeedback="";
+  formEl.append(status);
+ }
+ const show=(state:string,message:string)=>{
+  formEl.dataset.formState=state;
+  status!.setAttribute("role",state==="error"?"alert":"status");
+  status!.textContent=message;
+ };
+ show("loading","Enviando…");
+ __loading__
+ try {
+  const fd = new FormData(formEl, (e.nativeEvent as SubmitEvent).submitter);
+  const _hp = fd.get("_hp");
+  fd.delete("_hp");
+  const files=new FormData();
+  const fields:{[key:string]:string|string[]}=Object.create(null);
+  for(const [key,value] of fd){
+   if(typeof value!=="string"){
+    if(value.name||value.size)files.append(key,value);
+    continue;
+   }
+   const previous=fields[key];
+   fields[key]=previous===undefined?value:[...previous,value].flat();
+  }
+  const envelope=JSON.stringify({formId: __id__,fields,_hp});
+  const multipart=!files.keys().next().done;
+  if(multipart)files.append("__revyme_meta",envelope);
+  const res=await fetch("/api/form",{method:"POST",...(multipart?{body:files}:{headers:{"Content-Type":"application/json"},body:envelope})});
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(!data||data.ok===false||!(data.ok===true||typeof data.redirect==="string"))throw Error();
+  if(data.redirect){
+   const destination=new URL(data.redirect,location.href);
+   if(!["https:","http:"].includes(destination.protocol))throw Error();
+   window.location.href = data.redirect;
+   return;
+  }
+  formEl.reset();
+  show("success","Enviado com sucesso.");
+  __success__
+ }catch{
+  show("error","Não foi possível enviar. Tente novamente.");
+  __error__
+ }finally{
+  delete formEl.dataset.sending;
+  formEl.removeAttribute("aria-busy");
+ }
+}}

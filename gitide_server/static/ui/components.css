@@ -1,0 +1,170 @@
+/* Okestre UI | Native controls shared by dialogs, tools and feedback. */
+html[data-ui="okestre"] {
+    --ok-danger-fill: var(--color-danger);
+    --ok-success: var(--color-success);
+    --ok-warning: var(--color-warning);
+    --ok-elevation: 0 12px 36px rgb(0 0 0 / .22);
+}
+html[data-ui="okestre"][data-theme="light"] {
+    --ok-elevation: 0 10px 32px color-mix(in srgb, var(--color-text) 14%,transparent);
+}
+html[data-ui="okestre"] body .ok-dialog.modal-card {
+    background: var(--ui-raised) !important;
+    border: 1px solid var(--shell-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ok-elevation) !important;
+    color: var(--shell-text) !important;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+html[data-ui="okestre"] .ok-dialog :is(.modal-header,.modal-body,.modal-footer,.gitide-notification-header,.gitide-notification-body,.gitide-notification-footer) {
+    background: transparent !important;
+    border-color: var(--shell-border) !important;
+}
+html[data-ui="okestre"] .ok-dialog :is(.modal-footer,.gitide-notification-footer) {
+    gap: var(--ui-gap);
+    flex-wrap: wrap;
+}
+html[data-ui="okestre"] body .ok-dialog h3 {
+    font: var(--ui-title) !important;
+    color: var(--shell-text) !important;
+    letter-spacing: -.02em !important;
+    text-transform: none !important;
+    overflow-wrap: anywhere;
+}
+html[data-ui="okestre"] .ok-dialog :is(.modal-description,.workspace-field-help,.modal-subtitle,.modal-kicker,#confirm-kicker) {
+    font: var(--ui-caption) !important;
+    color: var(--shell-muted) !important;
+}
+html[data-ui="okestre"] .ok-dialog #confirm-message {
+    color: var(--shell-text) !important;
+    font: var(--ui-body) !important;
+    overflow-wrap: anywhere;
+}
+html[data-ui="okestre"] body .ok-dialog .form-group .ok-field:is(input,textarea,select) {
+    background: var(--ui-control) !important;
+    color: var(--shell-text) !important;
+    border: 1px solid var(--ui-line) !important;
+    border-radius: var(--ui-radius) !important;
+    min-height: var(--ui-field);
+    font: var(--ui-body) !important;
+    padding: 8px 12px;
+    width: 100%;
+    box-sizing: border-box;
+}
+html[data-ui="okestre"] body .ok-field::placeholder { color: var(--shell-muted) !important; opacity: 1; }
+html[data-ui="okestre"] body .ok-field[aria-invalid=true] { border-color: var(--ui-danger) !important; }
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button {
+    --button-fill: var(--shell-panel);
+    --button-text: var(--shell-text);
+    --button-border: var(--shell-border);
+    background: var(--button-fill) !important;
+    border: 1px solid var(--button-border) !important;
+    color: var(--button-text) !important;
+    border-radius: var(--ui-radius) !important;
+    font: var(--ui-caption) !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    min-height: var(--ui-compact);
+    padding: 7px 14px !important;
+    box-shadow: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-gap);
+    transition: background-color .12s, border-color .12s;
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button.btn-primary {
+    --button-fill: var(--ui-action);
+    --button-text: var(--color-on-action);
+    --button-border: transparent;
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button.btn-danger-confirm {
+    --button-fill: var(--ok-danger-fill);
+    --button-text: var(--color-on-status);
+    --button-border: transparent;
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button.ok-icon {
+    width: var(--ui-compact) !important;
+    height: var(--ui-compact) !important;
+    padding: 0 !important;
+    flex: 0 0 var(--ui-compact);
+    --button-fill: transparent;
+    --button-border: transparent;
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button:enabled:hover:not([aria-disabled=true]) {
+    --button-fill: var(--shell-hover);
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button.btn-primary:enabled:hover {
+    --button-fill: var(--ui-action-hover);
+}
+html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button.btn-danger-confirm:enabled:hover {
+    --button-fill: var(--color-danger);
+    filter: brightness(.9);
+}
+html[data-ui="okestre"] body .ok-button:enabled:active { filter: brightness(.88); }
+html[data-ui="okestre"] body :is(.ok-button,.ok-field):is(:disabled,[aria-disabled=true]) {
+    opacity: .55 !important;
+    cursor: not-allowed !important;
+}
+html[data-ui="okestre"] body :is(.ok-button,.ok-field):focus-visible {
+    outline: 2px solid var(--color-focus) !important;
+    outline-offset: 2px !important;
+}
+html[data-ui="okestre"] .gitide-toast-viewport .ok-toast {
+    --tone: var(--color-info);
+    background: var(--ui-raised) !important;
+    color: var(--shell-text) !important;
+    border: 1px solid var(--shell-border) !important;
+    border-inline-start: 3px solid var(--tone) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--ok-elevation) !important;
+    overflow-wrap: anywhere;
+}
+html[data-ui="okestre"] .ok-toast.gitide-toast-warning { --tone: var(--ok-warning); }
+html[data-ui="okestre"] .ok-toast.gitide-toast-success { --tone: var(--ok-success); }
+html[data-ui="okestre"] .ok-toast.gitide-toast-danger { --tone: var(--ui-danger); }
+html[data-ui="okestre"] .ok-toast .gitide-toast-copy strong { color: var(--shell-text) !important; }
+html[data-ui="okestre"] .ok-toast .gitide-toast-copy span { color: var(--shell-muted) !important; }
+html[data-ui="okestre"] body .ok-tip[role=tooltip] {
+    position: fixed;
+    pointer-events: none;
+    z-index: 2147483646;
+    max-width: min(240px,calc(100vw - 24px));
+    overflow-wrap: anywhere;
+    background: var(--ui-raised) !important;
+    color: var(--shell-text) !important;
+    border: 1px solid var(--shell-border);
+    border-radius: var(--ui-radius);
+    box-shadow: var(--ok-elevation);
+    font: var(--ui-caption);
+    padding: 6px 10px;
+}
+@media (prefers-reduced-motion:reduce) {
+    html[data-ui="okestre"] body :is(.ok-toast,.ok-dialog) button.ok-button { transition: none; }
+}
+
+html[data-ui="okestre"] .ok-dialog .form-group label {
+    color: var(--shell-text) !important;
+    font: var(--ui-caption) !important;
+}
+html[data-ui="okestre"] .ok-dialog .workspace-file-content-group {
+    min-height: 0;
+}
+html[data-ui="okestre"] body .ok-dialog .form-group textarea.ok-field {
+    min-height: clamp(96px, 18vh, 170px);
+    font-family: var(--font-mono,monospace) !important;
+}
+html[data-ui="okestre"] .ok-dialog .workspace-new-file-hint,
+html[data-ui="okestre"] .ok-dialog .workspace-new-file-hint span {
+    color: var(--shell-text) !important;
+}
+html[data-ui="okestre"] .ok-dialog .workspace-new-file-hint :is(i,svg) {
+    color: var(--ui-accent) !important;
+}
+
+html[data-ui="okestre"] .ok-toast .gitide-toast-icon {
+    background: var(--tone) !important;
+    color: var(--color-on-status) !important;
+}

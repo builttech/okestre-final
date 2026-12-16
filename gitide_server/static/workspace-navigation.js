@@ -61,7 +61,7 @@
     ['Todas as áreas', ...labels].forEach((label, i) => {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'ok-activity-button';
-      button.title = label; button.setAttribute('aria-label', label);
+      button.dataset.okTip = ''; button.setAttribute('aria-label', label);
       const icon = document.createElement('i'); icon.dataset.lucide = icons[i] || 'folder';
       button.append(icon); rail.append(button); buttons.push(button);
       button.addEventListener('click', () => {

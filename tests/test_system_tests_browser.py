@@ -42,7 +42,7 @@ def test_system_tests_persistence_details_and_status(desktop):
         page.screenshot(path=str(output/'system-test-detail.png'))
         page.locator('#e2e-save').click()
         expect(page.locator('#e2e-drawer')).to_have_attribute('aria-hidden','true')
-        expect(page.locator('#e2e-summary')).to_contain_text('1 aprovados')
+        expect(page.locator('#e2e-summary')).to_have_text('1 teste · 1 aprovado · 0 reprovados · 0 bloqueados')
         source=(desktop['project']/'.documents/test/test.md').read_text(encoding='utf-8')
         assert '- [x] TEST-E2E-001: Concluir compra' in source
         details=(desktop['project']/'.documents/test/test.details.md').read_text(encoding='utf-8')

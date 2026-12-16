@@ -6,13 +6,13 @@ import { withResponsiveProps } from '@revyme/runtime';
 import NativeIcon from '@/components/NativeIcon';
 const variantConfig = [{
   name: 'default',
-  label: 'item-aside-default',
+  label: 'item-aside',
   x: 0,
   y: 0,
   isPrimary: true
 }, {
   name: 'default-hover',
-  label: 'item-aside-default - Hover',
+  label: 'item-aside - Hover',
   x: 0,
   y: 60,
   interactionType: 'hover',
@@ -62,7 +62,7 @@ function ItemAside({
     }} onHoverStart={() => {
       const _n = variant === 'default' ? 'default-hover' : null;
       if (_n) setVariant(_n);
-    }} data-id="frame-mxj3q4pc-7" {...rest} data-mroot="frame-mxj3q4pc-7" variants={frameMxj3q4pc7Variants} initial={['default', initialVariant]} data-name="item-aside-default" style={{
+    }} data-id="frame-mxj3q4pc-7" {...rest} data-mroot="frame-mxj3q4pc-7" variants={frameMxj3q4pc7Variants} initial={['default', initialVariant]} data-name="item-aside - Hover" style={{
       flex: '0 0 auto',
       overflow: 'visible',
       position: 'absolute',

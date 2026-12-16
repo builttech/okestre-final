@@ -1,0 +1,36 @@
+   const form=element instanceof HTMLFormElement?element:element.closest('form');
+   if(form&&!form.reportValidity())return;
+   const scope=form||element;
+   if(pending.has(scope))return;
+   const id=element.getAttribute('data-revyme-action')||'';
+   const handler=Object.prototype.hasOwnProperty.call(actions,id)?actions[id]:undefined;
+   const show=(state:string,message:string)=>{
+    let output=scope.nextElementSibling;
+    if(!output?.hasAttribute('data-action-feedback')){
+     output=document.createElement('span');
+     output.setAttribute('data-action-feedback','');
+     scope.after(output);
+    }
+    output.setAttribute('role',state==='error'?'alert':'status');
+    output.textContent=message;
+    scope.dataset.actionState=state;
+   };
+   const report=(error:unknown)=>{
+    show('error','Não foi possível concluir. Tente novamente.');
+    element.dispatchEvent(new CustomEvent('revyme:action-error',{bubbles:true,detail:{action:id,error}}));
+   };
+   if(!handler){report(new Error('Action not configured: '+id));return;}
+   const submitter=event instanceof SubmitEvent?event.submitter:
+    element instanceof HTMLButtonElement&&element.type==='submit'?element:null;
+   const data=form?new FormData(form,submitter):null;
+   pending.add(scope);
+   const busy=scope.getAttribute('aria-busy');
+   scope.setAttribute('aria-busy','true');
+   show('loading','Enviando…');
+   Promise.resolve().then(()=>handler({element,form,data,event})).then(result=>{
+    show('success','Ação concluída.');
+    element.dispatchEvent(new CustomEvent('revyme:action-success',{bubbles:true,detail:{action:id,data:result}}));
+   }).catch(report).finally(()=>{
+    pending.delete(scope);
+    if(busy===null)scope.removeAttribute('aria-busy');else scope.setAttribute('aria-busy',busy);
+   });

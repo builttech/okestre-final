@@ -73,6 +73,17 @@ repairPatch('src/code/project/project-fs.ts',[
  ["repairCursorLibraryDependencies(out);","repairCursorLibraryDependencies(out);\n      repairLegacyMasterInstances(out);"],
  ["    for (const path of repairCursorLibraryDependencies(this.activeFiles())) trace.action('project-fs:restored-cursor-dependency', { path });","    for (const path of repairCursorLibraryDependencies(this.activeFiles())) trace.action('project-fs:restored-cursor-dependency', { path });\n    for (const path of repairLegacyMasterInstances(this.activeFiles())) trace.action('project-fs:restored-master-instance-props', { path });"]
 ]);
+// The project loader now repairs legacy forwarding before an interaction is
+// added. Assert the actual contract and idempotence, not the old repair timing.
+repairPatch('src/code/variants/connection-config.test.ts',[
+ ["    expect(projectFS.readFile(CHILD)).not.toContain('...rest');","    const loaded = projectFS.readFile(CHILD)!;\n    expect(loaded).toContain('...rest');\n    expect(loaded).toMatch(/<motion\\.div\\b[^>]*data-id=\\\"jp-root\\\"[^>]*\\{\\.\\.\\.rest\\}/);"],
+ ["    // Spread onto the child's root motion element so the forwarded onTap fires.\n    expect(child).toContain('<motion.div {...rest}');","    // Preserve the repaired root forwarding and avoid duplicate spreads.\n    expect(child).toBe(loaded);\n    expect(child.match(/\\{\\.\\.\\.rest\\}/g)).toHaveLength(1);\n    expect(projectFS.readFile(PARENT)).toContain('onTap=');"]
+]);
+// Native visibility export tests must account for the separately emitted CSS.
+repairPatch('src/code/generation/element-visibility.test.tsx',[
+ ["  if(id==='react/jsx-runtime')return jsxRuntime;\n  throw Error('Unexpected import '+id);","  if(id==='react/jsx-runtime')return jsxRuntime;\n  // CSS is emitted as a separate asset by the source exporter, not CommonJS.\n  if(id==='@/app/style.css')return {};\n  throw Error('Unexpected import '+id);"],
+ ["  const Page=load(exported.files['app/page.client.tsx']);render(<Page/>);","  expect(typeof exported.files['app/style.css']).toBe('string');\n  const Page=load(exported.files['app/page.client.tsx']);render(<Page/>);"]
+]);
 repairPatch('src/preview-sandbox/main.tsx',[
  ["import { repairCursorLibraryDependencies } from '@/code/project/cursor-library-repair';","import { repairCursorLibraryDependencies } from '@/code/project/cursor-library-repair';\nimport { repairLegacyMasterInstances } from '@/code/project/legacy-master-instance-props';"],
  ["    repairCursorLibraryDependencies(incoming);","    repairCursorLibraryDependencies(incoming);\n    repairLegacyMasterInstances(incoming);"],

@@ -9,8 +9,33 @@ function parse(){const details=sections(source[1]);items=[...mask(source[0]).mat
 async function request(path,options={},target=project){const response=await fetch('/api/projects/'+target+'/files/'+path,{...options,headers:getHeaders()});if(!response.ok){const e=Error('Falha ao acessar testes ('+response.status+').');e.status=response.status;throw e;}return response.json();}
 async function read(path,target=project){try{return (await request('read?filepath='+encodeURIComponent(path),{},target)).content;}catch(e){if(e.status===404)return '';throw e;}}
 function render(){const rows=$('e2e-rows');rows.replaceChildren();const search=$('e2e-search').value.toLowerCase(),filter=$('e2e-filter').value;const filtered=items.filter(t=>(!filter||t.status===filter)&&[t.id,t.title,t.task,t.rf].join(' ').toLowerCase().includes(search));
-$('e2e-summary').textContent=items.length+' testes · '+items.filter(t=>t.status==='Aprovado').length+' aprovados · '+items.filter(t=>t.status==='Reprovado').length+' reprovados · '+items.filter(t=>t.status==='Bloqueado').length+' bloqueados';
-for(const t of filtered){const tr=document.createElement('tr');for(const value of [t.id+' — '+t.title,[t.task,t.rf].filter(Boolean).join(' / ')||'Não vinculado',t.status]){const td=document.createElement('td');td.textContent=value;tr.append(td);}const td=document.createElement('td'),button=document.createElement('button');button.className='btn btn-secondary';button.textContent='Detalhes';button.onclick=()=>open(t);td.append(button);tr.append(td);rows.append(tr);}
+const summary=(count,label)=>count+' '+label+(count===1?'':'s');
+$('e2e-summary').textContent=[
+ summary(items.length,'teste'),
+ summary(items.filter(t=>t.status==='Aprovado').length,'aprovado'),
+ summary(items.filter(t=>t.status==='Reprovado').length,'reprovado'),
+ summary(items.filter(t=>t.status==='Bloqueado').length,'bloqueado')
+].join(' · ');
+for(const t of filtered){
+ const tr=document.createElement('tr');
+ const scenario=tr.insertCell();
+ const id=document.createElement('span');
+ id.className='ok-test-id';
+ id.textContent=t.id;
+ scenario.append(id,document.createTextNode(t.title));
+ tr.insertCell().textContent=[t.task,t.rf].filter(Boolean).join(' / ')||'Não vinculado';
+ const status=document.createElement('span');
+ status.className='ok-status';
+ status.dataset.state=t.status;
+ status.textContent=t.status;
+ tr.insertCell().append(status);
+ const button=document.createElement('button');
+ button.className='btn btn-secondary';
+ button.textContent='Detalhes';
+ button.onclick=()=>open(t);
+ tr.insertCell().append(button);
+ rows.append(tr);
+}
 if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent=items.length?'Nenhum teste corresponde ao filtro.':'Nenhum teste cadastrado. Crie o primeiro cenário após a implementação.';tr.append(td);rows.append(tr);}}
 async function load(){if(dirty&&!confirm('Descartar alterações não salvas do teste?'))return;close(true);const current=++revision;project=state.activeProjectId;items=[];render();$('e2e-new').disabled=true;if(!project){$('e2e-message').textContent='Selecione um projeto.';return;}loading=true;$('e2e-message').textContent='Carregando testes…';try{const data=await Promise.all(paths.map(path=>read(path)));if(current!==revision)return;source=data;parse();render();$('e2e-message').textContent='Documentos: .documents/test/test.md e test.details.md';$('e2e-new').disabled=false;}catch(e){if(current===revision)$('e2e-message').textContent=e.message;}finally{if(current===revision)loading=false;}}
 const defaultBody=`- **Objetivo:**

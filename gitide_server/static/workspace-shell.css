@@ -1,25 +1,64 @@
-/* Okestre presentation layer. Neutral palette adapted from OpenHands.
+/* Okestre presentation layer. Layout based on OpenHands. Colors from the Builder export.
  * See vendor/openhands-LICENSE.txt. No OpenHands services or runtime included.
  * Scoped to the workspace shell; domain views retain their existing behavior.
  */
-html[data-ui="okestre"] {
-    --shell-bg: #181818;
-    --shell-panel: #202020;
-    --shell-hover: #282828;
-    --shell-active: #313131;
-    --shell-border: rgba(255, 255, 255, .09);
-    --shell-text: #ececec;
-    --shell-muted: #bebebe;
+/* Builder palette from frontend/app/globals.css. Verified by test_ui_foundations. */
+html:root[data-ui="okestre"] {
+  --color-primary: #0f62fe;
+  --color-secondary: var(--color-text);
+  --color-background: #ffffff;
+  --color-surface: var(--color-background);
+  --color-surface-muted: var(--color-surface-section);
+  --color-text: #161616;
+  --color-text-muted: #525252;
+  --color-text-inverse: #FFFFFF;
+  --color-border: #c6c6c6;
+  --color-focus: var(--color-primary);
+  --color-surface-section: #f4f4f4;
+  --color-surface-hover: #e8e8e8;
+  --color-action: var(--color-primary);
+  --color-on-action: var(--color-text-inverse);
+  --color-brand-500: var(--color-action);
+  --color-brand-600: #0043ce;
+  --color-brand-700: #002d9c;
+  --color-control: var(--color-surface-muted);
+  --color-action-hover: #0050e6;
+  --color-selection: #edf5ff;
+  --color-on-selection: var(--color-link);
+  --color-control-disabled: #e0e0e0;
+  --color-text-disabled: var(--color-text-muted);
+  --color-info: var(--color-link);
+  --color-success: #198038;
+  --color-warning: #8a3800;
+  --color-danger: #da1e28;
+  --color-error: var(--color-danger);
+  --color-on-status: var(--color-text-inverse);
+  --color-link: var(--color-brand-600);
+  --color-fileia-surface: #212224;
+  --color-fileia-list: #252628;
+  --color-fileia-sidebar: #1c1d1f;
+  --color-fileia-border: #3a3c40;
+  --color-fileia-muted: #a6abb5;
     --shell-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --shell-bg: var(--color-fileia-sidebar);
+    --shell-panel: var(--color-fileia-surface);
+    --shell-hover: var(--color-fileia-list);
+    --shell-active: var(--color-fileia-border);
+    --shell-border: var(--color-fileia-border);
+    --shell-text: var(--color-text-inverse);
+    --shell-muted: var(--color-fileia-muted);
+    --color-primary-glow: color-mix(in srgb,var(--color-primary) 22%,transparent);
+    --color-success-glow: color-mix(in srgb,var(--color-success) 16%,transparent);
+    --color-danger-glow: color-mix(in srgb,var(--color-danger) 15%,transparent);
 }
 html[data-ui="okestre"][data-theme="light"] {
-    --shell-bg: #f7f7f7;
-    --shell-panel: #ffffff;
-    --shell-hover: #ececec;
-    --shell-active: #dcdcdc;
-    --shell-border: rgba(0, 0, 0, .12);
-    --shell-text: #202020;
-    --shell-muted: #565656;
+    --shell-bg: var(--color-background);
+    --shell-panel: var(--color-surface);
+    --shell-hover: var(--color-surface-hover);
+    --shell-active: var(--color-control-disabled);
+    --shell-border: var(--color-border);
+    --shell-text: var(--color-text);
+    --shell-muted: var(--color-text-muted);
 }
 html[data-ui="okestre"] body::before { display: none !important; }
 html[data-ui="okestre"] .app-container .topbar {

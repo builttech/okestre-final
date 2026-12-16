@@ -59,7 +59,12 @@
             z-index: 10;
         }
     </style>
-<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow-canvas.css?v=4"><link rel="stylesheet" href="/static/flowcharts.css?v=7"><link rel="stylesheet" href="/static/workspace-shell.css?v=9"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=7"><script defer src="/static/workspace-navigation.js?v=7"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=5"><link rel="stylesheet" href="/static/agent-workspace.css?v=1"><link rel="stylesheet" href="/static/topdown-budget.css?v=3"><script defer src="/static/topdown-budget.js?v=3"></script></head>
+<link rel="stylesheet" href="/static/diagram-library.css?v=1"><link rel="stylesheet" href="/static/system-tests.css?v=1"><link rel="stylesheet" href="/static/ops-git-access.css?v=1"><link rel="stylesheet" href="/static/project-flow-canvas.css?v=4"><link rel="stylesheet" href="/static/flowcharts.css?v=7"><link rel="stylesheet" href="/static/workspace-shell.css?v=11"><link rel="stylesheet" href="/static/workspace-components.css?v=4"><link rel="stylesheet" href="/static/workspace-navigation.css?v=7"><script defer src="/static/workspace-navigation.js?v=8"></script><link rel="stylesheet" href="/static/workspace-surfaces.css?v=5"><link rel="stylesheet" href="/static/agent-workspace.css?v=1"><link rel="stylesheet" href="/static/topdown-budget.css?v=3"><script defer src="/static/topdown-budget.js?v=3"></script>    <link rel="stylesheet" href="/static/ui/foundations.css?v=2">
+    <link rel="stylesheet" href="/static/ui/components.css?v=2">
+    <script defer src="/static/ui/tooltip.js?v=1"></script>
+    <link rel="stylesheet" href="/static/ui/pilots.css?v=1">
+    <link rel="stylesheet" href="/static/ui/discovery.css?v=1">
+</head>
 <body>
     <div class="app-container">
         <!-- TOPBAR -->
@@ -237,11 +242,11 @@
                         <!-- File Tree -->
                         <div class="file-tree-panel">
                             <div class="panel-header">
-                                <h4>EXPLORADOR</h4>
+                                <h4>Explorador</h4>
                                 <div class="file-tree-actions">
                                     <button class="btn-icon" id="btn-new-workspace-file" title="Adicionar novo arquivo" aria-label="Adicionar novo arquivo"><i data-lucide="file-plus-2"></i></button>
                                     <button class="btn-icon" id="btn-export-workspace-zip" title="Exportar projeto .zip" aria-label="Exportar projeto .zip"><i data-lucide="archive"></i></button>
-                                    <button class="btn-icon" id="btn-refresh-files" title="Recarregar"><i class="fa-solid fa-rotate"></i></button>
+                                    <button class="btn-icon" id="btn-refresh-files" aria-label="Recarregar arquivos" title="Recarregar"><i class="fa-solid fa-rotate"></i></button>
                                 </div>
                             </div>
                             <div class="file-tree-container" id="file-tree">
@@ -947,7 +952,7 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                 </div>
 
                 <!-- TAB: QA -->
-                <div id="tab-system-tests" class="tab-pane ok-page"><div class="e2e-heading"><div><span>QUALIDADE / VALIDAÇÃO PÓS-IMPLEMENTAÇÃO</span><h2>Testes de Sistema / Ponta a Ponta</h2><p>Planeje os cenários, registre a execução e acompanhe as evidências por projeto.</p></div><button id="e2e-new" class="btn btn-primary">+ Novo teste</button></div><section class="card e2e-card ok-panel ok-panel-body"><div class="e2e-toolbar ok-toolbar"><input id="e2e-search" class="text-input" aria-label="Buscar testes" placeholder="Buscar por ID, título, task ou RF"><select id="e2e-filter" class="text-input" aria-label="Filtrar status"><option value="">Todos os status</option><option>Não executado</option><option>Em execução</option><option>Aprovado</option><option>Reprovado</option><option>Bloqueado</option></select><button id="e2e-refresh" class="btn btn-secondary">Atualizar</button></div><p id="e2e-summary"></p><p id="e2e-message" role="status"></p><div class="e2e-table-wrap ok-table-scroll"><table><thead><tr><th>Teste / cenário</th><th>Task / RF</th><th>Status</th><th>Ação</th></tr></thead><tbody id="e2e-rows"></tbody></table></div></section></div>
+                <div id="tab-system-tests" class="tab-pane ok-page"><div class="e2e-heading"><div><h2>Testes de sistema</h2><p>Cenários de ponta a ponta e evidências do projeto</p></div><button id="e2e-new" class="btn btn-primary">+ Novo teste</button></div><section class="card e2e-card ok-panel ok-panel-body"><div class="e2e-toolbar ok-toolbar"><input id="e2e-search" class="text-input" aria-label="Buscar testes" placeholder="Buscar por ID, título, task ou RF"><select id="e2e-filter" class="text-input" aria-label="Filtrar status"><option value="">Todos os status</option><option>Não executado</option><option>Em execução</option><option>Aprovado</option><option>Reprovado</option><option>Bloqueado</option></select><button id="e2e-refresh" class="btn btn-secondary">Atualizar</button></div><p id="e2e-summary"></p><div class="e2e-table-wrap ok-table-scroll"><table><thead><tr><th>Teste / cenário</th><th>Task / RF</th><th>Status</th><th>Ação</th></tr></thead><tbody id="e2e-rows"></tbody></table></div><p id="e2e-message" role="status"></p></section></div>
                 <div id="tab-qa" class="tab-pane ok-page">
                     <div class="qa-layout ok-layout">
                         <section class="qa-main card">
@@ -1456,50 +1461,35 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
                 <!-- TAB: DISCOVERY (MARKITDOWN) -->
                 <div id="tab-discovery" class="tab-pane ok-page">
-                    <div class="discovery-layout">
-                        <!-- Coluna 1: Upload / Input -->
-                        <div class="discovery-input-panel">
-                            <div class="card discovery-card">
-                                <h3 class="discovery-card-title"><i data-lucide="file-up"></i> Extrair de Arquivo</h3>
-                                <p class="discovery-card-description">
-                                    Formatos suportados: PDF, Word (docx), PowerPoint (pptx), Excel (xlsx), ZIP, CSV, JSON, Imagens e Áudios.
-                                </p>
-                                <div id="discovery-dropzone" class="discovery-dropzone">
-                                    <i data-lucide="upload-cloud"></i>
-                                    <div class="discovery-dropzone-title">Arraste um arquivo ou clique para selecionar</div>
-                                    <input type="file" id="discovery-file-input" style="display: none;">
-                                </div>
-                            </div>
-                            
-                            <div class="card discovery-card">
-                                <h3 class="discovery-card-title"><i data-lucide="link"></i> Extrair de URL</h3>
-                                <div class="discovery-url-row">
-                                    <input type="text" id="discovery-url-input" class="text-input" placeholder="https://www.youtube.com/watch?v=...">
-                                    <button class="btn btn-primary" id="btn-discovery-url"><i class="fa-solid fa-wand-magic-sparkles"></i> Extrair</button>
-                                </div>
-                            </div>
-
-                            <div class="card discovery-card discovery-status-card">
-                                <h3 class="discovery-card-title"><i data-lucide="terminal"></i> Status da Conversão</h3>
-                                <div id="discovery-log" class="discovery-log">
-                                    <div>Aguardando arquivos...</div>
+                    <main class="ds-page">
+                        <h2>Converter para Markdown</h2>
+                        <div class="ds-sources">
+                            <button type="button" id="discovery-dropzone">
+                                <i data-lucide="cloud-upload"></i>
+                                <span>Arraste um arquivo ou <strong>selecione no computador</strong></span>
+                                <small>PDF, DOCX, PPTX, XLSX, ZIP, CSV, JSON, imagens e áudios</small>
+                            </button>
+                            <input type="file" id="discovery-file-input" hidden>
+                            <span class="ds-or">ou</span>
+                            <div>
+                                <label for="discovery-url-input">Extrair de um link</label>
+                                <div class="ds-url">
+                                    <input type="text" id="discovery-url-input" class="text-input" placeholder="https://exemplo.com/pagina">
+                                    <button class="btn btn-primary" id="btn-discovery-url">Extrair</button>
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Coluna 2: Resultados -->
-                        <div class="discovery-results-panel">
-                            <div class="card discovery-results-card">
-                                <div class="card-header discovery-results-header">
-                                    <h3><i data-lucide="folder-search"></i> Arquivos Convertidos (.md)</h3>
-                                    <button class="btn-icon" id="btn-discovery-refresh" title="Atualizar lista"><i class="fa-solid fa-rotate"></i></button>
-                                </div>
-                                <div id="discovery-files-list" class="discovery-files-list">
-                                    <div class="discovery-empty">Nenhum arquivo convertido ainda.</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                        <details class="ds-status" hidden>
+                            <summary><span role="status"></span></summary>
+                            <div id="discovery-log"></div>
+                        </details>
+                        <header class="ds-heading">
+                            <h3>Arquivos convertidos</h3>
+                            <span id="ds-count" hidden></span>
+                            <button class="btn-icon" id="btn-discovery-refresh" title="Atualizar lista" aria-label="Atualizar lista"><i class="fa-solid fa-rotate"></i></button>
+                        </header>
+                        <div id="discovery-files-list" aria-live="polite">Selecione um projeto para ver os arquivos.</div>
+                    </main>
                 </div>
 
                 <!-- TAB: OPS INFRA -->
@@ -1912,21 +1902,21 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
     <!-- MODAL: CONFIRM DIALOG -->
     <div class="modal-backdrop gitide-notification-backdrop" id="modal-confirm">
-        <div class="modal-card gitide-notification-card">
+        <div class="modal-card gitide-notification-card ok-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
             <div class="gitide-notification-header">
                 <div class="gitide-notification-icon" id="confirm-icon"><i data-lucide="info"></i></div>
                 <div>
                     <h3 id="confirm-title">Confirmar Ação</h3>
                     <p id="confirm-kicker">Act IA</p>
                 </div>
-                <button class="btn-icon confirm-close"><i class="fa-solid fa-xmark"></i></button>
+                <button class="btn-icon confirm-close ok-button ok-icon" aria-label="Fechar" data-ok-tip><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="gitide-notification-body">
                 <p id="confirm-message"></p>
             </div>
             <div class="gitide-notification-footer">
-                <button type="button" class="btn btn-secondary confirm-close" id="btn-confirm-cancel">Cancelar</button>
-                <button type="button" class="btn btn-primary" id="btn-confirm-ok">Confirmar</button>
+                <button type="button" class="btn btn-secondary confirm-close ok-button" id="btn-confirm-cancel">Cancelar</button>
+                <button type="button" class="btn btn-primary ok-button" id="btn-confirm-ok">Confirmar</button>
             </div>
         </div>
     </div>
@@ -2171,45 +2161,45 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
     <!-- MODAL: CREATE WORKSPACE FILE -->
     <div class="modal-backdrop" id="modal-workspace-new-file">
-        <div class="modal-card workspace-file-modal">
+        <div class="modal-card workspace-file-modal ok-dialog">
             <div class="modal-header workspace-file-modal-header">
                 <div>
                     <span class="modal-kicker">Arquivos do Workspace</span>
                     <h3>Criar novo arquivo</h3>
                     <p class="modal-description">Adicione um arquivo textual dentro do projeto ativo usando um caminho relativo seguro.</p>
                 </div>
-                <button type="button" class="btn-icon workspace-new-file-close" aria-label="Fechar modal"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="btn-icon workspace-new-file-close ok-button ok-icon" data-ok-tip aria-label="Fechar modal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body workspace-file-modal-body">
                 <div class="form-group">
                     <label for="workspace-new-file-path">Caminho relativo do arquivo</label>
-                    <input type="text" id="workspace-new-file-path" class="text-input" placeholder="ex: docs/novo-arquivo.md">
+                    <input type="text" id="workspace-new-file-path" class="text-input ok-field" placeholder="ex: docs/novo-arquivo.md">
                     <p class="workspace-field-help">Use caminhos relativos ao projeto. Exemplos: <code>README-dev.md</code>, <code>docs/api.md</code>, <code>src/novo.js</code>.</p>
                 </div>
                 <div class="form-group workspace-file-content-group">
                     <label for="workspace-new-file-content">Conteúdo inicial</label>
-                    <textarea id="workspace-new-file-content" class="workspace-new-file-content" placeholder="Opcional: escreva o conteúdo inicial do arquivo..."></textarea>
+                    <textarea id="workspace-new-file-content" class="workspace-new-file-content ok-field" placeholder="Opcional: escreva o conteúdo inicial do arquivo..."></textarea>
                 </div>
                 <div class="workspace-new-file-hint">
                     <i class="fa-solid fa-shield-halved"></i>
-                    <span>o Act IA bloqueia caminhos inválidos e não sobrescreve arquivos existentes por esta ação.</span>
+                    <span>O Okestre bloqueia caminhos inválidos e não sobrescreve arquivos existentes por esta ação.</span>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary workspace-new-file-close">Cancelar</button>
-                <button type="button" class="btn btn-primary" id="btn-workspace-create-file"><i class="fa-solid fa-file-circle-plus"></i> Criar arquivo</button>
+                <button type="button" class="btn btn-secondary workspace-new-file-close ok-button">Cancelar</button>
+                <button type="button" class="btn btn-primary ok-button" id="btn-workspace-create-file"><i class="fa-solid fa-file-circle-plus"></i> Criar arquivo</button>
             </div>
         </div>
     </div>
 
     <div class="modal-backdrop" id="modal-workspace-delete">
-        <div class="modal-card workspace-file-modal">
+        <div class="modal-card workspace-file-modal ok-dialog">
             <div class="modal-header workspace-file-modal-header">
                 <div>
                     <h3>Excluir item do workspace</h3>
                     <p class="modal-subtitle">Confirme digitando exatamente o nome do arquivo ou pasta.</p>
                 </div>
-                <button type="button" class="btn-icon workspace-delete-close" aria-label="Fechar modal"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="btn-icon workspace-delete-close ok-button ok-icon" data-ok-tip aria-label="Fechar modal"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body workspace-file-modal-body">
                 <div class="workspace-delete-summary">
@@ -2219,13 +2209,13 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
                 </div>
                 <div class="form-group">
                     <label for="workspace-delete-confirm-input">Digite o nome para confirmar</label>
-                    <input type="text" id="workspace-delete-confirm-input" class="text-input" autocomplete="off">
+                    <input type="text" id="workspace-delete-confirm-input" class="text-input ok-field" autocomplete="off">
                     <p class="workspace-field-help">A exclusão só será executada quando o nome digitado for idêntico.</p>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary workspace-delete-close">Cancelar</button>
-                <button type="button" class="btn btn-primary btn-danger-confirm" id="btn-workspace-confirm-delete" disabled><i class="fa-solid fa-trash-can"></i> Excluir</button>
+                <button type="button" class="btn btn-secondary workspace-delete-close ok-button">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-danger-confirm ok-button" id="btn-workspace-confirm-delete" disabled><i class="fa-solid fa-trash-can"></i> Excluir</button>
             </div>
         </div>
     </div>
@@ -2244,9 +2234,9 @@ VALIDAÇÃO: quando o runtime real estiver em VM e comandos locais como npm/node
 
     <div id="e2e-backdrop" class="qa-drawer-backdrop"></div><aside id="e2e-drawer" class="qa-detail-drawer" role="dialog" aria-modal="true" aria-label="Detalhe do teste" aria-hidden="true"><div class="qa-detail-header"><div><span id="e2e-id">TESTE</span><h4>Detalhe do teste</h4></div><button id="e2e-close" class="btn-icon" aria-label="Fechar detalhe do teste">×</button></div><form id="e2e-form" class="qa-detail-body"><label>Título<input id="e2e-title" class="text-input" required maxlength="180"></label><div class="e2e-fields"><label>Status<select id="e2e-status" class="text-input"><option>Não executado</option><option>Em execução</option><option>Aprovado</option><option>Reprovado</option><option>Bloqueado</option></select></label><label>Task relacionada<input id="e2e-task" class="text-input" maxlength="160"></label><label>RF / Requisito<input id="e2e-rf" class="text-input" maxlength="160"></label></div><p>Registre passos, resultado observado e evidências. A aprovação exige execução real.</p><label>Plano e registro de execução<textarea id="e2e-details" class="text-input" rows="22" required></textarea></label><p id="e2e-save-message" role="status"></p><button id="e2e-save" class="btn btn-primary" type="submit">Salvar teste</button></form></aside>
     <!-- Custom JavaScript -->
-    <link rel="stylesheet" href="/static/workspace-code-editor.css?v=2"><script src="/static/workspace-code-editor.js?v=2"></script><script src="/static/app.js?v=106"></script><script src="/static/harness-architecture.js?v=1"></script><link rel="stylesheet" href="/static/katex.min.css"><link rel="stylesheet" href="/static/documents-editor.bundle.css">
-    <link rel="stylesheet" href="/static/documents-studio.css?v=5"><script src="/static/documents-editor.bundle.js?v=8"></script><link rel="stylesheet" href="/static/native-ai.css?v=3"><script defer src="/static/frontend-agent.js?v=3"></script><script defer src="/static/native-ai.js?v=26"></script><script src="/static/diagram-library.js?v=2"></script><script src="/static/project-flow-canvas.js?v=4"></script><script src="/static/flowcharts.js?v=8"></script>
-    <script src="/static/system-tests.js?v=1"></script><script src="/static/ops-git-access.js?v=1"></script><link rel="stylesheet" href="/static/ops-mcp.css?v=2"><script src="/static/ops-mcp.js?v=2"></script><script src="/static/theme-toggle.js?v=2"></script>
+    <link rel="stylesheet" href="/static/workspace-code-editor.css?v=2"><script src="/static/workspace-code-editor.js?v=2"></script><script src="/static/app.js?v=109"></script><script src="/static/harness-architecture.js?v=1"></script><link rel="stylesheet" href="/static/katex.min.css"><link rel="stylesheet" href="/static/documents-editor.bundle.css">
+    <link rel="stylesheet" href="/static/documents-studio.css?v=5"><script src="/static/documents-editor.bundle.js?v=8"></script><link rel="stylesheet" href="/static/native-ai.css?v=3"><script defer src="/static/frontend-agent.js?v=3"></script><script defer src="/static/native-ai.js?v=27"></script><script src="/static/diagram-library.js?v=2"></script><script src="/static/project-flow-canvas.js?v=4"></script><script src="/static/flowcharts.js?v=8"></script>
+    <script src="/static/system-tests.js?v=2"></script><script src="/static/ops-git-access.js?v=1"></script><link rel="stylesheet" href="/static/ops-mcp.css?v=2"><script src="/static/ops-mcp.js?v=2"></script><script src="/static/theme-toggle.js?v=2"></script>
 </body>
 </html>
 

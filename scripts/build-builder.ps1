@@ -1,13 +1,22 @@
-param([string]$Source = 'C:/Users/augus/.workspace/builder-main/builder-main')
+﻿param([string]$Destination = '')
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
-$sourceRoot = (Resolve-Path -LiteralPath $Source).Path
-$stage = Join-Path $workspace ('outputs/builder-source-' + [guid]::NewGuid().ToString('N'))
-$destination = Join-Path $workspace 'outputs/builder-visual'
-New-Item -ItemType Directory -Path $stage,$destination -Force | Out-Null
-foreach ($entry in @('src','public','scripts','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','vite.sandbox.config.ts','vite.preview.config.ts','LICENSE','NOTICE','LUCIDE_LICENSE.txt','README.md')) {
-    Copy-Item -LiteralPath (Join-Path $sourceRoot $entry) -Destination $stage -Recurse -Force
-}
+$outputsRoot = [IO.Path]::GetFullPath((Join-Path $workspace 'outputs'))
+$publishDestination = if ($Destination) { [IO.Path]::GetFullPath($Destination) } else { Join-Path $outputsRoot 'builder-visual' }
+# Publication and backups must stay inside the workspace output directory.
+if (-not $publishDestination.StartsWith($outputsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Destination must be inside workspace outputs.' }
+$stage = Join-Path $outputsRoot ('builder-source-' + [guid]::NewGuid().ToString('N'))
+$destination = Join-Path $outputsRoot ('builder-candidate-' + [guid]::NewGuid().ToString('N'))
+& python (Join-Path $PSScriptRoot 'builder_release.py') extract $stage
+if ($LASTEXITCODE -ne 0) { throw 'Frozen Builder source verification failed.' }
+New-Item -ItemType Directory -Path $destination -Force | Out-Null
+$pin = Get-Content -LiteralPath (Join-Path $workspace 'builder/upstream/manifest.json') -Raw | ConvertFrom-Json
+$npmVersion = (& npm --version | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $npmVersion -ne $pin.npmVersion) { throw "Use pinned npm $($pin.npmVersion); found $npmVersion" }
+Copy-Item -LiteralPath (Join-Path $workspace 'builder/dependencies/package-lock.json') -Destination (Join-Path $stage 'package-lock.json') -Force
+$inputManifest = Join-Path $stage 'build-inputs.json'
+& python (Join-Path $PSScriptRoot 'builder_release.py') inputs $inputManifest
+if ($LASTEXITCODE -ne 0) { throw 'Failed to record Builder inputs.' }
 # Build a copy: never modify the user's Builder checkout or load its .env files.
 # Overlay the Okestre Checkbox and preserve the exact upstream template for safe migration.
 $componentDir = Join-Path $stage 'src/code/project/default-code-components'
@@ -50,7 +59,11 @@ $text = [IO.File]::ReadAllText($storage)
 $needle = "new Set(['http://localhost:3333','http://127.0.0.1:3333'])"
 if (-not $text.Contains($needle)) { throw 'A API de armazenamento do Builder mudou; revise o adaptador.' }
 [IO.File]::WriteAllText($storage, $text.Replace($needle, "new Set(options.allowedOrigins || ['http://localhost:3333','http://127.0.0.1:3333'])"))
-New-Item -ItemType Junction -Path (Join-Path $stage 'node_modules') -Target (Join-Path $sourceRoot 'node_modules') | Out-Null
+Push-Location $stage
+try {
+    & npm ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'Frozen Builder dependency installation failed.' }
+} finally { Pop-Location }
 Push-Location $stage
 try {
     & node (Join-Path $PSScriptRoot 'prepare-builder-padding.mjs') $stage
@@ -206,10 +219,39 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar presets de dimensoes.' }
     & node node_modules/vitest/vitest.mjs run --testTimeout 20000 src/editor/tools/dimension-presets.test.ts src/editor/tools/size-helpers.test.ts src/editor/tools/aspect-lock.test.ts
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de dimensoes.' }
-    & node (Join-Path $PSScriptRoot 'prepare-builder-structured-variables.mjs') $stage
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar Grupo e Repetidor.' }
-    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/features/structured-variables.test.tsx
-    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de Grupo e Repetidor.' }
+    # Regression gate for standard interactions after restoring the original Builder.
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/variants/connection-config.test.ts src/code/project/legacy-master-instance-props.test.ts src/code/variants/variant-rule-hover.test.tsx src/code/generation/component-logic.test.ts src/code/generation/component-logic-v2.test.ts src/code/generation/element-visibility.test.tsx src/code/generation/variant-visibility-gen.test.ts src/code/generation/native-slot-visibility.test.tsx
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes de regressao das interacoes nativas.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-stage2.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar etapa 2.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom src/code/project/stage2.test.ts src/code/mutation/history-disabled.test.ts src/code/mutation/history.test.ts src/code/mutation/history-ui-location.test.ts src/code/mutation/history-budget.test.ts src/backend/autosave.single-flight.test.ts src/backend/autosave.outcome.test.ts src/backend/autosave.hold.test.ts src/editor/tools/text-fit-width.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos criterios da etapa 2 e dimensoes de texto.' }
+    & node (Join-Path $PSScriptRoot 'prepare-builder-stage3.mjs') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar etapa 3.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 src/code/project/stage3.test.ts src/code/project/legacy-master-instance-props.test.ts src/code/generation/create-component-gen.test.ts src/code/project/source-export.test.ts src/code/components/instance-prop-overrides.test.ts src/code/components/instance-conditional-prop.test.ts src/code/generation/instance-event-action-gen.test.tsx src/code/generation/instance-event-close.test.ts src/preview-sandbox/responsive-instant-crossing.test.tsx src/code/generation/responsive-instance-prop-vars-gen.test.ts src/canvas/responsive-variant-map-precedence.test.ts src/code/variants/instance-size-override.test.ts src/code/generation/element-visibility.test.tsx src/code/variants/connection-config.test.ts src/code/parsing/per-variant-instance-override.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao validar instancias, variantes, interacoes ou responsividade.' }
+    & python (Join-Path $PSScriptRoot 'prepare-builder-stage4.py') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar etapa 4.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 src/code/project/stage4.test.ts src/code/project/stage2.test.ts src/code/project/domain-field-binding.test.ts src/code/project/domain-collection-binding.test.ts src/code/project/export-domain-contracts.test.ts src/code/project/business-actions.test.ts src/code/generation/form-gen.test.ts src/code/project/source-export.test.ts src/code/generation/form-state-gen.test.ts src/code/generation/form-submit-gen.test.ts src/code/generation/form-fields.test.ts src/code/features/cms-page-bindings.test.ts src/code/generation/bind-cms-field.test.ts src/code/generation/cms-query.test.tsx src/code/generation/cms-row-resolve.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos contratos, formularios ou vinculacoes da etapa 4.' }
+    & python (Join-Path $PSScriptRoot 'prepare-builder-stage5.py') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Stage 5 preparation failed.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 src/code/project/stage5.test.ts src/code/project/stage3.test.ts src/code/project/stage4.test.ts src/code/project/source-export.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Stage 5 tests failed.' }
+    & node (Join-Path $workspace 'builder/stage5/pack-types.mjs') (Join-Path $destination 'checks') (Join-Path $stage '.delivery-types')
+    if ($LASTEXITCODE -ne 0) { throw 'TypeScript validator packaging failed.' }
+    & python (Join-Path $PSScriptRoot 'prepare-builder-stage6.py') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Stage 6 preparation failed.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 --disableConsoleIntercept src/stage6.test.ts src/code/project/default-code-components/ src/code/components/component-registry.test.ts src/shared/insert-items/ src/code/project/stage5.test.ts src/code/project/source-export.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Stage 6 catalogue regression failed.' }
+    & python (Join-Path $PSScriptRoot 'prepare-builder-typing.py') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Typing overlay preparation failed.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 src/code/project/typing.test.ts src/code/parsing/overlay-parser.test.ts src/code/oracle/overlay-dialect.test.ts src/code/project/stage5.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Typing overlay checks failed.' }
+    & python (Join-Path $PSScriptRoot 'prepare-builder-states.py') $stage
+    if ($LASTEXITCODE -ne 0) { throw 'State preparation failed.' }
+    & node node_modules/vitest/vitest.mjs run --environment jsdom --maxWorkers 4 src/code/project/states.test.ts src/code/project/stage3.test.ts src/code/project/typing.test.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Visual state checks failed.' }
     & node builder-vite-build.mjs $destination
     if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Builder Visual.' }
 } finally { Pop-Location }
@@ -225,7 +267,19 @@ Copy-Item -LiteralPath (Join-Path $stage 'src/code/project/default-code-componen
 # Include corresponding adapted source and notices, excluding dependencies, secrets and Git data.
 $archiveEntries = @('assistant.html','src','public','scripts','index.html','package.json','package-lock.json','tsconfig.json','vite.config.ts','vite.sandbox.config.ts','vite.preview.config.ts','builder-vite-build.mjs','LICENSE','NOTICE','LUCIDE_LICENSE.txt','README.md') | ForEach-Object { Join-Path $stage $_ }
 Compress-Archive -LiteralPath $archiveEntries -DestinationPath (Join-Path $destination 'builder-source.zip') -Force
-Write-Output "Builder Visual: $destination"
+& python (Join-Path $PSScriptRoot 'builder_release.py') seal $destination --stage $stage --inputs $inputManifest
+if ($LASTEXITCODE -ne 0) { throw 'Builder artifact verification failed; prior output preserved.' }
+& python (Join-Path $PSScriptRoot 'builder_release.py') verify $destination
+if ($LASTEXITCODE -ne 0) { throw 'Builder integrity verification failed; prior output preserved.' }
+$backup = Join-Path $outputsRoot ('builder-backup-' + [guid]::NewGuid().ToString('N'))
+if (-not ([IO.Path]::GetFullPath($backup)).StartsWith($outputsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid backup path.' }
+if (Test-Path -LiteralPath $publishDestination) { Move-Item -LiteralPath $publishDestination -Destination $backup }
+try { Move-Item -LiteralPath $destination -Destination $publishDestination }
+catch {
+    if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $publishDestination)) { Move-Item -LiteralPath $backup -Destination $publishDestination }
+    throw
+}
+Write-Output "Builder Visual: $publishDestination"
 try {
     & (Join-Path $PSScriptRoot 'remove-builder-stage.ps1') -Stage $stage
 } catch {

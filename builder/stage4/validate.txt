@@ -1,0 +1,32 @@
+function assertRecord(value:unknown,fields:ReadonlyArray<{name:string;type:string;optional:boolean}>,id?:string|number){
+ if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Resposta inválida. Esperado um registro.");
+ const row=value as Record<string,unknown>;
+ for(const field of fields){
+  const key=field.name;
+  if(!Object.prototype.hasOwnProperty.call(row,key)){
+   if(field.optional)continue;
+   throw Error("Campo obrigatório ausente: "+key);
+  }
+  const v=row[key];
+  const valid=field.type==="date"?typeof v==="string"&&/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(v)&&Number.isFinite(Date.parse(v))&&
+    new Date(v.slice(0,10)).toISOString().slice(0,10)===v.slice(0,10):
+    field.type.endsWith("[]")?Array.isArray(v)&&v.every(i=>typeof i===field.type.slice(0,-2)&&(typeof i!=="number"||Number.isFinite(i))):
+    typeof v===field.type&&(typeof v!=="number"||Number.isFinite(v));
+  if(!valid)throw Error("Tipo inválido no campo "+key);
+ }
+ if(id!==undefined&&row.id!==id)throw Error("O ID da resposta difere do solicitado.");
+}
+function validateResponse<T>(data:T,fields:Parameters<typeof assertRecord>[1],list:boolean,id?:string|number):T{
+ if(list){
+  if(!Array.isArray(data))throw Error("Esperada uma lista.");
+  const ids=new Set();
+  for(const item of data){
+   assertRecord(item,fields);
+   if(fields.some(f=>f.name==="id"&&!f.optional)){
+    if(ids.has(item.id))throw Error("ID duplicado na lista.");
+    ids.add(item.id);
+   }
+  }
+ }else assertRecord(data,fields,id);
+ return data;
+}

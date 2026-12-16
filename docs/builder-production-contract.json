@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "releaseScope": "frontend-visual-production-v1",
+  "scopeStatus": "approved",
+  "productionCertified": false,
+  "baseline": "builder/upstream/manifest.json",
+  "catalogSource": "src/shared/insert-items/element-data.ts",
+  "officialCatalog": "Existing CATEGORIES, CREATIVE_CATEGORIES and native component registry in the frozen source, with existing Okestre adaptations. Grupo/Repetidor variable features excluded.",
+  "acceptanceRule": "No manual repair of generated code. Environment credentials and provision of the configured external API are deployment configuration, not code repair.",
+  "capabilities": [
+    {
+      "id": "pages",
+      "visualConfiguration": "Pages, routes and links",
+      "expected": "Direct navigation, refresh and history preserve the destination",
+      "acceptance": "R07,R08,R16"
+    },
+    {
+      "id": "layout",
+      "visualConfiguration": "Dimensions, layout, typography, themes and breakpoints",
+      "expected": "Persisted values and exported geometry match the configured layout",
+      "acceptance": "R07,R09,R17"
+    },
+    {
+      "id": "components",
+      "visualConfiguration": "Create, nest, reuse and override instances",
+      "expected": "Independent instances preserve their properties and master bindings",
+      "acceptance": "R04,R07,R16"
+    },
+    {
+      "id": "interactions",
+      "visualConfiguration": "Existing variants, visibility, selection, opening, closing and events",
+      "expected": "Equivalent outcomes in preview and export, operable by keyboard",
+      "acceptance": "R08,R09,R16"
+    },
+    {
+      "id": "forms",
+      "visualConfiguration": "Existing fields, validation, files and submission",
+      "expected": "No loss of repeated fields/files; success and failure visible",
+      "acceptance": "R10,R12,R16"
+    },
+    {
+      "id": "data",
+      "visualConfiguration": "Existing CMS and external API contracts, actions and bindings",
+      "expected": "Real data and predictable loading, empty, success and error states",
+      "acceptance": "R11,R12,R16"
+    },
+    {
+      "id": "assets",
+      "visualConfiguration": "Images, fonts, icons, media, language and metadata",
+      "expected": "Configured resources and metadata survive independent deployment",
+      "acceptance": "R13,R15,R17"
+    },
+    {
+      "id": "persistence",
+      "visualConfiguration": "Edit, undo, redo, save, reopen and restore",
+      "expected": "No silent data loss or false saved state",
+      "acceptance": "R06,R16"
+    },
+    {
+      "id": "export",
+      "visualConfiguration": "Download, synchronize and publish",
+      "expected": "Same approval rules; clean install, typecheck, build and standalone execution",
+      "acceptance": "R13,R14,R15,R18"
+    }
+  ],
+  "deliverables": {
+    "stage1": [
+      "R01: reproducible source and artifact provenance",
+      "R02: consistent official package, without removed Grupo/Repetidor features",
+      "R03: frozen capabilities and expected results"
+    ],
+    "stage2": [
+      "R04: visual configuration coverage",
+      "R05: actionable invalid-configuration diagnostics",
+      "R06: persistence, history and recovery"
+    ],
+    "stage3": [
+      "R07: instance and nesting fidelity",
+      "R08: existing variants and preview/export interaction equivalence",
+      "R09: responsive interactions and accessibility"
+    ],
+    "stage4": [
+      "R10: form transport and validation",
+      "R11: visual API contracts and response validation",
+      "R12: complete bindings and async states"
+    ],
+    "stage5": [
+      "R13: generated code correctness",
+      "R14: uniform export acceptance",
+      "R15: dependencies, assets, metadata and environment"
+    ],
+    "stage6": [
+      "R16: catalogue and workflow regression",
+      "R17: operational verification",
+      "R18: final manual acceptance and re-export"
+    ]
+  },
+  "referenceProjects": [
+    "institutional-site",
+    "administrative-interface",
+    "component-library",
+    "data-application"
+  ],
+  "mandatoryCombinations": [
+    "nested component",
+    "variant + breakpoint",
+    "form + repeated fields + file",
+    "collection + error + update",
+    "theme + typography",
+    "route navigation"
+  ],
+  "matrix": {
+    "widths": [
+      360,
+      768,
+      1280,
+      1920
+    ],
+    "breakpointEdges": true,
+    "browsers": [
+      "Chromium",
+      "Firefox",
+      "WebKit"
+    ],
+    "staticGeometryTolerancePx": 2,
+    "performance": {
+      "runs": 3,
+      "aggregation": "median",
+      "lcpMaxMs": 2500,
+      "clsMax": 0.1,
+      "scope": "reference pages without heavy effects; documented fixed environment"
+    }
+  },
+  "currentLimitationsNotWaivers": [
+    "Stage 1 incorporates the existing implementation; it does not certify production export.",
+    "Preview uses Next.js shims. Equivalence remains subject to R08/R16/R17.",
+    "Type generation, form transport, API response validation and export gates still have audit findings scheduled in later stages."
+  ],
+  "excluded": [
+    "Grupo/Repetidor variable types, controls and adapters",
+    "new catalogue families",
+    "new connectors",
+    "new export formats",
+    "builder redesign",
+    "customer backend implementation",
+    "unrestricted arbitrary third-party JavaScript certification"
+  ],
+  "closure": "Advance only after the preceding stage acceptance is evidenced. New features go to the next release. Only defects violating this contract are corrected during final acceptance.",
+  "scopeAmendment": "User explicitly removed Grupo/Repetidor from scope before implementation. Do not reintroduce their variable types, controls or adapters."
+}

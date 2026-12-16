@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR" data-ui="okestre" data-theme="light">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Okestre · Fundamentos de interface</title>
+<link rel="stylesheet" href="../gitide_server/static/workspace-shell.css">
+<link rel="stylesheet" href="../gitide_server/static/ui/foundations.css">
+<style>
+*{box-sizing:border-box}body{background:var(--shell-bg);color:var(--shell-text);font:var(--ui-body);margin:0}
+main.app-container{width:min(100%,1080px);margin:auto;padding:32px}
+header,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{letter-spacing:-.04em;font-size:32px;margin:0}h2{font:var(--ui-title);margin:0 0 12px}
+section{border-top:1px solid var(--shell-border);padding:20px 0}
+p,small{color:var(--shell-muted)}small{font:var(--ui-caption)}button,input,select{font:inherit;color:inherit;background:var(--shell-panel);border:1px solid var(--shell-border);border-radius:8px;padding:7px 12px}
+button{cursor:pointer}button:hover{background:var(--shell-hover)}.row+ .row{margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.example{padding:16px;border:1px solid var(--shell-border);background:var(--ui-raised);border-radius:12px}
+.chip{background:var(--ui-selected);color:var(--ui-accent);border-radius:24px;padding:4px 12px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--shell-border)}
+#palette span{border:1px solid var(--shell-border);padding:10px;border-radius:6px;flex:auto}
+.error{color:var(--color-on-status);background:var(--color-danger);padding:4px 8px;border-radius:6px}[role=tooltip]{padding:6px 12px;border-radius:6px}
+#states button:nth-child(2){background:var(--ui-action-hover)!important}#states button:nth-child(3){filter:brightness(.88)}#states button:nth-child(4){outline:2px solid var(--ui-accent);outline-offset:2px}
+</style>
+<main class="app-container"><header><div><small>OKESTRE / ETAPA 01</small><h1>Fundamentos de interface</h1></div><button id="theme" class="btn btn-secondary">Alternar tema</button></header>
+<p>Prancha de referência. Os exemplos usam as folhas de estilo do workspace e simulam estados para comparação. Os controles de demonstração não alteram projetos.</p>
+<div class="content-area">
+<section><h2>Paleta do Builder</h2><div id="colors" class="grid"></div><p>Fonte em frontend/app/globals.css. O tema escuro usa as superfícies FileIA e Brand 700 para a seleção.</p></section>
+<section><h2>Planos e hierarquia</h2><div id="palette" class="row"></div><p>Título 20 px · Corpo 14 px · Legenda 12 px &nbsp; / &nbsp; Espaçamento 4, 8, 12, 16, 24 e 32 px</p></section>
+<section><h2>Ações e estados</h2><div class="row" id="states"><button class="btn btn-primary">Salvar</button><button class="btn btn-primary">Hover</button><button class="btn btn-primary">Pressionado</button><button class="btn btn-secondary">Foco</button><button disabled class="btn btn-secondary">Desabilitado</button><button class="btn-icon" aria-label="Mais opções">•••</button><span role="tooltip">Mais opções</span></div>
+<div class="row"><button role="tab" aria-selected="true">Arquivos</button><button role="tab" aria-selected="false">Histórico</button><span class="chip">Selecionado</span><label><input type="checkbox" checked> Incluir anexos</label></div></section>
+<section><h2>Campos e mensagens</h2><div class="row form-group"><input class="text-input" value="Projeto Demo" aria-label="Projeto"><select class="select-input" aria-label="Área"><option>Workspace</option></select><input class="text-input" aria-invalid="true" aria-label="Nome" placeholder="Nome"><span class="error">Informe um nome.</span></div></section>
+<section class="grid"><div role="menu" class="example"><b>Menu de ações</b><p>Renomear</p><div class="chip">Exportar projeto</div></div><div role="dialog" class="example"><b>Salvar alterações?</b><p>Projeto Demo</p><div class="row"><button class="btn btn-secondary">Cancelar</button><button class="btn btn-primary">Salvar</button></div></div><aside class="example"><b>Painel lateral</b><p>Detalhes do arquivo</p><div role="status">✓ Alterações salvas</div></aside></section>
+<section><h2>Tabela</h2><table><tr><th>Arquivo</th><th>Situação</th></tr><tr><td>Requisitos.md</td><td>✓ Salvo</td></tr><tr><td>Plano de entregas.md</td><td class="error">! Revisar nome</td></tr></table></section>
+</div></main>
+<script>
+const root=document.documentElement;
+const roles=['primary','background','surface-section','surface-hover','text','text-muted','border','action-hover','selection','on-selection','success','warning','danger','control-disabled','fileia-surface'];
+document.querySelector('#colors').innerHTML=roles.map(key=>{
+ const color=getComputedStyle(root).getPropertyValue('--color-'+key).trim();
+ return '<div class="row"><span style="background:'+color+';width:24px;height:24px;border-radius:6px;border:1px solid var(--shell-border)"></span>'+key+' <small>'+color.toUpperCase()+'</small></div>';
+}).join('');
+function palette(){document.querySelector('#palette').innerHTML=['shell-bg','shell-panel','ui-raised','shell-hover','ui-selected'].map((key,i)=>'<span style="background:var(--'+key+')">'+['Fundo','Superfície','Elevação','Hover','Seleção'][i]+' '+getComputedStyle(root).getPropertyValue('--'+key)+'</span>').join('')}
+document.querySelector('#theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';palette()};palette()
+</script></html>

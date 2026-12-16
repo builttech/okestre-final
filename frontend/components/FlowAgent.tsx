@@ -1,10 +1,17 @@
 'use client';
 
+import * as __rvVisibilityReact from 'react';
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { withResponsiveProps } from '@revyme/runtime';
+import { useRevymeComponentLogic } from "@/components/__RevymeComponentLogicV2";
 import NativeIcon from '@/components/NativeIcon';
-import Tab from '@/components/Tab';
+import TabItem from '@/components/TabItem';
+import Accordion from '@/components/Accordion';
+import ModeloOptions from '@/components/ModeloOptions';
+import Prompt from '@/components/Prompt';
+import Textarea from '@/components/Textarea';
+import { motion as __RevymeNativeMotion } from 'framer-motion';
 const variantConfig = [{
   name: 'default',
   label: 'FlowAgent',
@@ -246,9 +253,6 @@ const h3Mxjcm1nr37Variants = {
     lineHeight: 'var(--typo-body-sm-line-height)'
   }
 };
-const contextSidebarVariants = {
-  default: {}
-};
 const frameMx58xoa76Variants = {
   default: {
     overflow: 'visible'
@@ -259,9 +263,29 @@ const divMxjbasts2fVariants = {
     rotate: 0
   }
 };
-const contextProjectsVariants = {
+const detMxkygj731Variants = {
   default: {
-    color: 'var(--color-secondary)'
+    alignSelf: 'stretch'
+  }
+};
+const detMxkygj744Variants = {
+  default: {}
+};
+const frameMxl766va2Variants = {
+  default: {
+    backgroundColor: 'var(--color-surface-muted)',
+    borderRadius: 'var(--radius-xs)',
+    paddingRight: 'var(--space-2xs)',
+    paddingLeft: 'var(--space-2xs)',
+    paddingTop: 'var(--space-2xs)',
+    paddingBottom: 'var(--space-2xs)',
+    overflowX: 'scroll',
+    scrollbarWidth: 'none'
+  }
+};
+const detMxkygj732Variants = {
+  default: {
+    padding: '0px'
   }
 };
 function FlowAgent({
@@ -274,6 +298,290 @@ function FlowAgent({
   [key: string]: any;
   layout?: import('framer-motion').HTMLMotionProps<'div'>['layout'];
 }) {
+  const [overlay_TabItemMxm1p9nj_1_3Open, setOverlay_TabItemMxm1p9nj_1_3Open] = useState(false);
+  useLayoutEffect(() => {
+    if (!overlay_TabItemMxm1p9nj_1_3Open) return;
+    let seen = false;
+    const position = () => {
+      const overlay = ovFind('overlay-TabItem-mxm1p9nj-1-3');
+      if (!overlay) return;
+      const raw = JSON.parse(overlay.getAttribute('data-overlay') || '{}');
+      let cfg = raw;
+      if (raw.responsive) {
+        const ww = window.innerWidth;
+        const bps: number[] | undefined = raw.responsiveBp;
+        const owning = bps && bps.length ? bps.filter(b => ww <= b).sort((a, b) => a - b)[0] : Object.keys(raw.responsive).map(Number).filter(n => ww <= n).sort((a, b) => a - b)[0];
+        if (owning !== undefined && raw.responsive[owning]) cfg = {
+          ...raw,
+          ...raw.responsive[owning]
+        };
+      }
+      const trigger = ovFind(cfg.triggerId);
+      if (!trigger) return;
+      const r = trigger.getBoundingClientRect();
+      const onScreen = trigger.getClientRects().length > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+      if (onScreen) seen = true;else if (seen) {
+        setOverlay_TabItemMxm1p9nj_1_3Open(false);
+        return;
+      }
+      if (cfg.nativeSurface) {
+        const pad = cfg.collisionPadding ?? 16;
+        const vertical = cfg.side !== 'left' && cfg.side !== 'right';
+        const below = window.innerHeight - r.bottom - 8 - Math.max(0, cfg.offsetY || 0) - pad;
+        const above = r.top - 8 - pad;
+        if (cfg.collision !== 'none' && vertical) {
+          const desired = overlay.scrollHeight;
+          const preferred = cfg.side === 'top' ? above : below;
+          const opposite = cfg.side === 'top' ? below : above;
+          if (desired > preferred && opposite > preferred) cfg = {
+            ...cfg,
+            side: cfg.side === 'top' ? 'bottom' : 'top'
+          };
+          overlay.style.maxHeight = Math.max(0, cfg.side === 'top' ? above : below) + 'px';
+        }
+      }
+      const w = overlay.offsetWidth,
+        h = overlay.offsetHeight;
+      const g = 8,
+        ox = cfg.offsetX || 0,
+        oy = cfg.offsetY || 0;
+      let top, left;
+      switch (cfg.side || 'bottom') {
+        case 'top':
+          top = r.top - h - g + oy;
+          break;
+        case 'left':
+          top = r.top + oy;
+          left = r.left - w - g + ox;
+          break;
+        case 'right':
+          top = r.top + oy;
+          left = r.right + g + ox;
+          break;
+        default:
+          top = r.bottom + g + oy;
+      }
+      if (left === undefined) {
+        if (cfg.align === 'center') left = r.left + r.width / 2 - w / 2 + ox;else if (cfg.align === 'end') left = r.right - w + ox;else left = r.left + ox;
+      } else if (cfg.align === 'center') top = r.top + r.height / 2 - h / 2 + oy;else if (cfg.align === 'end') top = r.bottom - h + oy;
+      if (cfg.collision !== 'none') {
+        const pad = cfg.collisionPadding ?? 20;
+        left = Math.min(Math.max(left, pad), window.innerWidth - w - pad);
+        top = Math.min(Math.max(top, pad), window.innerHeight - h - pad);
+      }
+      const t = top + 'px',
+        l = left + 'px';
+      if (overlay.style.top !== t) overlay.style.top = t;
+      if (overlay.style.left !== l) overlay.style.left = l;
+    };
+    const onOutside = (e: MouseEvent) => {
+      if (!(e.target instanceof Node)) return;
+      const ov = ovFind('overlay-TabItem-mxm1p9nj-1-3');
+      if (ov && ov.contains(e.target)) return;
+      const tid = ov ? JSON.parse(ov.getAttribute('data-overlay') || '{}').triggerId : null;
+      const tr = tid ? ovFind(tid) : null;
+      if (tr && tr.contains(e.target)) return;
+      setOverlay_TabItemMxm1p9nj_1_3Open(false);
+    };
+    const lift = ovFind('overlay-TabItem-mxm1p9nj-1-3');
+    if (lift && lift.showPopover) {
+      try {
+        if (!document.getElementById('rv-overlay-top-layer')) {
+          const s = document.createElement('style');
+          s.id = 'rv-overlay-top-layer';
+          s.textContent = ':where([data-overlay][popover]){inset:auto;margin:0;padding:0;border:0;color:inherit;background:none;overflow:visible;width:auto;height:auto}';
+          document.head.appendChild(s);
+        }
+        if (!lift.matches(':popover-open')) {
+          lift.setAttribute('popover', 'manual');
+          lift.showPopover();
+        }
+      } catch {}
+    }
+    position();
+    let raf = requestAnimationFrame(function follow() {
+      position();
+      raf = requestAnimationFrame(follow);
+    });
+    document.addEventListener('mousedown', onOutside);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('mousedown', onOutside);
+    };
+  }, [overlay_TabItemMxm1p9nj_1_3Open]);
+  const [overlay_TextareaMxmewhmt_1_1Open, setOverlay_TextareaMxmewhmt_1_1Open] = useState(false);
+  useLayoutEffect(() => __okTyping(ovFind, "Textarea-mxmewhmt-1", "overlay-Textarea-mxmewhmt-1-1", setOverlay_TextareaMxmewhmt_1_1Open, {
+    "chars": "/"
+  }), []);
+  useLayoutEffect(() => {
+    if (!overlay_TextareaMxmewhmt_1_1Open) return;
+    let seen = false;
+    const position = () => {
+      const overlay = ovFind('overlay-Textarea-mxmewhmt-1-1');
+      if (!overlay) return;
+      const raw = JSON.parse(overlay.getAttribute('data-overlay') || '{}');
+      let cfg = raw;
+      if (raw.responsive) {
+        const ww = window.innerWidth;
+        const bps: number[] | undefined = raw.responsiveBp;
+        const owning = bps && bps.length ? bps.filter(b => ww <= b).sort((a, b) => a - b)[0] : Object.keys(raw.responsive).map(Number).filter(n => ww <= n).sort((a, b) => a - b)[0];
+        if (owning !== undefined && raw.responsive[owning]) cfg = {
+          ...raw,
+          ...raw.responsive[owning]
+        };
+      }
+      const trigger = ovFind(cfg.triggerId);
+      if (!trigger) return;
+      const r = trigger.getBoundingClientRect();
+      const onScreen = trigger.getClientRects().length > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth;
+      if (onScreen) seen = true;else if (seen) {
+        setOverlay_TextareaMxmewhmt_1_1Open(false);
+        return;
+      }
+      if (cfg.nativeSurface) {
+        const pad = cfg.collisionPadding ?? 16;
+        const vertical = cfg.side !== 'left' && cfg.side !== 'right';
+        const below = window.innerHeight - r.bottom - 8 - Math.max(0, cfg.offsetY || 0) - pad;
+        const above = r.top - 8 - pad;
+        if (cfg.collision !== 'none' && vertical) {
+          const desired = overlay.scrollHeight;
+          const preferred = cfg.side === 'top' ? above : below;
+          const opposite = cfg.side === 'top' ? below : above;
+          if (desired > preferred && opposite > preferred) cfg = {
+            ...cfg,
+            side: cfg.side === 'top' ? 'bottom' : 'top'
+          };
+          overlay.style.maxHeight = Math.max(0, cfg.side === 'top' ? above : below) + 'px';
+        }
+      }
+      const w = overlay.offsetWidth,
+        h = overlay.offsetHeight;
+      const g = 8,
+        ox = cfg.offsetX || 0,
+        oy = cfg.offsetY || 0;
+      let top, left;
+      switch (cfg.side || 'bottom') {
+        case 'top':
+          top = r.top - h - g + oy;
+          break;
+        case 'left':
+          top = r.top + oy;
+          left = r.left - w - g + ox;
+          break;
+        case 'right':
+          top = r.top + oy;
+          left = r.right + g + ox;
+          break;
+        default:
+          top = r.bottom + g + oy;
+      }
+      if (left === undefined) {
+        if (cfg.align === 'center') left = r.left + r.width / 2 - w / 2 + ox;else if (cfg.align === 'end') left = r.right - w + ox;else left = r.left + ox;
+      } else if (cfg.align === 'center') top = r.top + r.height / 2 - h / 2 + oy;else if (cfg.align === 'end') top = r.bottom - h + oy;
+      if (cfg.collision !== 'none') {
+        const pad = cfg.collisionPadding ?? 20;
+        left = Math.min(Math.max(left, pad), window.innerWidth - w - pad);
+        top = Math.min(Math.max(top, pad), window.innerHeight - h - pad);
+      }
+      const t = top + 'px',
+        l = left + 'px';
+      if (overlay.style.top !== t) overlay.style.top = t;
+      if (overlay.style.left !== l) overlay.style.left = l;
+    };
+    const onOutside = (e: MouseEvent) => {
+      if (!(e.target instanceof Node)) return;
+      const ov = ovFind('overlay-Textarea-mxmewhmt-1-1');
+      if (ov && ov.contains(e.target)) return;
+      const tid = ov ? JSON.parse(ov.getAttribute('data-overlay') || '{}').triggerId : null;
+      const tr = tid ? ovFind(tid) : null;
+      if (tr && tr.contains(e.target)) return;
+      setOverlay_TextareaMxmewhmt_1_1Open(false);
+    };
+    const lift = ovFind('overlay-Textarea-mxmewhmt-1-1');
+    if (lift && lift.showPopover) {
+      try {
+        if (!document.getElementById('rv-overlay-top-layer')) {
+          const s = document.createElement('style');
+          s.id = 'rv-overlay-top-layer';
+          s.textContent = ':where([data-overlay][popover]){inset:auto;margin:0;padding:0;border:0;color:inherit;background:none;overflow:visible;width:auto;height:auto}';
+          document.head.appendChild(s);
+        }
+        if (!lift.matches(':popover-open')) {
+          lift.setAttribute('popover', 'manual');
+          lift.showPopover();
+        }
+      } catch {}
+    }
+    position();
+    let raf = requestAnimationFrame(function follow() {
+      position();
+      raf = requestAnimationFrame(follow);
+    });
+    document.addEventListener('mousedown', onOutside);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('mousedown', onOutside);
+    };
+  }, [overlay_TextareaMxmewhmt_1_1Open]);
+  const __revymeLogicScopeId = useRevymeComponentLogic([{
+    id: "7b4dd23e-f031-4b84-b253-87cc67dc4199",
+    sourceId: "TabItem-mxm1p9nj-1",
+    trigger: "click",
+    match: "all",
+    conditions: [],
+    actions: [{
+      targetId: "div-mxlboxj9-d",
+      kind: "show",
+      value: ""
+    }, {
+      targetId: "det-mxkygj74-4",
+      kind: "hide",
+      value: ""
+    }],
+    otherwise: []
+  }, {
+    id: "14770295-2ce0-4172-ac9a-4b6f5cf82568",
+    sourceId: "TabItem-mxl7qa5i-9",
+    trigger: "click",
+    match: "all",
+    conditions: [],
+    actions: [{
+      targetId: "det-mxkygj74-4",
+      kind: "show",
+      value: "",
+      textAnimation: undefined,
+      prop: undefined
+    }, {
+      targetId: "div-mxlboxj9-d",
+      kind: "hide",
+      value: "",
+      textAnimation: undefined,
+      prop: undefined
+    }],
+    otherwise: []
+  }]);
+  const [__rvVisible, setRvVisible] = __rvVisibilityReact.useState(() => new Set<string>());
+  __rvVisibilityReact.useLayoutEffect(() => {
+    const __rvOwner = Array.from(document.querySelectorAll('[data-revyme-logic-scope]')).find(n => n.getAttribute('data-revyme-logic-scope') === __revymeLogicScopeId);
+    if (!__rvOwner) return;
+    const ids = new Set(["div-mxlboxj9-d"]);
+    const receive = (event: Event) => {
+      const {
+        targetId,
+        kind
+      } = (event as CustomEvent).detail;
+      if (!ids.has(targetId)) return;
+      event.preventDefault();
+      setRvVisible(current => {
+        if (current.has(targetId) === (kind === 'show')) return current;
+        const next = new Set(current);
+        if (kind === 'show') next.add(targetId);else next.delete(targetId);
+        return next;
+      });
+    };
+    __rvOwner.addEventListener('revyme:visibility', receive);
+    return () => __rvOwner.removeEventListener('revyme:visibility', receive);
+  }, [__revymeLogicScopeId]);
   const [overlayFrameMxj6wxs1J_2Open, setOverlayFrameMxj6wxs1J_2Open] = useState(false);
   useEffect(() => {
     const cleanupNativeTrigger = (() => {
@@ -284,11 +592,11 @@ function FlowAgent({
         "trigger": "click",
         "dismiss": "outside"
       };
-      let timer;
-      const contains = (el, target) => !!el && target instanceof Node && el.contains(target);
-      const inTrigger = target => contains(trigger(), target) && !contains(surface(), target);
-      const inSurface = target => contains(surface(), target);
-      const inside = target => inTrigger(target) || inSurface(target);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const contains = (el: Element | null, target: EventTarget | null) => !!el && target instanceof Node && el.contains(target);
+      const inTrigger = (target: EventTarget | null) => contains(trigger(), target) && !contains(surface(), target);
+      const inSurface = (target: EventTarget | null) => contains(surface(), target);
+      const inside = (target: EventTarget | null) => inTrigger(target) || inSurface(target);
       const cancel = () => {
         clearTimeout(timer);
       };
@@ -296,21 +604,29 @@ function FlowAgent({
         cancel();
         timer = setTimeout(() => setOverlayFrameMxj6wxs1J_2Open(false), 220);
       };
-      const onClick = e => {
+      const onClick = (e: MouseEvent) => {
         if (config.trigger !== 'click' || !inTrigger(e.target) || typeof e.button === 'number' && e.button !== 0) return;
         if (e.target instanceof Element && e.target.closest(':disabled,[aria-disabled="true"]')) return;
+        // A label forwards its activation to the associated input. Process
+        // the control click only when it will also reach this trigger.
+        const label = e.target instanceof Element ? e.target.closest('label') : null;
+        const control = label?.control;
+        if (control && inTrigger(control) && !contains(control, e.target) && !(e.target instanceof Element && e.target.closest('a[href],button,select,textarea,input'))) return;
         cancel();
-        setOverlayFrameMxj6wxs1J_2Open(!overlayFrameMxj6wxs1J_2Open);
+        // Defer the parent render until React has committed the form control's change.
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) {
+          timer = setTimeout(() => setOverlayFrameMxj6wxs1J_2Open(!overlayFrameMxj6wxs1J_2Open), 0);
+        } else setOverlayFrameMxj6wxs1J_2Open(!overlayFrameMxj6wxs1J_2Open);
       };
-      const onOver = e => {
+      const onOver = (e: MouseEvent) => {
         if (config.trigger !== 'hover' || !inside(e.target)) return;
         cancel();
         if (!overlayFrameMxj6wxs1J_2Open && inTrigger(e.target)) setOverlayFrameMxj6wxs1J_2Open(true);
       };
-      const onOut = e => {
+      const onOut = (e: MouseEvent) => {
         if (config.trigger === 'hover' && inside(e.target) && !inside(e.relatedTarget)) closeSoon();
       };
-      const onKey = e => {
+      const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && overlayFrameMxj6wxs1J_2Open && config.dismiss !== 'click') {
           const el = surface();
           if (el && JSON.parse(el.getAttribute('data-overlay') || '{}').dismissible !== false) setOverlayFrameMxj6wxs1J_2Open(false);
@@ -649,188 +965,179 @@ function FlowAgent({
       minWidth: '0px',
       alignSelf: 'stretch',
       ...style
-    }}>
+    }} data-revyme-logic-scope={__revymeLogicScopeId}>
           
   
         <motion.div layout={true} data-id="frame-mx58xoa7-6" variants={frameMx58xoa76Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Frame" className="rv-style-1tidqce">
-    <motion.aside layout={true} data-id="context-sidebar" variants={contextSidebarVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Menu contextual" key="context-sidebar" className="rv-style-10dsp1j"><motion.span layout={true} data-id="context-projects" variants={contextProjectsVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Projetos" className="rv-style-l238t1">Configuração</motion.span>
+    <motion.aside data-id="det-mxkygj73-1" variants={detMxkygj731Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} layout={true} data-mroot="context-sidebar" data-name="SettingAgent" className="rv-style-152ci4p">
+    <motion.div layout={true} data-id="frame-mxmnkxy6-1" data-name="Frame" className="rv-style-1tl7q4e">
+    <motion.span data-id="det-mxkygj73-2" variants={detMxkygj732Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} layout={true} data-name="Projetos" className="rv-style-2xjlzw">Configuração</motion.span>
+  </motion.div>
+                
+            
+                                            
             
         
-                                        
+    
+    
+    <motion.div layout={true} data-id="frame-mxl766va-2" variants={frameMxl766va2Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Tab" className="rv-style-x75xb3">
+    
+      
+    <TabItem initialVariant="default-active" iconData="%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M10%2015h4m.5-10.942l.571-1.429a1%201%200%200%201%201.3-.558l5%202a1%201%200%200%201%20.549.534a.88.88%200%200%201%20.01.765l-2.332%205.83%22%2F%3E%3Cpath%20d%3D%22M15.634%2011a2%202%200%200%200-.186-.34l-1.17-1.757l1.31-1.656a2%202%200%200%200-2.109-3.165l-2.032.57l-1.17-1.758a2%202%200%200%200-3.664%201.028l-.086%202.11l-2.032.568a2%202%200%200%200-.155%203.8l1.617.6M4%2012.006A1%201%200%200%201%204.994%2011H19a1%201%200%200%201%201%201v7a2%202%200%200%201-2%202H6a2%202%200%200%201-2-2z%22%2F%3E%3C%2Fg%3E" content="Modelo" hide1={true} hide={false} data-id="TabItem-mxl7qa5i-9" layout={true} data-name="TabModel" style={{
+              position: 'relative',
+              flex: '0 0 auto',
+              order: '0'
+            }} __revymeLogicId="TabItem-mxl7qa5i-9"></TabItem>
         
-    <Tab data-id="Tab-mxjx60nh-8" layout={true} data-name="Tab" style={{
-            position: 'relative',
+    <TabItem iconData="%3Cpath%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M12%2019h8M4%2017l6-6l-6-6%22%2F%3E" content="Prompt" data-id="TabItem-mxm1p9nj-1" layout={true} data-name="TabPrompt" style={{
+              position: 'relative',
+              width: 'min-content',
+              height: '40px',
+              flex: '0 0 auto',
+              order: '1'
+            }} __revymeLogicId="TabItem-mxm1p9nj-1" data-overlay-trigger='{"targetId":"overlay-TabItem-mxm1p9nj-1-3","trigger":"click","dismiss":"outside"}' onClick={() => setOverlay_TabItemMxm1p9nj_1_3Open(!overlay_TabItemMxm1p9nj_1_3Open)}></TabItem>
+      <AnimatePresence>{overlay_TabItemMxm1p9nj_1_3Open && <motion.div key="overlay-TabItem-mxm1p9nj-1-3" data-id="overlay-TabItem-mxm1p9nj-1-3" data-name="Overlay" data-overlay='{"type":"relative","triggerId":"TabItem-mxm1p9nj-1","side":"bottom","align":"center","offsetX":0,"offsetY":10}' initial={{
+                opacity: 0,
+                y: 20
+              }} animate={{
+                opacity: 1,
+                y: 0
+              }} exit={{
+                opacity: 0,
+                y: 20
+              }} className="rv-style-iy3p17">
+        </motion.div>}</AnimatePresence>
+      
+      
+    
+    <TabItem data-id="TabItem-mxm1qnfq-3" layout={true} data-name="TabItem" style={{
+              position: 'relative',
+              width: 'min-content',
+              height: '40px',
+              flex: '0 0 auto',
+              order: '2'
+            }}></TabItem></motion.div><motion.div data-id="det-mxkygj74-4" variants={detMxkygj744Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} layout={true} data-name="PanelModel" key="det-mxkygj74-4" data-revyme-logic-id="det-mxkygj74-4" className="rv-style-1r5iqia">
+            
+            
+      
+    <Accordion data-id="det-mxkygj76-n" layout={true} data-name="accordion" style={{
+              position: "relative",
+              order: "1",
+              flex: '0 0 auto'
+            }}><__RevymeNativeMotion.div data-id="slot-mxla1tsf-4" layout={true} data-name="Content Slot" data-slot-content="frame-mxl9qoq3-5" className="rv-style-g7z407">
+    
+    
+    <ModeloOptions data-id="ModeloOptions-mxla3fz6-6" layout={true} data-name="ModeloOptions" style={{
+                  position: 'relative',
+                  flex: '0 0 auto',
+                  order: '0',
+                  width: '100%',
+                  height: '35px'
+                }}></ModeloOptions>
+    <ModeloOptions data-id="ModeloOptions-mxladwlt-c" layout={true} data-name="ModeloOptions" style={{
+                  position: 'relative',
+                  flex: '0 0 auto',
+                  width: '100%',
+                  order: '1',
+                  height: '35px'
+                }}></ModeloOptions></__RevymeNativeMotion.div></Accordion>
+  
+    <div data-id="det-mxkygj77-x" data-name="Provedor · Tongyi" className="rv-style-1cloed9">
+                <div data-id="det-mxkygj77-y" data-name="Cabeçalho do provedor" className="rv-style-uhllg">
+                  <span data-id="det-mxkygj77-z" data-name="Tongyi" className="rv-style-184ylrq">
+                    Tongyi ▾
+                  </span>
+                  <span data-id="det-mxkygj77-10" data-name="AI credits" className="rv-style-1ad1l9b">
+                    ◉ AI credits ▾
+                  </span>
+                </div>
+                <button data-id="det-mxkygj77-11" data-name="qwen3.7-max" type="button" className="rv-style-1azzl9w">
+                  <span data-id="det-mxkygj78-12" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
+                    ✿
+                  </span>
+                  <span data-id="det-mxkygj78-13" data-name="Nome do modelo" className="rv-style-di290x">
+                    qwen3.7-max
+                  </span>
+                  <span data-id="det-mxkygj78-14" data-name="Indicador do catálogo" aria-hidden="true" className="rv-style-m8s74">
+                    ♢
+                  </span>
+                </button>
+                <button data-id="det-mxkygj78-15" data-name="qwen3.7-plus" type="button" className="rv-style-18e99h5">
+                  <span data-id="det-mxkygj78-16" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
+                    ✿
+                  </span>
+                  <span data-id="det-mxkygj78-17" data-name="Nome do modelo" className="rv-style-di290x">
+                    qwen3.7-plus
+                  </span>
+                </button>
+                <button data-id="det-mxkygj78-18" data-name="qwen3.6-plus" type="button" className="rv-style-1gas5yi">
+                  <span data-id="det-mxkygj78-19" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
+                    ✿
+                  </span>
+                  <span data-id="det-mxkygj78-1a" data-name="Nome do modelo" className="rv-style-di290x">
+                    qwen3.6-plus
+                  </span>
+                </button>
+                <button data-id="det-mxkygj78-1b" data-name="qwen3.6-flash" type="button" className="rv-style-ac2zcf">
+                  <span data-id="det-mxkygj79-1c" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
+                    ✿
+                  </span>
+                  <span data-id="det-mxkygj79-1d" data-name="Nome do modelo" className="rv-style-di290x">
+                    qwen3.6-flash
+                  </span>
+                </button>
+              </div>
+                                      <button data-id="det-mxkygj79-1l" data-name="Configurações do provedor de modelo" type="button" className="rv-style-u2iv8o">
+              <span data-id="det-mxkygj7a-1m" data-name="Ícone de ajustes" aria-hidden="true" className="rv-style-vzzyzr">
+                ☷
+              </span>
+              <span data-id="det-mxkygj7a-1n" data-name="Texto · Configurações do provedor" className="rv-style-1e3benu">
+                Configurações do provedor de modelo
+              </span>
+            </button>
+                                  </motion.div>
+        
+    
+    
+    <Textarea appearance="soft" variant="brand" autoResize={true} showCounter={false} showLabel={false} data-id="Textarea-mxmewhmt-1" layout={true} data-name="Textarea" style={{
+            width: '380px',
             flex: '0 0 auto',
-            order: '1',
-            height: '30px',
-            width: 'fit-content'
-          }} repetidor={[{
-            iconData: "%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Cellipse%20cx%3D%2212%22%20cy%3D%225%22%20rx%3D%229%22%20ry%3D%223%22%2F%3E%3Cpath%20d%3D%22M3%205v14a9%203%200%200%200%2018%200V5%22%2F%3E%3Cpath%20d%3D%22M3%2012a9%203%200%200%200%2018%200%22%2F%3E%3C%2Fg%3E",
-            content: "Todos",
-            content1: "2",
-            hide: true,
-            __itemKey: "ee4cfe8f-31f3-4de5-8506-48fc956dfb57",
-            __variant: "variant-1"
-          }, {
-            iconData: "%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Cellipse%20cx%3D%2212%22%20cy%3D%225%22%20rx%3D%229%22%20ry%3D%223%22%2F%3E%3Cpath%20d%3D%22M3%205v14a9%203%200%200%200%2018%200V5%22%2F%3E%3Cpath%20d%3D%22M3%2012a9%203%200%200%200%2018%200%22%2F%3E%3C%2Fg%3E",
-            content: "Todos",
-            content1: "2",
-            hide: true,
-            __itemKey: "d558a90d-0747-4547-a224-c74887ed5dd5",
-            __variant: "default"
-          }]}></Tab><motion.div layout={true} data-id="div-mxjrlpjl-29" data-name="Painel de modelos" className="rv-style-f3qk4v">
-        <motion.div layout={true} data-id="div-mxjrlpjl-2a" data-name="Campo de pesquisa" className="rv-style-15n5iq4">
-          <motion.span layout={true} data-id="span-mxjrlpjl-2b" data-name="Ícone de pesquisa" aria-hidden="true" className="rv-style-vzzyzr">
-            ⌕
-          </motion.span>
-          <motion.input layout={true} data-id="input-mxjrlpjl-2c" data-name="Pesquisar modelo" type="search" placeholder="Pesquisar modelo" aria-label="Pesquisar modelo" autoComplete="off" className="rv-style-1mp8xiw"></motion.input>
-        </motion.div>
-        <motion.div layout={true} data-id="div-mxjrlpjl-2d" data-name="Grupos de provedores" className="rv-style-gn04wn">
-          <motion.div layout={true} data-id="div-mxjrlpjl-2e" data-name="Provedor · OpenAI" className="rv-style-fy3jda">
-            <motion.div layout={true} data-id="div-mxjrlpjl-2f" data-name="Cabeçalho do provedor" className="rv-style-uhllg">
-              <motion.div layout={true} data-id="div-mxjrlpjl-2g" data-name="Frame" className="rv-style-vsi8lj">
-                <motion.span layout={true} data-id="span-mxjrlpjl-2h" data-name="OpenAI" className="rv-style-14o52dv">
-                  OpenAI ▾
-                </motion.span>
-                <motion.svg layout={true} data-id="svg-mxjrlpjl-2i" data-name="svg" viewBox="0 0 48 47.57" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" className="rv-style-484yi0">
-                  <motion.path layout={true} data-id="path-mxjrlpjl-2j" data-name="path" d="M 18.41 17.316 v -4.52 c 0 -0.38 0.144 -0.666 0.476 -0.856 l 9.086 -5.232 c 1.238 -0.714 2.712 -1.046 4.234 -1.046 c 5.708 0 9.324 4.424 9.324 9.132 c 0 0.334 0 0.714 -0.048 1.094 l -9.42 -5.518 a 1.6 1.6 0 0 0 -1.712 0 z m 21.218 17.6 V 24.12 c 0 -0.666 -0.286 -1.14 -0.858 -1.474 l -11.94 -6.946 l 3.9 -2.236 a 0.86 0.86 0 0 1 0.952 0 l 9.086 5.234 c 2.618 1.52 4.378 4.756 4.378 7.896 c 0 3.616 -2.14 6.946 -5.52 8.326 z M 15.604 25.406 l -3.9 -2.284 a 0.9 0.9 0 0 1 -0.478 -0.856 V 11.798 c 0 -5.09 3.9 -8.944 9.182 -8.944 c 2 0 3.854 0.666 5.424 1.856 L 16.46 10.134 c -0.57 0.332 -0.856 0.808 -0.856 1.474 z M 24 30.256 l -5.59 -3.14 v -6.66 L 24 17.316 l 5.59 3.14 v 6.66 z m 3.592 14.46 c -2 0 -3.854 -0.664 -5.424 -1.854 l 9.372 -5.424 c 0.57 -0.332 0.856 -0.808 0.856 -1.474 v -13.796 l 3.948 2.284 c 0.334 0.19 0.476 0.476 0.476 0.856 v 10.466 c 0 5.09 -3.948 8.944 -9.228 8.944 z m -11.274 -10.606 l -9.088 -5.234 c -2.616 -1.522 -4.376 -4.756 -4.376 -7.896 A 8.96 8.96 0 0 1 8.42 12.654 v 10.846 c 0 0.666 0.286 1.142 0.856 1.476 l 11.894 6.898 l -3.9 2.236 a 0.86 0.86 0 0 1 -0.952 0 m -0.524 7.8 c -5.376 0 -9.324 -4.042 -9.324 -9.038 c 0 -0.38 0.048 -0.76 0.094 -1.14 l 9.372 5.42 a 1.58 1.58 0 0 0 1.712 0 l 11.94 -6.896 v 4.52 c 0 0.38 -0.14 0.666 -0.474 0.856 l -9.086 5.232 c -1.238 0.714 -2.712 1.046 -4.234 1.046 m 11.798 5.66 a 11.9 11.9 0 0 0 11.654 -9.512 C 44.574 36.678 48 31.68 48 26.592 c 0 -3.33 -1.426 -6.564 -3.996 -8.896 c 0.238 -1 0.38 -1.998 0.38 -2.996 c 0 -6.802 -5.518 -11.894 -11.892 -11.894 a 11.4 11.4 0 0 0 -3.76 0.62 A 11.92 11.92 0 0 0 20.41 0 a 11.9 11.9 0 0 0 -11.654 9.514 C 3.426 10.894 0 15.89 0 20.98 c 0 3.332 1.426 6.566 3.996 8.896 c -0.238 1 -0.38 2 -0.38 2.998 c 0 6.802 5.518 11.892 11.892 11.892 c 1.284 0 2.52 -0.19 3.76 -0.618 a 11.92 11.92 0 0 0 8.324 3.426 z" fill="#64748B" fill-rule="evenodd"></motion.path>
-                </motion.svg>
-              </motion.div>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2k" data-name="AI credits" className="rv-style-1ad1l9b">
-                ◉ AI credits ▾
-              </motion.span>
-            </motion.div>
-            <motion.button layout={true} data-id="button-mxjrlpjl-2l" data-name="gpt-6-luna" type="button" className="rv-style-1anthwb">
-              <motion.div layout={true} data-id="div-mxjrlpjl-2m" data-name="Frame" className="rv-style-1q65u68"></motion.div>
-              <motion.p layout={true} data-id="p-mxjrlpjl-2n" data-name="Nome do modelo" className="rv-style-b0j1x1">
-                gpt-6-luna
-              </motion.p>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2o" data-name="Indicador do catálogo" aria-hidden="true" className="rv-style-1jszgu0">
-                ♢
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2p" data-name="Selecionado" aria-hidden="true" className="rv-style-bd7wif">
-                ✓
-              </motion.span>
-            </motion.button>
-            <motion.button layout={true} data-id="button-mxjrlpjl-2q" data-name="gpt-5.6-luna" type="button" className="rv-style-18e99h5">
-              <motion.span layout={true} data-id="span-mxjrlpjl-2r" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ◉
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2s" data-name="Nome do modelo" className="rv-style-di290x">
-                gpt-5.6-luna
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2t" data-name="Indicador do catálogo" aria-hidden="true" className="rv-style-m8s74">
-                ♢
-              </motion.span>
-            </motion.button>
-          </motion.div>
-          <motion.div layout={true} data-id="div-mxjrlpjl-2u" data-name="Provedor · Gemini" className="rv-style-1cloed9">
-            <motion.div layout={true} data-id="div-mxjrlpjl-2v" data-name="Cabeçalho do provedor" className="rv-style-uhllg">
-              <motion.span layout={true} data-id="span-mxjrlpjl-2w" data-name="Gemini" className="rv-style-184ylrq">
-                Gemini ▾
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-2x" data-name="AI credits" className="rv-style-1ad1l9b">
-                ◉ AI credits ▾
-              </motion.span>
-            </motion.div>
-            <motion.button layout={true} data-id="button-mxjrlpjl-2y" data-name="Gemini 3.5 Flash" type="button" className="rv-style-1azzl9w">
-              <motion.span layout={true} data-id="span-mxjrlpjl-2z" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✦
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-30" data-name="Nome do modelo" className="rv-style-di290x">
-                Gemini 3.5 Flash
-              </motion.span>
-            </motion.button>
-            <motion.button layout={true} data-id="button-mxjrlpjl-31" data-name="Gemini 3 Flash Preview" type="button" className="rv-style-18e99h5">
-              <motion.span layout={true} data-id="span-mxjrlpjl-32" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✦
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-33" data-name="Nome do modelo" className="rv-style-di290x">
-                Gemini 3 Flash Preview
-              </motion.span>
-            </motion.button>
-          </motion.div>
-          <motion.div layout={true} data-id="div-mxjrlpjl-34" data-name="Provedor · Tongyi" className="rv-style-1qxnghk">
-            <motion.div layout={true} data-id="div-mxjrlpjl-35" data-name="Cabeçalho do provedor" className="rv-style-uhllg">
-              <motion.span layout={true} data-id="span-mxjrlpjl-36" data-name="Tongyi" className="rv-style-184ylrq">
-                Tongyi ▾
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-37" data-name="AI credits" className="rv-style-1ad1l9b">
-                ◉ AI credits ▾
-              </motion.span>
-            </motion.div>
-            <motion.button layout={true} data-id="button-mxjrlpjl-38" data-name="qwen3.7-max" type="button" className="rv-style-1azzl9w">
-              <motion.span layout={true} data-id="span-mxjrlpjl-39" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✿
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-3a" data-name="Nome do modelo" className="rv-style-di290x">
-                qwen3.7-max
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-3b" data-name="Indicador do catálogo" aria-hidden="true" className="rv-style-m8s74">
-                ♢
-              </motion.span>
-            </motion.button>
-            <motion.button layout={true} data-id="button-mxjrlpjl-3c" data-name="qwen3.7-plus" type="button" className="rv-style-18e99h5">
-              <motion.span layout={true} data-id="span-mxjrlpjl-3d" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✿
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-3e" data-name="Nome do modelo" className="rv-style-di290x">
-                qwen3.7-plus
-              </motion.span>
-            </motion.button>
-            <motion.button layout={true} data-id="button-mxjrlpjl-3f" data-name="qwen3.6-plus" type="button" className="rv-style-1gas5yi">
-              <motion.span layout={true} data-id="span-mxjrlpjl-3g" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✿
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-3h" data-name="Nome do modelo" className="rv-style-di290x">
-                qwen3.6-plus
-              </motion.span>
-            </motion.button>
-            <motion.button layout={true} data-id="button-mxjrlpjl-3i" data-name="qwen3.6-flash" type="button" className="rv-style-ac2zcf">
-              <motion.span layout={true} data-id="span-mxjrlpjl-3j" data-name="Símbolo do provedor" aria-hidden="true" className="rv-style-1dswv4k">
-                ✿
-              </motion.span>
-              <motion.span layout={true} data-id="span-mxjrlpjl-3k" data-name="Nome do modelo" className="rv-style-di290x">
-                qwen3.6-flash
-              </motion.span>
-            </motion.button>
-          </motion.div>
-        </motion.div>
-        <motion.button layout={true} data-id="button-mxjrlpjl-3l" data-name="Mostrar modelos incompatíveis" type="button" className="rv-style-yr15zs">
-          Mostrar modelos incompatíveis
-        </motion.button>
-        <motion.div layout={true} data-id="div-mxjrlpjl-3m" data-name="Do Marketplace" className="rv-style-1mseldn">
-          <motion.span layout={true} data-id="span-mxjrlpjl-3n" data-name="Título Marketplace" className="rv-style-l4kwiv">
-            Do Marketplace
-          </motion.span>
-          <motion.button layout={true} data-id="button-mxjrlpjl-3o" data-name="DeepSeek" type="button" className="rv-style-1azzl9w">
-            <motion.span layout={true} data-id="span-mxjrlpjl-3p" data-name="Símbolo · Marketplace" aria-hidden="true" className="rv-style-1dswv4k">
-              ◈
-            </motion.span>
-            <motion.span layout={true} data-id="span-mxjrlpjl-3q" data-name="Nome do modelo" className="rv-style-1ad1l9b">
-              DeepSeek
-            </motion.span>
-          </motion.button>
-          <motion.a layout={true} data-id="a-mxjrlpjl-3r" data-name="Descubra mais no Marketplace" className="rv-style-sjmnk3">
-            Descubra mais no Marketplace ↗
-          </motion.a>
-        </motion.div>
-        <motion.button layout={true} data-id="button-mxjrlpjl-3s" data-name="Configurações do provedor de modelo" type="button" className="rv-style-u2iv8o">
-          <motion.span layout={true} data-id="span-mxjrlpjl-3t" data-name="Ícone de ajustes" aria-hidden="true" className="rv-style-vzzyzr">
-            ☷
-          </motion.span>
-          <motion.span layout={true} data-id="span-mxjrlpjl-3u" data-name="Texto · Configurações do provedor" className="rv-style-1e3benu">
-            Configurações do provedor de modelo
-          </motion.span>
-        </motion.button>
-        <motion.div layout={true} data-id="div-mxjrlpjl-3v" data-name="Estado · Carregando" role="status" className="rv-style-1lfy8p">
-          Carregando modelos…
-        </motion.div>
-        <motion.div layout={true} data-id="div-mxjrlpjl-3w" data-name="Estado · Sem modelos" role="status" className="rv-style-vhio1u">
-          Nenhum modelo disponível
-        </motion.div>
-      </motion.div>
-    </motion.aside>
+            position: 'relative',
+            order: '3',
+            height: '147px'
+          }} data-overlay-trigger='{"targetId":"overlay-Textarea-mxmewhmt-1-1","trigger":"typing","typing":"%7B%22chars%22%3A%22%2F%22%2C%22filter%22%3Atrue%2C%22action%22%3Atrue%2C%22items%22%3A%22%2F%20Habilidades%5Cn%2F%20Ferramentas%5Cn%40%20Arquivos%5Cn%40%20Recupera%C3%A7%C3%A3o%20de%20conhecimento%22%7D","dismiss":"outside"}'></Textarea>
+      <AnimatePresence>{overlay_TextareaMxmewhmt_1_1Open && <motion.div key="overlay-Textarea-mxmewhmt-1-1" data-id="overlay-Textarea-mxmewhmt-1-1" data-name="Overlay" data-overlay='{"type":"relative","triggerId":"Textarea-mxmewhmt-1","side":"bottom","align":"center","offsetX":0,"offsetY":10}' initial={{
+              opacity: 0,
+              y: 20
+            }} animate={{
+              opacity: 1,
+              y: 0
+            }} exit={{
+              opacity: 0,
+              y: 20
+            }} className="rv-style-iy3p17">
+        </motion.div>}</AnimatePresence><AnimatePresence mode="popLayout">{__rvVisible.has("div-mxlboxj9-d") && <motion.div layout={true} data-id="div-mxlboxj9-d" data-name="PanelPrompt" key="div-mxlboxj9-d" data-revyme-logic-id="div-mxlboxj9-d" className="rv-style-1oxirgj">
+        <Accordion data-id="Accordion-mxlboxj9-e" data-name="accordion" style={{
+                position: 'relative',
+                order: '1',
+                flex: '0 0 auto'
+              }}>
+          <motion.div layout={true} data-id="div-mxlboxj9-f" data-name="Content Slot" data-slot-content="frame-mxl9qoq3-5" className="rv-style-1rkggau">
+                        
+    <Prompt data-id="Prompt-mxlbqdst-12" layout={true} data-name="Prompt" style={{
+                    position: 'relative',
+                    flex: '0 0 auto',
+                    width: '100%',
+                    order: '0'
+                  }}></Prompt>          
+    <Prompt data-id="Prompt-mxlbr1ad-13" layout={true} data-name="Prompt" style={{
+                    position: 'relative',
+                    flex: '0 0 auto',
+                    width: '100%',
+                    order: '1'
+                  }}></Prompt></motion.div>
+        </Accordion>
+                      </motion.div>}</AnimatePresence></motion.aside>
           
         <motion.main layout={true} data-id="workspace-content" variants={workspaceContentVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Conteúdo inicial" className="rv-style-1t3y6jp">
     <AnimatePresence mode="popLayout">{false && <motion.section layout={true} data-id="welcome-panel" variants={welcomePanelVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="empty" key="welcome-panel" className="rv-style-d7rxlp">
@@ -928,27 +1235,7 @@ function FlowAgent({
         
     
     
-    <Tab data-id="frame-mxjvs299-2" layout={true} data-name="tab" style={{
-                position: 'relative',
-                order: '0',
-                flex: '0 0 auto',
-                height: '32px',
-                width: 'fit-content'
-              }} repetidor={[{
-                iconData: "%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M13.997%204a2%202%200%200%201%201.76%201.05l.486.9A2%202%200%200%200%2018.003%207H20a2%202%200%200%201%202%202v9a2%202%200%200%201-2%202H4a2%202%200%200%201-2-2V9a2%202%200%200%201%202-2h1.997a2%202%200%200%200%201.759-1.048l.489-.904A2%202%200%200%201%2010.004%204z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2213%22%20r%3D%223%22%2F%3E%3C%2Fg%3E",
-                content: "Todos",
-                content1: "6",
-                hide: false,
-                __itemKey: "ee4cfe8f-31f3-4de5-8506-48fc956dfb57",
-                __variant: "default"
-              }, {
-                iconData: "%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Cellipse%20cx%3D%2212%22%20cy%3D%225%22%20rx%3D%229%22%20ry%3D%223%22%2F%3E%3Cpath%20d%3D%22M3%205v14a9%203%200%200%200%2018%200V5%22%2F%3E%3Cpath%20d%3D%22M3%2012a9%203%200%200%200%2018%200%22%2F%3E%3C%2Fg%3E",
-                content: "Publicados",
-                content1: "2",
-                hide: false,
-                __itemKey: "8cd19cc7-e6b0-4249-9c72-b068e098877f",
-                __variant: "variant-1"
-              }]} /><motion.div layout={true} data-id="frame-mxj6wxs1-j" variants={frameMxj6wxs1JVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="button" data-overlay-trigger='{"targetId":"overlay-frame-mxj6wxs1-j-2","trigger":"click","dismiss":"outside"}' className="rv-style-15bulh3">
+    <motion.div layout={true} data-id="frame-mxj6wxs1-j" variants={frameMxj6wxs1JVariants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="button" data-overlay-trigger='{"targetId":"overlay-frame-mxj6wxs1-j-2","trigger":"click","dismiss":"outside"}' className="rv-style-15bulh3">
     <motion.p layout={true} data-id="p-mxgyb6e3-4" variants={pMxgyb6e34Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Organize seus projetos e acompanhe suas tarefas em um só lugar." className="rv-style-hogrbu">Criar</motion.p>
   
     <NativeIcon color="var(--color-on-action)" strokeWidth={1.5} data-id="NativeIcon-mxj710ri-l" layout={true} data-name="a-arrow-down" iconName="a-arrow-down" iconData="%3Cpath%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M5%2012h14m-7-7v14%22%2F%3E" style={{
@@ -1020,7 +1307,20 @@ function FlowAgent({
         </motion.div>
         
     <motion.div layout={true} data-id="frame-mxjce7ym-35" data-name="Frame" className="rv-style-3ta2hd">
-    <motion.div layout={true} data-id="div-mxjce5sw-33" variants={divMxjce5sw33Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Frame" data-overlay-trigger='{"targetId":"overlay-div-mxjce5sw-33-7","trigger":"click","dismiss":"outside"}' onClick={() => setOverlayDivMxjce5sw_33_7Open(!overlayDivMxjce5sw_33_7Open)} className="rv-style-17e2g4d">
+    <motion.div layout={true} data-id="div-mxjce5sw-33" variants={divMxjce5sw33Variants} initial={['default', initialVariant]} animate={['default', initialVariant]} data-name="Frame" data-overlay-trigger='{"targetId":"overlay-div-mxjce5sw-33-7","trigger":"click","dismiss":"outside"}' onClick={() => setOverlayDivMxjce5sw_33_7Open(!overlayDivMxjce5sw_33_7Open)} role="button" tabIndex={0} onKeyDown={e => {
+                    if (e.defaultPrevented || e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey || e.currentTarget.closest('[inert],[disabled],[aria-disabled=true]')) return;
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      if (e.repeat) return;
+                      if (e.key === 'Enter') e.currentTarget.click();
+                    }
+                  }} onKeyUp={e => {
+                    if (e.defaultPrevented || e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey || e.currentTarget.closest('[inert],[disabled],[aria-disabled=true]')) return;
+                    if (e.key === ' ') {
+                      e.preventDefault();
+                      e.currentTarget.click();
+                    }
+                  }} className="rv-style-17e2g4d">
         <NativeIcon strokeWidth={2} data-id="NativeIcon-mxjce5sw-34" layout={true} data-name="a-arrow-up" color="var(--color-text)" iconName="a-arrow-up" iconData="%3Cg%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%222%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3C%2Fg%3E" style={{
                       flex: '0 0 auto',
                       position: 'relative',
@@ -1078,3 +1378,54 @@ function FlowAgent({
     </LayoutGroup>;
 }
 export default withResponsiveProps(FlowAgent);
+/* @revymeComponentLogic:%5B%7B%22id%22%3A%227b4dd23e-f031-4b84-b253-87cc67dc4199%22%2C%22sourceId%22%3A%22TabItem-mxm1p9nj-1%22%2C%22trigger%22%3A%22click%22%2C%22match%22%3A%22all%22%2C%22conditions%22%3A%5B%5D%2C%22actions%22%3A%5B%7B%22targetId%22%3A%22div-mxlboxj9-d%22%2C%22kind%22%3A%22show%22%2C%22value%22%3A%22%22%7D%2C%7B%22targetId%22%3A%22det-mxkygj74-4%22%2C%22kind%22%3A%22hide%22%2C%22value%22%3A%22%22%7D%5D%2C%22otherwise%22%3A%5B%5D%7D%2C%7B%22id%22%3A%2214770295-2ce0-4172-ac9a-4b6f5cf82568%22%2C%22sourceId%22%3A%22TabItem-mxl7qa5i-9%22%2C%22trigger%22%3A%22click%22%2C%22match%22%3A%22all%22%2C%22conditions%22%3A%5B%5D%2C%22actions%22%3A%5B%7B%22targetId%22%3A%22det-mxkygj74-4%22%2C%22kind%22%3A%22show%22%2C%22value%22%3A%22%22%7D%2C%7B%22targetId%22%3A%22div-mxlboxj9-d%22%2C%22kind%22%3A%22hide%22%2C%22value%22%3A%22%22%7D%5D%2C%22otherwise%22%3A%5B%5D%7D%5D */
+// Typing controls visibility only. The original overlay owns layout and actions.
+function __okTyping(find: (id: string) => Element | null, triggerId: string, overlayId: string, setOpen: (v: boolean) => void, config: {
+  chars: string;
+}) {
+  const chars = new Set(Array.from(config.chars.replace(/\s/g, '')));
+  if (!chars.size) return;
+  let active: Element | null = null,
+    frame = 0;
+  const controller = new AbortController();
+  const opts = {
+    capture: true,
+    signal: controller.signal
+  };
+  const toggle = (field: Element | null) => {
+    active = field;
+    cancelAnimationFrame(frame);
+    // Allow controlled fields to commit their own change before rendering the parent.
+    frame = requestAnimationFrame(() => setOpen(!!active));
+  };
+  const update = (event: Event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLElement) || (event as InputEvent).isComposing) return;
+    if (!find(triggerId)?.contains(el) || find(overlayId)?.contains(el)) return;
+    let value: string;
+    if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
+      if (el.disabled || el.readOnly || el instanceof HTMLInputElement && !['text', 'search', 'url', 'tel', 'email'].includes(el.type)) return;
+      value = el.value;
+    } else if (el.isContentEditable) value = el.textContent || '';else return;
+    const matches = (text: string) => Array.from(text).some(c => chars.has(c));
+    const inserted = (event as InputEvent).data;
+    if (!matches(value)) {
+      if (active) toggle(null);
+    } else if (active !== el && (inserted == null || matches(inserted))) toggle(el);
+  };
+  document.addEventListener('input', update, opts);
+  document.addEventListener('compositionend', update, opts);
+  document.addEventListener('keydown', e => {
+    if (active && e.key === 'Escape') toggle(null);
+  }, opts);
+  document.addEventListener('pointerdown', e => {
+    if (active && e.target instanceof Node && !active.contains(e.target) && !find(overlayId)?.contains(e.target)) toggle(null);
+  }, opts);
+  document.addEventListener('reset', e => {
+    if (active && e.target instanceof HTMLFormElement && e.target.contains(active)) toggle(null);
+  }, opts);
+  return () => {
+    controller.abort();
+    cancelAnimationFrame(frame);
+  };
+}

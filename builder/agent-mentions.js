@@ -4,7 +4,14 @@
  if(!origin||parent===window)return;
  let versions=[], enabled=false, menu=null, active=0, matches=[], input=null, range=null;
  const selector='[data-testid="agent-composer"] textarea';
- function close(){menu?.remove();menu=null;matches=[];input=null;range=null;}
+ const anchorObserver=new ResizeObserver(()=>{
+  if(!input||!menu)return;
+  const bounds=input.getBoundingClientRect();
+  menu.style.maxHeight=Math.max(0,Math.min(300,bounds.top-16))+'px';
+  menu.style.top=Math.max(8,bounds.top-menu.offsetHeight-8)+'px';
+  menu.style.left=Math.max(8,Math.min(bounds.left,innerWidth-menu.offsetWidth-8))+'px';
+ });
+ function close(){anchorObserver.disconnect();menu?.remove();menu=null;matches=[];input=null;range=null;}
  function pick(i){
   const v=matches[i];if(!v||!input||!range)return;
   const field=input,token='@'+v.agent_id+':'+v.revision+' ';
@@ -36,6 +43,7 @@
   const height=Math.min(300,found.length*36+12),width=Math.max(160,Math.min(rect.width,360,innerWidth-16));
   menu.style.cssText='position:fixed;z-index:999999;left:'+Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px;top:'+Math.max(8,rect.top-height-6)+'px;width:'+width+'px;max-height:300px;overflow:auto;padding:5px;border:1px solid var(--shell-border,#64748b);border-radius:8px;background:var(--shell-panel,#1f2937);color:var(--shell-text,#f8fafc);box-shadow:0 8px 20px #0004;font:13px system-ui';
   document.body.append(menu);draw();
+  if(field.closest('[data-workspace-chat]'))anchorObserver.observe(field);
  }
  // Compact controls in the existing composer footer. The parent owns selection state.
  let configuration=null,signature='',toolbar=null,trigger=null,popover=null,teamOpen=false,searchText='',pending=false;

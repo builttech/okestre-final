@@ -17,6 +17,9 @@
   --width-icon-md: 16px;
   --width-icon-lg: 24px;
 
+  /* Height */
+  --height-ico-sm: 10px;
+
   /* Colors */
   --color-primary: #0f62fe;
   --color-secondary: var(--color-text);
@@ -309,7 +312,7 @@
   --typo-button-min-md: 600;
   --typo-overline-tag: p;
   --typo-overline-font: Geist, sans-serif;
-  --typo-overline-weight: 300;
+  --typo-overline-weight: 500;
   --typo-overline-color: var(--color-text);
   --typo-overline-transform: uppercase;
   --typo-overline-decoration: none;
@@ -334,7 +337,7 @@
   --typo-code-shadow: none;
   --typo-code-size: 13px;
   --typo-code-spacing: 0px;
-  --typo-code-line-height: 1.55;
+  --typo-code-line-height: 1;
   --typo-code-size-md: 13px;
   --typo-code-spacing-md: 0px;
   --typo-code-line-height-md: 1.55;
@@ -505,59 +508,4 @@
   --border-none-width: 0px;
   --border-none-style: solid;
   --border-none-color: var(--color-border);
-}
-
-:root.dark {
-  /* Colors */
-  --color-success: #42be65;
-
-  --color-background: #161616;
-
-  --color-surface: #262626;
-
-  --color-surface-section: var(--color-background);
-
-  --color-surface-muted: #393939;
-
-  --color-surface-hover: #474747;
-
-  --color-text: #f4f4f4;
-
-  --color-text-muted: #c6c6c6;
-
-  --color-border: #393939;
-
-  --color-focus:var(--color-text-inverse);
-
-  --color-secondary: var(--color-text);
-
-  --color-control: var(--color-surface-muted);
-
-  --color-action-hover: #0050e6;
-
-  --color-selection: #001d6c;
-
-  --color-on-selection: var(--color-link);
-
-  --color-control-disabled: var(--color-surface-muted);
-
-  --color-text-disabled: #a8a8a8;
-
-  --color-info: var(--color-link);
-
-  --color-warning: #f1c21b;
-
-  --color-danger: #ff8389;
-
-  --color-error: var(--color-danger);
-
-  --color-on-status: var(--color-background);
-
-  --color-link: #78a9ff;
-
-  --color-action: var(--color-primary);
-
-  --color-primary: #0f62fe;
-
-  --border-strong-color: #8d8d8d;
 }

@@ -25,6 +25,11 @@ node_modules/
 !/tests/
 /tests/*
 !/tests/test_*.py
+!/tests/builder_stage2_autosave.test.ts
+!/tests/builder_stage6_export.py
+!/tests/builder_stage6_manual.py
+!/tests/builder_stage6_catalogue.test.ts
+!/tests/Homologar-Builder.cmd
 !/tests/test_agents_sdk.py
 !/tests/test_project_flow_browser.py
 !/tests/test_frontend_preview.py

@@ -179,3 +179,77 @@ html[data-okestre-palette] :is([data-editor-panel="left-primary"],[data-editor-p
 @media (max-width:600px) {
   [data-okestre-top-toolbar] #bottom-toolbar-container {flex-wrap:wrap;justify-content:center;}
 }
+
+/* Standalone Agent tab only. The editor and contextual assistants share AgentChat. */
+.okestre-native-conversation[data-workspace-chat] {
+  max-width: 920px;
+  padding: 12px clamp(12px, 3vw, 32px) 20px;
+  --text-tertiary: var(--shell-muted);
+  --control-border: var(--shell-border);
+  --control-border-hover: var(--shell-muted);
+}
+[data-workspace-chat] .agent-scroll-fade { overflow-wrap: anywhere; }
+[data-workspace-chat] .agent-scroll-fade > p:first-child {
+  display: grid;
+  align-content: center;
+  min-height: 55%;
+  color: var(--shell-muted);
+  font: 400 14px/1.6 var(--shell-font);
+  padding-inline: 16px;
+  text-wrap: balance;
+}
+[data-workspace-chat] .agent-scroll-fade > p:first-child::before {
+  content: "Como posso ajudar?";
+  font: 600 clamp(20px,3vw,26px)/1.35 var(--shell-font);
+  letter-spacing: -.035em;
+  color: var(--shell-text);
+  margin-bottom: 8px;
+}
+[data-workspace-chat] [data-testid="agent-composer"] {
+  background: var(--shell-input,var(--shell-panel));
+  border: 1px solid var(--shell-border);
+  border-radius: 14px;
+  box-shadow: none;
+  clip-path: none;
+}
+[data-workspace-chat] [data-testid="agent-composer"]:focus-within {
+  border-color: var(--shell-focus);
+  outline: 1px solid var(--shell-focus);
+  outline-offset: 0;
+}
+[data-workspace-chat] [data-testid="agent-composer"]::before { display:none; }
+/* The mention overlay must measure text identically to the textarea. */
+[data-workspace-chat] [data-testid="agent-composer"] :is(textarea,[data-testid="agent-composer-mirror"]) {
+  font: 400 14px/1.6 var(--shell-font);
+  padding: 14px 16px;
+}
+[data-workspace-chat] [data-testid="agent-composer"] > div:last-child {
+  border-color: var(--shell-border);
+  padding: 8px 12px;
+}
+[data-workspace-chat] [data-testid="agent-composer"] button:focus-visible {
+  outline: 2px solid var(--shell-focus);
+  outline-offset: 1px;
+}
+[data-workspace-chat] [data-testid="agent-send"] {
+  height: 34px;
+  width: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+[data-workspace-chat] [data-testid="agent-send"]:enabled {
+  background: var(--shell-action);
+  color: var(--shell-on-action);
+}
+[data-workspace-chat] [data-testid="agent-send"]:enabled:hover { background: var(--shell-action-hover); }
+[data-workspace-chat] [data-testid="agent-send"]:disabled {
+  background: var(--shell-active);
+  color: var(--shell-muted);
+  opacity: 1;
+}
+
+/* The focus ring belongs to the entire composer, not its inner textarea. */
+html[data-okestre-theme] [data-workspace-chat] [data-testid="agent-composer"] textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

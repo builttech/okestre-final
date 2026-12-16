@@ -1,0 +1,20 @@
+import {it,expect,vi,afterEach} from 'vitest';
+import {flushSaveNow,cancelPendingAutosave} from './autosave';
+import {backend} from './index';
+import {projectFS,resetProjectFS} from '@/code/project/project-fs';
+import {getDefaultStore} from 'jotai';
+import {saveStatusAtom} from './save-store';
+vi.mock('./index',()=>({backend:{saveProject:vi.fn()}}));
+vi.mock('./project-id',()=>({getProjectId:()=> 'site-1'}));
+afterEach(()=>{cancelPendingAutosave();vi.useRealTimers();});
+it('does not mark unsent edits as saved and follows up with latest contents',async()=>{
+ vi.useFakeTimers();resetProjectFS(new Map([['app/page.tsx','before']]));
+ let release!:()=>void;const save=vi.mocked(backend.saveProject);
+ save.mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;})).mockResolvedValue(undefined);
+ const first=flushSaveNow();await vi.advanceTimersByTimeAsync(1);
+ projectFS.writeFile('app/page.tsx','edited during upload');release();await first;
+ expect(getDefaultStore().get(saveStatusAtom)).toBe('unsaved');
+ await vi.advanceTimersByTimeAsync(2500);expect(save).toHaveBeenCalledTimes(2);
+ expect(save.mock.calls[1][1].files['app/page.tsx']).toBe('edited during upload');
+ expect(getDefaultStore().get(saveStatusAtom)).toBe('saved');
+});

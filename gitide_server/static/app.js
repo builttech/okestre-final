@@ -645,6 +645,7 @@ function renderTree(node, container, depth = 0) {
         if (item.type === 'folder') {
             const folderHeader = document.createElement('div');
             folderHeader.className = 'file-node folder-node';
+            folderHeader.title = item.path;
             folderHeader.style.paddingLeft = `${depth * 12 + 10}px`;
             folderHeader.setAttribute('data-filepath', item.path);
             folderHeader.setAttribute('data-type', 'folder');
@@ -684,6 +685,7 @@ function renderTree(node, container, depth = 0) {
         } else {
             const fileEl = document.createElement('div');
             fileEl.className = 'file-node';
+            fileEl.title = item.path;
             fileEl.style.paddingLeft = `${depth * 12 + 10}px`;
             if (state.activeFilepath === item.path) {
                 fileEl.classList.add('active');
@@ -3321,7 +3323,7 @@ function confirmDirectorySelection() {
     closeDirectoryBrowser();
 }
 
-function gitideNotify({ title = 'Act IA', message = '', variant = 'info', duration = 3500 } = {}) {
+function gitideNotify({ title = 'Okestre', message = '', variant = 'info', duration = 3500 } = {}) {
     const viewport = document.getElementById('gitide-toast-viewport');
     if (!viewport) return;
     const icons = {
@@ -3331,14 +3333,14 @@ function gitideNotify({ title = 'Act IA', message = '', variant = 'info', durati
         danger: 'circle-alert'
     };
     const toast = document.createElement('div');
-    toast.className = `gitide-toast gitide-toast-${variant}`;
+    toast.className = `gitide-toast ok-toast gitide-toast-${variant}`;
     toast.innerHTML = `
         <div class="gitide-toast-icon"><i data-lucide="${icons[variant] || icons.info}"></i></div>
         <div class="gitide-toast-copy">
             <strong>${title}</strong>
             <span>${message}</span>
         </div>
-        <button type="button" class="gitide-toast-close" aria-label="Fechar"><i data-lucide="x"></i></button>
+        <button type="button" class="gitide-toast-close ok-button ok-icon" aria-label="Fechar"><i data-lucide="x"></i></button>
     `;
     viewport.appendChild(toast);
     if (window.lucide) lucide.createIcons();
@@ -3905,7 +3907,7 @@ function renderEngineeringMetrics(data) {
     if (window.lucide) lucide.createIcons();
 }
 
-function gitideConfirm({ title = 'Confirmar ação', message = '', confirmText = 'Confirmar', cancelText = 'Cancelar', variant = 'info', kicker = 'Act IA' } = {}) {
+function gitideConfirm({ title = 'Confirmar ação', message = '', confirmText = 'Confirmar', cancelText = 'Cancelar', variant = 'info', kicker = 'Okestre' } = {}) {
     return new Promise((resolve) => {
         const modal = document.getElementById('modal-confirm');
         const titleEl = document.getElementById('confirm-title');
@@ -6756,20 +6758,17 @@ function initDiscoveryTab() {
     const listDiv = document.getElementById('discovery-files-list');
     const refreshBtn = document.getElementById('btn-discovery-refresh');
 
+    const status = logDiv.closest('details');
+    const count = document.getElementById('ds-count');
+
     function logStatus(msg, error=false) {
-        if (!logDiv) return;
+        status.hidden = false;
+        status.dataset.state = error ? 'error' : msg.startsWith('Sucesso') ? 'success' : 'pending';
+        status.querySelector('summary span').textContent = msg;
         const line = document.createElement('div');
         line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
         if (error) line.style.color = 'var(--color-danger)';
-        if (logDiv.innerHTML.includes('Aguardando...')) {
-            logDiv.innerHTML = '';
-        }
-        logDiv.appendChild(line);
-        logDiv.scrollTop = logDiv.scrollHeight;
-    }
-
-    if (logDiv && logDiv.innerHTML.includes('Aguardando arquivos...')) {
-        logDiv.innerHTML = '<div style="color:var(--color-success)">[Sistema] Módulo de Discovery pronto. Aguardando...</div>';
+        logDiv.prepend(line);
     }
 
     async function reloadDiscoveryFiles() {
@@ -6777,33 +6776,38 @@ function initDiscoveryTab() {
         if (!project || !listDiv) return;
         try {
             const res = await fetch(`/api/projects/${project}/discovery/files`, { headers: getHeaders() });
-            if (res.ok) {
-                const files = await res.json();
-                if(project!==state.activeProjectId)return;
-                if(!Array.isArray(files)||files.some(row=>row.project_id!==project))throw Error('Discovery retornou outro projeto.');
-                listDiv.innerHTML = '';
-                if (files.length === 0) {
-                    listDiv.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 40px;">Nenhum arquivo convertido ainda.</div>';
-                }
-                files.forEach(f => {
-                    const el = document.createElement('div');
-                    el.className = 'file-node file-node-file';
-                    el.style.padding = '8px';
-                    el.style.background = 'rgba(255,255,255,0.02)';
-                    el.style.borderRadius = '4px';
-                    el.style.cursor = 'pointer';
-                    el.innerHTML = `<i data-lucide="file-text"></i> <span>${f.filename}</span> <span style="font-size: 10px; color: gray; float: right;">${(f.size/1024).toFixed(1)} KB</span>`;
-                    el.onclick = () => {
-                        if(project!==state.activeProjectId)return;
-                        document.querySelector('[data-tab="tab-files"]').click();
-                        state.activeFilepath = f.filepath;
-                        openFile(f.filepath, f.size, f.mtime);
-                    };
-                    listDiv.appendChild(el);
-                });
-                if (window.lucide) window.lucide.createIcons();
+            if (!res.ok) throw Error('Discovery indisponível');
+            const files = await res.json();
+            if (project !== state.activeProjectId) return;
+            if (!Array.isArray(files) || files.some(row => row.project_id !== project)) {
+                throw Error('Discovery retornou outro projeto.');
             }
+            count.hidden = false;
+            count.textContent = files.length;
+            listDiv.innerHTML = files.length
+                ? '<div class="ds-row ds-columns"><span>Nome</span><span>Modificado em</span><span>Tamanho</span></div>'
+                : '<div class="ds-empty"><i class="fa-regular fa-file-lines"></i><strong>Nenhum arquivo convertido</strong>Envie um arquivo ou cole um link para começar.</div>';
+            files.forEach(f => {
+                const el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'ds-row';
+                el.title = f.filename;
+                el.innerHTML = '<span><i class="fa-regular fa-file-lines"></i><span></span></span><time></time><span></span><i class="fa-solid fa-chevron-right"></i>';
+                el.querySelector('span span').textContent = f.filename;
+                el.querySelector('time').textContent = new Date(f.mtime * 1000).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
+                el.children[2].textContent = (f.size/1024).toFixed(1) + ' KB';
+                el.onclick = () => {
+                    if(project!==state.activeProjectId)return;
+                    document.querySelector('[data-tab="tab-files"]').click();
+                    state.activeFilepath = f.filepath;
+                    openFile(f.filepath, f.size, f.mtime);
+                };
+                listDiv.appendChild(el);
+            });
         } catch (e) {
+            if (project !== state.activeProjectId) return;
+            count.hidden = true;
+            listDiv.textContent = 'Não foi possível carregar os arquivos. Use Atualizar lista para tentar novamente.';
             console.error(e);
         }
     }
@@ -6814,6 +6818,7 @@ function initDiscoveryTab() {
             return;
         }
         logStatus(`Enviando ${file.name}...`);
+        const project = state.activeProjectId;
         const formData = new FormData();
         formData.append('file', file);
         try {
@@ -6822,12 +6827,13 @@ function initDiscoveryTab() {
                 body: formData
             });
             const data = await res.json();
+            if (project !== state.activeProjectId) return;
             if (!res.ok) throw new Error(data.detail);
             logStatus(`Sucesso: ${file.name} -> ${data.markdown}`);
             reloadDiscoveryFiles();
             loadFiles();
         } catch(e) {
-            logStatus(`Erro: ${e.message}`, true);
+            if (project === state.activeProjectId) logStatus(`Erro: ${e.message}`, true);
         }
     }
 
@@ -6839,12 +6845,12 @@ function initDiscoveryTab() {
         });
         dropzone.addEventListener('dragover', (e) => {
             e.preventDefault();
-            dropzone.style.background = 'rgba(0,153,255,0.1)';
+            dropzone.classList.add('dragging');
         });
-        dropzone.addEventListener('dragleave', () => dropzone.style.background = 'rgba(0,0,0,0.2)');
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragging'));
         dropzone.addEventListener('drop', (e) => {
             e.preventDefault();
-            dropzone.style.background = 'rgba(0,0,0,0.2)';
+            dropzone.classList.remove('dragging');
             if (e.dataTransfer.files.length) {
                 Array.from(e.dataTransfer.files).forEach(uploadFile);
             }
@@ -6865,6 +6871,7 @@ function initDiscoveryTab() {
                 return;
             }
             logStatus(`Extraindo URL: ${url}...`);
+            const project = state.activeProjectId;
             urlBtn.disabled = true;
             try {
                 const res = await fetch(`/api/projects/${state.activeProjectId}/discovery/url`, {
@@ -6873,15 +6880,17 @@ function initDiscoveryTab() {
                     body: JSON.stringify({url})
                 });
                 const data = await res.json();
+                if (project !== state.activeProjectId) return;
                 if (!res.ok) throw new Error(data.detail);
                 logStatus(`Sucesso: URL processada -> ${data.markdown}`);
                 urlInput.value = '';
                 reloadDiscoveryFiles();
                 loadFiles();
             } catch(e) {
-                logStatus(`Erro: ${e.message}`, true);
+                if (project === state.activeProjectId) logStatus(`Erro: ${e.message}`, true);
+            } finally {
+                urlBtn.disabled = false;
             }
-            urlBtn.disabled = false;
         });
     }
     
@@ -6889,7 +6898,19 @@ function initDiscoveryTab() {
         refreshBtn.addEventListener('click', reloadDiscoveryFiles);
     }
     
-    document.querySelector('[data-tab="tab-discovery"]')?.addEventListener('click', reloadDiscoveryFiles);
+    const pane = document.getElementById('tab-discovery');
+    const refreshIfVisible = () => {
+        if (pane.classList.contains('active')) reloadDiscoveryFiles();
+    };
+    new MutationObserver(refreshIfVisible).observe(pane, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('gitide:active-project-changed', () => {
+        status.hidden = true;
+        logDiv.replaceChildren();
+        count.hidden = true;
+        listDiv.textContent = state.activeProjectId ? 'Carregando arquivos…' : 'Selecione um projeto para ver os arquivos.';
+        refreshIfVisible();
+    });
+    refreshIfVisible();
 }
 
 // --- PROD DATABASE CREDENTIALS MANAGER ---

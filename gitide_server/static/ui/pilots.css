@@ -1,0 +1,281 @@
+/* UI 02 — scope deliberately restricted to the three pilot surfaces. */
+html[data-ui="okestre"] #tab-files .files-layout {
+    border: 0;
+    border-radius: 0;
+}
+html[data-ui="okestre"] #tab-files .files-layout .file-tree-panel {
+    flex-basis: clamp(224px,20vw,304px) !important;
+    background: var(--ui-control) !important;
+}
+html[data-ui="okestre"] #tab-files .files-layout :is(.file-tree-panel,.editor-panel) > .panel-header {
+    box-sizing: border-box;
+    height: 52px;
+    min-height: 52px;
+    padding: 8px 12px !important;
+    background: transparent !important;
+    border-bottom: 1px solid var(--shell-border) !important;
+}
+html[data-ui="okestre"] #tab-files .file-tree-panel .panel-header h4 {
+    font: 600 13px/1.4 var(--shell-font) !important;
+    color: var(--shell-text) !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+}
+html[data-ui="okestre"] #tab-files .file-tree-actions { gap: 2px; }
+html[data-ui="okestre"] #tab-files .file-tree-actions .btn-icon {
+    width: 28px !important;
+    height: 28px !important;
+}
+html[data-ui="okestre"] #tab-files #btn-new-workspace-file {
+    color: var(--ui-accent) !important;
+    background: var(--ui-selected) !important;
+    margin-inline-end: 4px;
+}
+html[data-ui="okestre"] #tab-files #btn-new-workspace-file:hover,
+html[data-ui="okestre"] #tab-files #btn-save-file:enabled {
+    color: var(--color-on-action) !important;
+    background: var(--color-action) !important;
+}
+html[data-ui="okestre"] #tab-files #btn-save-file:enabled:hover {background: var(--color-action-hover) !important;}
+html[data-ui="okestre"] #tab-files #file-tree {
+    padding: 8px 6px !important;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+html[data-ui="okestre"] #tab-files #file-tree .file-node {
+    border-radius: 6px !important;
+    height: 30px !important;
+    font: 400 13px/1.4 var(--shell-font) !important;
+    box-sizing: border-box;
+    min-width: 0;
+}
+html[data-ui="okestre"] #tab-files #file-tree .file-node-main span {
+    min-width: 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+html[data-ui="okestre"] #tab-files .file-node-main :is(i,svg),
+html[data-ui="okestre"] #tab-files .workspace-tree-delete {flex-shrink: 0;}
+html[data-ui="okestre"] #tab-files #file-tree .folder-node:has(+ .folder-children.active) {
+    color: var(--shell-text) !important;
+}
+html[data-ui="okestre"] #tab-files #file-tree .folder-node .file-node-main::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+    flex-shrink: 0;
+}
+html[data-ui="okestre"] #tab-files #file-tree .folder-node:has(+ .folder-children.active) .file-node-main::before {
+    transform: rotate(45deg);
+}
+html[data-ui="okestre"] #tab-files #file-tree .file-node.active,
+html[data-ui="okestre"] .app-container .sidebar .native-chat-navigation button[aria-current=true] {
+    background: var(--ui-selected) !important;
+    color: var(--ui-accent) !important;
+    font-weight: 600 !important;
+    box-shadow: inset 3px 0 var(--color-focus) !important;
+}
+html[data-ui="okestre"] #tab-files #file-tree .file-node.active .file-node-main span {
+    font-weight: 600 !important;
+    color: var(--ui-accent) !important;
+}
+html[data-ui="okestre"] #tab-files #active-file-name {
+    display: block;
+    font: 600 13px/1.4 var(--shell-font) !important;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+html[data-ui="okestre"] #tab-files #active-file-name[title]:not(:has(i,svg)) {
+    direction: rtl;
+    text-align: left;
+    unicode-bidi: isolate;
+}
+html[data-ui="okestre"] #tab-files .editor-meta,
+html[data-ui="okestre"] #tab-files #workspace-editor-status {
+    color: var(--shell-muted) !important;
+    font: var(--ui-caption) !important;
+    padding-inline: 12px;
+}
+
+/* Keep the consumption panel outside the message and composer hit areas. */
+html[data-ui="okestre"] .content-area #tab-agent {
+    --inspector: clamp(212px,18vw,272px);
+    box-sizing: border-box;
+    background: var(--shell-bg) !important;
+}
+html[data-ui="okestre"] .content-area #tab-agent:has(.native-consumption[open]) {
+    padding-inline-end: calc(var(--inspector) + 20px) !important;
+}
+html[data-ui="okestre"] .content-area #tab-agent:has(.native-consumption:not([open])) {
+    padding-top: 48px !important;
+}
+html[data-ui="okestre"] #tab-agent .native-consumption {
+    top: 12px;
+    right: 12px;
+    width: var(--inspector);
+    box-shadow: none;
+    background: var(--ui-control);
+    border-radius: 12px;
+    --consumption-normal: var(--color-success);
+    --consumption-warning: var(--color-warning);
+    --consumption-critical: var(--color-danger);
+}
+html[data-ui="okestre"] #tab-agent .native-consumption:not([open]) {width: max-content;}
+html[data-ui="okestre"] #tab-agent .native-consumption > summary {
+    color: var(--shell-text);
+    font: var(--ui-caption);
+}
+html[data-ui="okestre"] .sidebar .native-chat-navigation {padding: 8px 0;}
+html[data-ui="okestre"] .app-container .sidebar .native-chat-navigation .native-new-chat {
+    border: 1px solid var(--shell-border) !important;
+    background: var(--ui-control) !important;
+    margin: 0 0 20px !important;
+    font-weight: 600 !important;
+}
+html[data-ui="okestre"] .app-container .sidebar .native-chat-navigation .native-new-chat:hover {
+    background: var(--shell-hover) !important;
+}
+html[data-ui="okestre"] .native-chat-navigation h2 {font: var(--ui-caption);}
+@media (max-width: 900px) {
+    html[data-ui="okestre"] .content-area #tab-agent:has(.native-consumption[open]) {
+        padding-inline-end: 0 !important;
+        padding-top: 162px !important;
+    }
+    html[data-ui="okestre"] #tab-agent .native-consumption[open] {
+        left: 12px;
+        width: auto;
+        max-width: none;
+        max-height: 142px;
+    }
+}
+
+/* One heading, one filter row, one table. No change to the underlying records. */
+html[data-ui="okestre"] .content-area #tab-system-tests {
+    padding: clamp(16px,2vw,32px) !important;
+    overflow: auto;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-heading {
+    margin: 0 0 20px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    gap: 16px;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-heading h2 {
+    margin: 0 0 4px;
+    color: var(--shell-text) !important;
+    font: var(--ui-title) !important;
+    letter-spacing: -.025em !important;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-heading p {margin: 0;}
+html[data-ui="okestre"] #tab-system-tests #e2e-new {flex-shrink: 0;min-height: 36px;}
+html[data-ui="okestre"] #tab-system-tests .card.e2e-card {
+    padding: 0 !important;
+    gap: 0;
+    overflow: visible;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-toolbar {
+    padding: 0 !important;
+    gap: var(--ui-gap);
+    background: transparent !important;
+    border: 0 !important;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-toolbar :is(input,select,button) {
+    height: var(--ui-field) !important;
+    box-sizing: border-box;
+}
+html[data-ui="okestre"] #tab-system-tests #e2e-summary {
+    font: var(--ui-caption);
+    font-variant-numeric: tabular-nums;
+    margin: 16px 0 10px;
+}
+html[data-ui="okestre"] #tab-system-tests #e2e-message {
+    font: var(--ui-caption);
+    overflow-wrap: anywhere;
+    margin-top: 12px;
+}
+html[data-ui="okestre"] #tab-system-tests .e2e-table-wrap {
+    border: 1px solid var(--shell-border);
+    border-radius: 10px;
+    overflow: auto;
+}
+html[data-ui="okestre"] #tab-system-tests table :is(th,td) {
+    padding: 12px 14px !important;
+    vertical-align: middle;
+    border-color: var(--shell-border);
+}
+html[data-ui="okestre"] #tab-system-tests table th {
+    background: var(--ui-control) !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    font: var(--ui-caption) !important;
+    white-space: nowrap;
+}
+html[data-ui="okestre"] #tab-system-tests table td {color:var(--shell-text);font: 400 13px/1.5 var(--shell-font);}
+html[data-ui="okestre"] #tab-system-tests table tr:last-child td {border-bottom: 0 !important;}
+html[data-ui="okestre"] #tab-system-tests td[colspan] {
+    padding: 40px 16px !important;
+    color: var(--shell-muted);
+    text-align: center;
+}
+html[data-ui="okestre"] #tab-system-tests .ok-test-id {
+    display:block;
+    color:var(--shell-muted);
+    font: 12px/1.6 var(--font-mono,monospace);
+}
+html[data-ui="okestre"] #tab-system-tests .ok-status {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+    font:var(--ui-caption);
+}
+.ok-status::before {
+    content:'';
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:var(--status-dot,var(--shell-muted));
+}
+.ok-status[data-state="Aprovado"] {--status-dot:var(--color-success);}
+.ok-status[data-state="Bloqueado"] {--status-dot:var(--color-warning);}
+.ok-status[data-state="Reprovado"] {--status-dot:var(--color-danger);}
+.ok-status[data-state="Em execução"] {--status-dot:var(--color-primary);}
+html[data-ui="okestre"] #e2e-drawer .qa-detail-header h4 {font:var(--ui-title);color:var(--shell-text);}
+html[data-ui="okestre"] #e2e-drawer .qa-detail-body .text-input {
+    color:var(--shell-text) !important;
+    background:var(--ui-control) !important;
+    border:1px solid var(--shell-border) !important;
+    border-radius:var(--ui-radius) !important;
+}
+html[data-ui="okestre"] #e2e-drawer #e2e-save {
+    background:var(--color-action) !important;
+    color:var(--color-on-action) !important;
+}
+html[data-ui="okestre"] #e2e-drawer {
+    color: var(--shell-text) !important;
+    background: var(--shell-panel) !important;
+    border-color: var(--shell-border) !important;
+}
+html[data-ui="okestre"] #e2e-drawer .qa-detail-body :is(label,p) {
+    font: var(--ui-caption) !important;
+    color: var(--shell-muted) !important;
+}
+html[data-ui="okestre"] #e2e-drawer .qa-detail-body :is(input,select).text-input {
+    min-height: var(--ui-field);
+    font: var(--ui-body) !important;
+}
+html[data-ui="okestre"] #e2e-drawer :is(.text-input,button):focus-visible {
+    outline: 2px solid var(--color-focus) !important;
+    outline-offset: 1px;
+}
+html[data-ui="okestre"] #e2e-drawer #e2e-save:hover {background: var(--color-action-hover) !important;}
+@media (min-width: 820px) {
+    html[data-ui="okestre"] #e2e-drawer .e2e-fields {
+        grid-template-columns: repeat(3,minmax(0,1fr));
+    }
+}

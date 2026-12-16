@@ -30,6 +30,6 @@ window.addEventListener('message',async event=>{
  if(event.data?.type==='okestre:native-theme'){const light=event.data.theme==='light';document.documentElement.dataset.okestreTheme=light?'light':'dark';document.documentElement.classList.toggle('dark',!light);for(const [name,value] of Object.entries(event.data.tokens||{})){if(name.startsWith('--shell-')&&typeof value==='string')document.documentElement.style.setProperty(name,value);}document.documentElement.dataset.okestrePalette='true';}
 });
 document.documentElement.dataset.okestreTheme='dark';
-createRoot(document.getElementById('root')!).render(<main className="okestre-native-conversation"><AgentChat/></main>);
+createRoot(document.getElementById('root')!).render(<main className="okestre-native-conversation" data-workspace-chat={new URLSearchParams(location.search).has("context") ? undefined : "true"}><AgentChat/></main>);
 parent.postMessage({type:'okestre:native-ready'},runtime.parentOrigin);
 publishChats();

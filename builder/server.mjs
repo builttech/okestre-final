@@ -64,6 +64,11 @@ function serve(kind,req,res) {
     }
     if(!authenticated(req)) return reply(res,401,{error:'Abra o Builder pelo Okestre.'});
     if(req.headers.origin && req.headers.origin!==origins.editor) return reply(res,403,{error:'Invalid origin'});
+    if(url.pathname==='/api/local/validate-export'&&req.method==='POST'){
+      if(req.headers.origin!==origins.editor)return reply(res,403,{error:'Invalid origin'});
+      return import('./checks/validate.mjs').then(({serveValidation})=>serveValidation(req,res,reply))
+        .catch(()=>reply(res,503,{error:'Validador de exportação indisponível.'}));
+    }
     if(url.pathname==='/api/native/browser-preview' && req.method==='POST'){
       let body='',bytes=0;req.setEncoding('utf8');req.on('data',chunk=>{bytes+=Buffer.byteLength(chunk);if(bytes>32*1024*1024){req.destroy();return;}body+=chunk;});
       req.on('end',()=>{try{

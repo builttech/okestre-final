@@ -20,7 +20,17 @@ function runtime(triggerId:string,overlayId:string,config:OverlayTriggerConfig,s
       const onClick = e => {
         if (config.trigger !== 'click' || !inTrigger(e.target) || (typeof e.button==='number'&&e.button !== 0)) return;
         if (e.target instanceof Element && e.target.closest(':disabled,[aria-disabled="true"]')) return;
-        cancel(); ${setter}(!${name});
+        // A label forwards its activation to the associated input. Process
+        // the control click only when it will also reach this trigger.
+        const label = e.target instanceof Element ? e.target.closest('label') : null;
+        const control = label?.control;
+        if (control && inTrigger(control) && !contains(control, e.target) &&
+            !(e.target instanceof Element && e.target.closest('a[href],button,select,textarea,input'))) return;
+        cancel();
+        // Defer the parent render until React has committed the form control's change.
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) {
+          timer = setTimeout(() => ${setter}(!${name}), 0);
+        } else ${setter}(!${name});
       };
       const onOver = e => {
         if (config.trigger !== 'hover' || !inside(e.target)) return;

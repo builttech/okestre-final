@@ -168,7 +168,13 @@
   if(c)note(diagnostics,'Histórico: '+number(c.history_messages)+' mensagens ('+number(c.history_chars)+' caracteres). Omitidas: '+number(c.omitted_messages)+'. Conversa completa preservada.');
   note(body,'Tokens não são o saldo da assinatura.');
  }
- function theme(entry){const root=document.documentElement,style=getComputedStyle(root);const tokens=Object.fromEntries(['--shell-bg','--shell-panel','--shell-hover','--shell-active','--shell-border','--shell-text','--shell-muted','--shell-font'].map(name=>[name,style.getPropertyValue(name).trim()]));entry.frame.contentWindow.postMessage({type:'okestre:native-theme',theme:root.dataset.theme||'dark',tokens},entry.origin);}
+ function theme(entry){const root=document.documentElement,style=getComputedStyle(root);const tokens=Object.fromEntries(['--shell-bg','--shell-panel','--shell-hover','--shell-active','--shell-border','--shell-text','--shell-muted','--shell-font'].map(name=>[name,style.getPropertyValue(name).trim()]));if(!entry.page){
+   for(const token of ['action','action-hover','on-action','focus']){
+    tokens['--shell-'+token]=style.getPropertyValue('--color-'+token).trim();
+   }
+   tokens['--shell-input']=style.getPropertyValue('--ui-control').trim();
+  }
+  entry.frame.contentWindow.postMessage({type:'okestre:native-theme',theme:root.dataset.theme||'dark',tokens},entry.origin);}
  async function open(){
   document.body.classList.add('native-chat-active');renderChats();
   const id=state.activeProjectId;if(!id||opening)return;
